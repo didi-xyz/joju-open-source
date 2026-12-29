@@ -10,7 +10,7 @@ from test_integrations import INVOICES, application, headers, new_key, register 
 def test_contract_is_static_and_matches_allowed_request_fields():
     spec = json.loads(json.dumps(invoice_api_schema()))
     assert spec["openapi"] == "3.1.0"
-    assert spec["servers"] == [{"url": "https://joju.ch"}]
+    assert spec["servers"] == [{"url": "https://joju.invalid"}]
     assert spec["security"] == [{"invoiceKey": []}]
     assert spec["components"]["securitySchemes"]["invoiceKey"]["scheme"] == "bearer"
     assert {INVOICES, INVOICES + "/{id}", INVOICES + "/{id}/pdf"} <= set(spec["paths"])

@@ -33,7 +33,7 @@ def test_invoice_workflow(live_url, tmp_path, runtime, ext):
         pytest.skip(f"{runtime} not installed")
     if runtime == "python":
         pytest.importorskip("requests")
-    script = example_source(f"flows/invoice.{ext}").replace("https://joju.ch", live_url)
+    script = example_source(f"flows/invoice.{ext}").replace("https://joju.invalid", live_url)
     assert "https://" not in script and live_url in script
     if ext == "sh" and os.name == "nt":
         script = 'python3() { "' + Path(sys.executable).as_posix() + '" "$@"; }\n' + script
@@ -63,7 +63,7 @@ def test_postman_uses_separate_environments_and_no_live_secrets():
         collection = json.loads(example_source(f"postman/joju-{mode}.postman_collection.json"))
         env = json.loads(example_source(f"postman/joju-{mode}.postman_environment.json"))
         values = {row["key"]: row["value"] for row in env["values"]}
-        assert values["base_url"] == "https://joju.ch" and values["joju_mode"] == mode
+        assert values["base_url"] == "https://joju.invalid" and values["joju_mode"] == mode
         for item in collection["item"]:
             request = item["request"]
             assert item["protocolProfileBehavior"]["followRedirects"] is False
@@ -79,8 +79,8 @@ def test_postman_collection_runs_in_newman(live_url, tmp_path):
         pytest.skip("Newman not installed")
     for kind in ("collection", "environment"):
         data = example_source(f"postman/joju-sandbox.postman_{kind}.json")
-        local = data.replace("https://joju.ch", live_url)
-        assert "joju.ch" not in local
+        local = data.replace("https://joju.invalid", live_url)
+        assert "joju.invalid" not in local
         (tmp_path / f"{kind}.json").write_text(local, encoding="utf-8")
     report = run_example([command, "run", "collection.json", "-e", "environment.json",
                           "--bail", "--ignore-redirects", "--color", "off"], tmp_path)

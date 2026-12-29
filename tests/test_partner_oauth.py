@@ -101,7 +101,7 @@ def test_oauth_isolation_and_token_rotation(app):
     assert c.get("/api/connection", headers=bearer(second.json)).status_code == 401
 
 
-@pytest.mark.parametrize("origin", ["https://joju.ch", "https://books.example.org:8443"])
+@pytest.mark.parametrize("origin", ["https://billing.example.org", "https://books.example.org:8443"])
 def test_revocation_and_readonly_validation(app, origin):
     app.config["PUBLIC_URL"] = origin
     auth, oid, code, owner = connect(app)
@@ -129,7 +129,7 @@ def test_partner_metadata_and_exchange_require_the_self_hosted_origin(app):
     assert metadata["issuer"] == origin + "/api"
     for action, field in [("authorize", "authorization"), ("token", "token"), ("revoke", "revocation")]:
         assert metadata[field + "_endpoint"] == origin + "/api/oauth/" + action
-    for configured, supplied in [(origin, "https://joju.ch"), ("", origin), ("http://local.test", "http://local.test")]:
+    for configured, supplied in [(origin, "https://billing.example.org"), ("", origin), ("http://local.test", "http://local.test")]:
         app.config["PUBLIC_URL"] = configured
         assert client.get(path, base_url=supplied).status_code == 404
         assert client.post("/api/oauth/token", base_url=supplied).status_code == 404

@@ -9,7 +9,7 @@ from flask import abort, current_app, flash, g, redirect, render_template, reque
 from .extensions import db, limiter
 from .i18n import BUSINESS_ZONE, country_options, request_language
 from .models import utc_timestamp, utcnow
-from .public_urls import ORIGIN, public_origin
+from .public_urls import public_origin
 from .validation import email, text
 
 REQUEST_TTL = timedelta(days=30)
@@ -54,7 +54,7 @@ def purge_contacts():
 def configured_operator():
     """An invalid deployment profile must never reveal a previous DB profile."""
     config = current_app.config
-    return config["PUBLIC_URL"] == ORIGIN or any(
+    return any(
         config[key] for key in ("OPERATOR_NAME", "OPERATOR_ADDRESS", "OPERATOR_CONTACT")
     )
 
@@ -88,7 +88,7 @@ def operator_details():
                 return None
             name, address, contact = saved.name, saved.address, saved.contact
         return dict(name=text(name, "name", required=True, maximum=160),
-                    address=text(address, "address", required=config["PUBLIC_URL"] != ORIGIN, maximum=400),
+                    address=text(address, "address", required=True, maximum=400),
                     contact=_reply_address(contact), country=country, website=site)
     except ValueError:
         return None
@@ -100,16 +100,15 @@ def reply_enabled():
 
 def legal_page(page, **options):
     from .agreements import DPA, TERMS, PRIVACY
-    from .legal_text import document
+    from .legal_text import DOCUMENTS
 
     operator = operator_details()
     if operator:
         operator["country"] = dict(country_options(request_language()))[operator["country"]]
-    hosted = current_app.config["PUBLIC_URL"] == ORIGIN
-    title, *sections = document(page, hosted)
+    title, *sections = DOCUMENTS[page]
     return render_template("privacy.html", page=page, heading=title, sections=sections,
                            edition={"dpa": DPA, "privacy": PRIVACY}.get(page, TERMS), topics=TOPICS,
-                           operator=operator, hosted=hosted, reply_enabled=reply_enabled(),
+                           operator=operator, reply_enabled=reply_enabled(),
                            processing=current_app.config["OPERATOR_PROCESSING"], **options)
 
 

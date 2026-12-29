@@ -110,7 +110,8 @@ def test_public_example_switcher_copy_and_languages(page, hosted_origin, live_ur
             page.locator(f"button[data-shell={shell}]").click()
             expect(page.locator(f"#{shell}")).to_be_visible()
             page.locator("[data-copy]").click()
-            assert page.evaluate("window.copiedExample") == example_source(name).strip()
+            expected = example_source(name).strip().replace("https://joju.invalid", os.environ["PUBLIC_URL"])
+            assert page.evaluate("window.copiedExample") == expected
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors
 
@@ -151,7 +152,7 @@ def test_public_examples_on_loopback(app, tmp_path, shell):
     try:
         filename = "quickstart.sh" if shell == "bash" else "quickstart.ps1"
         source = example_source(filename)
-        script = source.replace("https://joju.ch", f"http://127.0.0.1:{server.server_port}")
+        script = source.replace("https://joju.invalid", f"http://127.0.0.1:{server.server_port}")
         assert "https://" not in script
         if shell == "bash":
             if os.name == "nt":

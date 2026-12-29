@@ -9,14 +9,15 @@ from test_integrations import application, new_key, register  # noqa: F401
 
 
 def test_public_markdown_guide_without_workspace():
-    app = create_app({"TESTING": True, "PUBLIC_URL": "https://joju.ch", "SQLALCHEMY_DATABASE_URI": "sqlite://",
+    app = create_app({"TESTING": True, "PUBLIC_URL": "https://billing.example.org", "SQLALCHEMY_DATABASE_URI": "sqlite://",
                       "RATELIMIT_ENABLED": False})
     client = app.test_client()
     guide = client.get("/api-docs/invoices.md")
     assert guide.status_code == 200 and guide.mimetype == "text/markdown"
-    assert guide.data == Path(app.root_path, "templates", "invoice_api.md").read_bytes()
-    assert "(https://joju.ch/openapi.json)" in guide.text
-    assert "(https://joju.ch/api-docs/invoices.md)" in client.get("/llms.txt").text
+    template = Path(app.root_path, "templates", "invoice_api.md").read_bytes()
+    assert guide.data == template.replace(b"joju.invalid", b"billing.example.org")
+    assert "(https://billing.example.org/openapi.json)" in guide.text
+    assert "(https://billing.example.org/api-docs/invoices.md)" in client.get("/llms.txt").text
     assert 'href="/api-docs/invoices.md"' in client.get("/api-docs", follow_redirects=True).text
 
 
@@ -37,7 +38,7 @@ def test_agent_guide_draft_and_download(application):
         assert version == "HTTP/1.1"
         operation = spec["paths"][path][method.lower()]
         headers = dict(line.split(": ", 1) for line in lines)
-        assert headers.pop("Host") == "joju.ch"
+        assert headers.pop("Host") == "joju.invalid"
         assert headers.pop("Authorization") == "Bearer $JOJU_API_KEY"
         headers["Authorization"] = "Bearer " + key
         return path, headers, body, operation

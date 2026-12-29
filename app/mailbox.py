@@ -1,8 +1,9 @@
 """Company mailbox settings and document delivery controls."""
 import smtplib
 import ssl
+from email.utils import parseaddr
 
-from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from . import company_smtp, delivery, sent_mail
@@ -67,7 +68,8 @@ def _box_form(box):
     elif (action == "connect" and not box) or (action == "add" and box):
         address = email(request.form.get("address"))
         host = text(request.form.get("host"), "host", maximum=253, required=True).lower()
-        if not address.isascii() or address.lower().endswith("@joju.ch"):
+        system_sender = parseaddr(current_app.config.get("SMTP_FROM") or "")[1]
+        if not address.isascii() or address.lower() == system_sender.lower():
             raise ValueError("Check the mailbox address.")
         if any(address.lower() == existing.lower() for existing in sender_addresses(box)):
             raise _AlreadyConnected

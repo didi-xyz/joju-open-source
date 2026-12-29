@@ -86,20 +86,18 @@ def test_host_https_and_proxy_checks(build, monkeypatch):
                       headers={"X-Forwarded-Proto": "https"}).status_code == 200
 
 
-def test_render_readiness_before_dns_and_after_verification(build):
-    app = build(RENDER_EXTERNAL_HOSTNAME="joju-abc.onrender.com", PUBLIC_URL="https://joju.ch")
-    client = app.test_client()
-    for host in ("joju-abc.onrender.com", "joju.ch", "www.joju.ch"):
-        assert client.get("/healthz", base_url=f"http://{host}").status_code == 200
-    assert client.get("/healthz", base_url="https://other.onrender.com").status_code == 400
-    assert client.get("/login", base_url="http://joju-abc.onrender.com").status_code == 400
-    with pytest.raises(RuntimeError, match="hostname"):
-        build(RENDER_EXTERNAL_HOSTNAME=".onrender.com")
+def test_health_probes_require_the_configured_hostname(build):
+    client = build(PUBLIC_URL="https://billing.example.org:8443", TRUST_PROXY=True).test_client()
+    assert client.get("/healthz", base_url="http://billing.example.org:8443").status_code == 200
+    for host in ("www.billing.example.org", "other.example.org", "localhost"):
+        response = client.get("/healthz", base_url=f"https://{host}",
+                              headers={"X-Forwarded-Host": "billing.example.org"})
+        assert response.status_code == 400
 
 
 def test_release_runs_migrations_before_validation_and_propagates_failure(build, tmp_path):
     app = build(SQLALCHEMY_DATABASE_URI=f"sqlite:///{tmp_path / 'release.sqlite'}",
-                SMTP_HOST="smtp.example", SMTP_USERNAME="resend",
+                SMTP_HOST="smtp.example", SMTP_USERNAME="sender",
                 SMTP_FROM="Joju <test@example.org>", SMTP_PASSWORD="")
     for _ in range(2):
         result = app.test_cli_runner().invoke(args=["release"])

@@ -16,7 +16,7 @@
 {%- endmacro %}
 
 {% macro head(title, public_editor=false, page_description=none) -%}
-  <title>{{ title }} · {{ public_host }}</title>
+  <title>{{ title }} · {{ site_label }}</title>
   <meta name="application-name" content="joju">
   <meta name="apple-mobile-web-app-title" content="joju">
   <meta name="theme-color" content="#06463f">
@@ -63,7 +63,7 @@
     <meta name="description" content="{{ description }}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="joju">
-    <meta property="og:title" content="{{ title }} · {{ public_host }}">
+    <meta property="og:title" content="{{ title }} · {{ site_label }}">
     <meta property="og:description" content="{{ description }}">
     <meta property="og:url" content="{{ canonical }}">
     <meta property="og:image" content="{{ public_origin }}/static/brand/share.png">

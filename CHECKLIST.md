@@ -12,7 +12,7 @@ Use a fresh copy of this list for each release. Record the commit, environment, 
 
 ## Verify your installation
 
-- [ ] Review the [self-hosting guide](SELF_HOSTING.md) or [Render guide](LAUNCH.md). Confirm the release uses the intended origin and database, stable secrets, shared rate limits, private storage, TLS, trusted proxy configuration and working backup alerts.
+- [ ] Review the [self-hosting guide](SELF_HOSTING.md). Confirm the release uses the intended origin and database, stable secrets, shared rate limits, private storage, TLS, trusted proxy configuration and working backup alerts.
 - [ ] Review [operator information and policies](docs/legal-review.md) in every supported language. Check the links, provider information and current agreement version. Complete [owner setup](ADMIN.md) and test the reply request queue with an address you control.
 - [ ] Run `python tools/check_launch.py https://billing.example.org` after replacing the example URL with your origin. Check the language links, sitemap, documentation, sandbox and downloaded examples for unintended references to other installations.
 - [ ] Verify registration, mailbox challenge, sign-in, logout and session expiry. For [optional identity providers](OIDC.md), check the registered callback, consent cancellation and account linking. Confirm staff, bookkeeper and owner roles have distinct permissions.

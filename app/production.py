@@ -38,17 +38,7 @@ def configure_production(app):
         raise RuntimeError("Set PUBLIC_URL to the HTTPS origin of the site, e.g. https://billing.example.org.")
     if config["SMTP_HOST"] and not (config["SMTP_SSL"] or config["SMTP_STARTTLS"]):
         raise RuntimeError("Use STARTTLS or implicit TLS for production email.")
-    hosts = [url.hostname]
-    # Before DNS verification Render checks readiness on the service's exact
-    # hostname. Never trust every tenant on the shared onrender.com suffix.
-    service_host = config.get("RENDER_EXTERNAL_HOSTNAME")
-    if service_host:
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*[.]onrender[.]com", service_host):
-            raise RuntimeError("Invalid Render service hostname.")
-        hosts.append(service_host)
-        if url.hostname == "joju.ch":
-            hosts.append("www.joju.ch")
-    config.update(DEMO_MODE=False, TRUSTED_HOSTS=hosts, PREFERRED_URL_SCHEME="https")
+    config.update(DEMO_MODE=False, TRUSTED_HOSTS=[url.hostname], PREFERRED_URL_SCHEME="https")
 
     # Flask's default includes the raw path and exception text. Either can
     # contain a private document URL, SQL parameters or mail credentials.
@@ -102,7 +92,7 @@ def check_production():
     try:
         operator = operator_details()
         if not operator:
-            failures.append("Check OPERATOR_NAME, country, public website and optional monitored email. Independent installations also require a postal address.")
+            failures.append("Check OPERATOR_NAME, OPERATOR_ADDRESS, country, public website and optional monitored email.")
         elif not _address() and not operator["contact"]:
             failures.append("Set ADMIN_EMAIL for the reply inbox or OPERATOR_CONTACT for monitored public email.")
         usage = database_size()

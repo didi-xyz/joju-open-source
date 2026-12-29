@@ -1,4 +1,3 @@
-{% set offline = offline|default(false) %}
 {% set report_title = tr('Work report','Arbeitsrapport','Rapport de travail','Rapporto di lavoro') %}
 {% set project = tr('Project','Projekt','Projet','Progetto') %}
 {% set customer = tr('Customer','Kunde','Client','Cliente') %}
@@ -24,8 +23,8 @@
   </div>
   <noscript>{{ tr('Enable JavaScript to calculate hours.','Aktiviere JavaScript zur Stundenberechnung.','Activez JavaScript pour le calcul des heures.','Attiva JavaScript per calcolare le ore.') }}</noscript>
   <form class="wr-card" autocomplete="off" id="wr-form" method="post"
-      {% if not offline %}action="/free?lang={{ lang }}" target="_blank" rel="noopener"{% endif %}>
-    {% if not offline %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      action="/free?lang={{ lang }}" target="_blank" rel="noopener">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="wr-fields">
       <label>{{ company }}<input name="business" maxlength="100"></label>
       <label>{{ customer }}<input name="customer" maxlength="100"></label>
@@ -66,21 +65,12 @@
       'Indiquez un tarif positif, par exemple 95,50.','Inserisci una tariffa positiva, ad esempio 95,50.') }}</p>
     <div class="wr-actions">
       <button class="wr-button wr-primary" id="wr-print" type="button">{{ tr('Print / Save PDF','Drucken / PDF speichern','Imprimer / PDF','Stampa / Salva PDF') }}</button>
-      {% if not offline %}
-        <button type="submit" class="wr-button" id="wr-invoice">{{ tr('Invoice these hours','Stunden abrechnen','Facturer ces heures','Fattura le ore') }} →</button>
-      {% else %}
-        <a class="wr-button" href="{{ public_origin }}/work-report?lang={{ lang }}&amp;utm_source=github" target="_blank" rel="noopener noreferrer">{{ tr('Online version with invoicing','Online-Version mit Rechnung','Version en ligne avec facturation','Versione online con fatturazione') }} ↗</a>
-      {% endif %}
+      <button type="submit" class="wr-button" id="wr-invoice">{{ tr('Invoice these hours','Stunden abrechnen','Facturer ces heures','Fattura le ore') }} →</button>
     </div>
-    <p class="wr-note">{% if offline %}{{ tr('Offline version. Your entries stay on this page. The online version opens a blank report.',
-        'Offline-Version. Die Angaben bleiben auf dieser Seite. Die Online-Version öffnet einen leeren Rapport.',
-        'Version hors ligne. Vos données restent sur cette page. La version en ligne ouvre un rapport vide.',
-        'Versione offline. I dati restano su questa pagina. La versione online apre un rapporto vuoto.') }}
-      {% else %}{{ tr('No account or saved draft. Your entries stay here until you choose to invoice them. Enter a rate to open the editor in a new tab and add VAT if needed.',
+    <p class="wr-note">{{ tr('No account or saved draft. Your entries stay here until you choose to invoice them. Enter a rate to open the editor in a new tab and add VAT if needed.',
         'Ohne Konto und ohne Speicherung. Erst beim Abrechnen überträgst du deine Angaben. Mit Stundensatz öffnet sich der Rechnungseditor in einem neuen Tab. Dort kannst du die MWST ergänzen.',
         'Sans compte ni sauvegarde. Vos données restent ici jusqu’à la facturation. Indiquez un tarif pour ouvrir la facture dans un nouvel onglet et ajouter la TVA si nécessaire.',
         'Senza account né salvataggio. I dati restano qui fino alla fatturazione. Inserisci una tariffa per aprire la fattura in una nuova scheda e aggiungere l’IVA se serve.') }}
-      {% endif %}
     </p>
   </form>
   <aside class="wr-help">
@@ -89,7 +79,7 @@
       'Von 08:00 bis 12:00 Uhr mit 15 Minuten Pause bleiben 3 h 45 min. Bei CHF 100 pro Stunde sind das CHF 375.00 ohne MWST. Die Minuten werden addiert und erst der Gesamtbetrag auf Rappen gerundet.',
       'De 08:00 à 12:00 avec 15 minutes de pause, vous facturez 3 h 45 min. À 100 CHF l’heure, cela donne 375.00 CHF hors TVA. Les minutes sont additionnées avant d’arrondir le montant total au centime.',
       'Dalle 08:00 alle 12:00 con 15 minuti di pausa si fatturano 3 h 45 min. A CHF 100 l’ora sono CHF 375.00 IVA esclusa. I minuti vengono sommati prima di arrotondare il totale al centesimo.') }}</p>
-    {% if not offline and not session.get('_user_id') %}
+    {% if not session.get('_user_id') %}
     <a href="/register?lang={{ lang }}">{{ tr('Create an account to track hours across projects','Konto erstellen und Stunden pro Projekt erfassen','Créer un compte pour suivre les heures par projet','Crea un account per registrare le ore per progetto') }} →</a>
     {% endif %}
   </aside>

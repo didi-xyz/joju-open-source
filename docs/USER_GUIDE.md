@@ -1,6 +1,6 @@
 # Using Joju
 
-Examples below assume the [local Compose installation](../SELF_HOSTING.md) on port 8000. Use your own server address for other installations. The public links to joju.ch illustrate the hosted version. Use your installation’s developer portal for your data and credentials.
+Links below assume the [local Compose installation](../SELF_HOSTING.md) on port 8000. For another installation, use your own server address and its `/api-docs` portal.
 
 **Try the demo** opens a private sample company for up to 30 minutes in the current browser session. Try a monthly payslip for Anna Muster or enter hours for Luca Rossi. Explore recurring expenses, reports and invoice archiving. Use sample data only. Uploads, OCR, bank imports, sending mail, public links, team access and API keys require a real account.
 
@@ -10,15 +10,15 @@ Exiting the demo or choosing **Create account** removes the sample company. Aban
 
 The [free editor](http://127.0.0.1:8000/free) opens a blank invoice even when you are signed in. Enter the sender and customer, check the invoice number, add your items and choose **Download PDF**. Use **Add details** for addresses and **Design** for a logo. **Start over** resets the form. Guest numbering starts at 0001 every time.
 
-Guest previews and PDFs are processed in memory on the server. These requests do not query the account database or create saved customers, drafts, catalog entries or uploads. The editor does not put invoice data in browser storage. A selected guest logo stays in the browser until download. Keep the downloaded file before leaving the page. A session cookie supports form protection, and rate limits apply. For hosted use, disable request body logging and disk buffering for the guest endpoints in proxies and monitoring tools.
+Guest previews and PDFs are processed in memory on the server. These requests do not query the account database or create saved customers, drafts, catalog entries or uploads. The editor does not put invoice data in browser storage. A selected guest logo stays in the browser until download. Keep the downloaded file before leaving the page. A session cookie supports form protection, and rate limits apply. If you operate the server, disable request body logging and disk buffering for the guest endpoints in proxies and monitoring tools.
 
 ## Choose a language and format
 
 The free editor starts in a supported browser language. Use the header selector for English, German, French or Italian. Switch languages without resetting a guest invoice. In a saved workspace, **Settings → Business profile** puts country, language, currency and date format together. Switzerland is listed first, followed by country names in the selected language. Registration suggests a supported currency based on the business location. Only Swiss businesses with a Swiss sender address can enable QR-bills. A change of country affects drafts and preserves existing issued documents. Billing dates and report periods use Europe/Zurich.
 
-The homepage uses the country hint supplied by the Render proxy to show Swiss QR messaging to Swiss visitors. Without a recognized hint it uses general copy. This choice does not grant permissions or override an existing company profile.
+The homepage shows general information by default. To highlight Swiss QR invoices for visitors in Switzerland, enable `TRUST_PROXY` and set `TRUSTED_COUNTRY_HEADER` to a country header that your reverse proxy overwrites on every request. Keep the app behind that proxy. The location hint does not change permissions or an existing company profile.
 
-Each invoice and quote has its own language, currency and date format controls. Choose among 15 currencies and DD.MM.YYYY, DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. Check prices when changing currency. joju does not convert amounts. A native date picker may follow the device language while editing.
+Each invoice and quote has its own language, currency and date format controls. Choose among 15 currencies and DD.MM.YYYY, DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. Check prices when changing currency. Joju does not convert amounts. A native date picker may follow the device language while editing.
 
 ## Start a workspace
 
@@ -177,7 +177,7 @@ Use **Add mailbox** for each additional sender. Each connection needs its own ve
 
 Admins can allow document editors to send through the connected mailboxes. Changing **To** never edits the customer, updates the invoice, redirects automatic reminders or changes a quote’s signer. Joju rechecks the sender, document version and delivery history before submission. A private viewing link is optional for invoices. Quotes awaiting a signature include a review link by default. You can clear it before sending. Reminders are PDF only. Payslip delivery requires separate administrator confirmation of the address in the saved employee snapshot. The platform’s verification mailbox never sends business documents.
 
-For automation, see [Send an invoice](https://joju.ch/api-docs#send-invoice) and the [agent guide](https://joju.ch/api-docs/agents.md). Choose **Custom access → Invoice email preset** for the delivery settings, preview and send operations. Grant the company-wide submission history separately when needed. Keep keys on your server. A local email draft needs no SMTP connection.
+For automation, see [Send an invoice](http://127.0.0.1:8000/api-docs#send-invoice) and the [agent guide](http://127.0.0.1:8000/api-docs/agents.md). Choose **Custom access → Invoice email preset** for the delivery settings, preview and send operations. Grant the company-wide submission history separately when needed. Keep keys on your server. A local email draft needs no SMTP connection.
 
 Use **Settings → Email → Email templates** to edit the subject and message for invoices, quotes or reminders. **Insert field** adds `{customer}`, `{company}`, `{number}`, `{title}`, `{due}`, `{balance}` or `{total}` at the cursor. Preview with sample data before saving. Blank fields use the document’s language and adapt to its payment status. Custom wording stays in the language you write. Edits made while sending apply to that message only.
 

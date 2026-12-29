@@ -97,7 +97,7 @@ def test_owner_scope_workspace_guards_and_stale_settings(application):
 
 @pytest.mark.parametrize("language", ["en", "de", "fr", "it"])
 def test_public_recipes_are_read_only(application, language):
-    application.config["PUBLIC_URL"] = "https://joju.ch"
+    application.config["PUBLIC_URL"] = "https://billing.example.org"
     visitor = application.test_client()
     result = visitor.get("/automation-recipes?lang=" + language)
     assert result.status_code == 200
@@ -113,7 +113,7 @@ def test_public_recipes_are_read_only(application, language):
     for node in reads:
         p = node["parameters"]
         assert "credentials" not in node and p["method"] == "GET"
-        assert p["url"].lstrip("=").startswith("https://joju.ch/api/v1/assistant/records/")
+        assert p["url"].lstrip("=").startswith("https://billing.example.org/api/v1/assistant/records/")
         assert p["genericAuthType"] == "httpHeaderAuth"
         assert p["options"]["pagination"]["pagination"]["completeExpression"] == "={{ $response.body.next === null }}"
     assert not any(token in workflow.text for token in ("webhook", "Bearer ", "joju_test_"))
@@ -127,7 +127,7 @@ def test_scheduler_and_pause_all_scoped_to_active_company(application):
     assert act(first, "rules", action="pause", version=0).status_code == 303
     assert act(first, "prepare").status_code == 409
     assert first.get("/automations").status_code == 200
-    application.config.update(PUBLIC_URL="https://joju.ch", TRUSTED_HOSTS=["joju.ch"])
+    application.config.update(PUBLIC_URL="https://billing.example.org", TRUSTED_HOSTS=["billing.example.org"])
     run = application.test_cli_runner().invoke(args=["automations", "run"])
     application.config.update(TRUSTED_HOSTS=None)
     assert run.exit_code == 0, (run.output, run.exception)

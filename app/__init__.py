@@ -72,8 +72,8 @@ def create_app(config=None):
         SMTP_FROM=os.getenv("SMTP_FROM"), SMTP_STARTTLS=_flag("SMTP_STARTTLS", True),
         SMTP_SSL=_flag("SMTP_SSL"), PUBLIC_URL=os.getenv("PUBLIC_URL", "").rstrip("/"),
         MAILBOX_KEY=os.getenv("MAILBOX_KEY"),
-        RENDER_EXTERNAL_HOSTNAME=os.getenv("RENDER_EXTERNAL_HOSTNAME", ""),
         TRUST_PROXY=_flag("TRUST_PROXY"),
+        TRUSTED_COUNTRY_HEADER=os.getenv("TRUSTED_COUNTRY_HEADER", "").strip(),
         GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID", ""),
         ADMIN_EMAIL=os.getenv("ADMIN_EMAIL", ""),
         GOOGLE_CLIENT_SECRET=os.getenv("GOOGLE_CLIENT_SECRET", ""),
@@ -88,7 +88,9 @@ def create_app(config=None):
     from .public_urls import public_origin
     with app.app_context():
         origin = public_origin()
-    app.jinja_env.globals.update(public_origin=origin, public_host=origin.split("://")[-1])
+    host = origin.split("://")[-1]
+    app.jinja_env.globals.update(public_origin=origin, public_host=host,
+                                 site_label=host if app.config.get("PUBLIC_URL") else "Joju")
     if app.config["TRUST_PROXY"]:
         # Only enable behind one trusted proxy that replaces the forwarding headers.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)

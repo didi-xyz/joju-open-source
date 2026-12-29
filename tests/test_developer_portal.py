@@ -149,7 +149,7 @@ def test_every_endpoint_renders_and_sample_link_only_prefills(page, hosted_origi
         })))
         for (const row of rows) {
           const example = row.querySelector('.api-operation .api-example code')
-          if (example && example.textContent.includes('https://joju.ch/api/')) seen.push(row.id)
+          if (example && example.textContent.includes('https://billing.example.org/api/')) seen.push(row.id)
         }
         if (more.disabled) break
         more.click()

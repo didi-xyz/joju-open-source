@@ -22,7 +22,7 @@ def mailbox(monkeypatch):
     app = create_app({
         "TESTING": True, "WTF_CSRF_ENABLED": False, "SQLALCHEMY_DATABASE_URI": "sqlite://",
         "RATELIMIT_ENABLED": True, "RATELIMIT_STORAGE_URI": "memory://", "SECRET_KEY": "test-mail",
-        "SMTP_HOST": None, "PUBLIC_URL": "https://joju.ch", "DEMO_MODE": False,
+        "SMTP_HOST": None, "PUBLIC_URL": "https://billing.example.org", "DEMO_MODE": False,
     })
     with app.app_context():
         db.create_all()
@@ -185,6 +185,6 @@ def test_mail_delivery_uses_tls_and_localized_body():
         assert "https://business.example.org" in message.get_content()
         assert verification.send_code(SIGNUP["email"], "12345678", "en", admin=True)
         owner_body = smtp.send_message.call_args.args[0].get_content()
-        assert "https://business.example.org/admin" in owner_body and "joju.ch" not in owner_body
+        assert "https://business.example.org/admin" in owner_body and "joju.invalid" not in owner_body
         smtp.send_message.side_effect = OSError
         assert not verification.send_code(SIGNUP["email"], "01234567", "it")

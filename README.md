@@ -28,7 +28,7 @@ Start in a separate checkout with `python tools/configure.py --production`. Comp
 - Configure your own HTTPS `PUBLIC_URL`. Without it, generated API examples point at the reserved `joju.invalid` hostname.
 - Supply the public operator identity and processing arrangements in deployment settings. Review [the legal notices and release procedure](docs/legal-review.md) before setting an approved edition.
 - Configure SMTP for account verification and invitations. Each business can connect its own mailbox for customer documents. [Google or Microsoft sign-in](OIDC.md) is optional.
-- Configure the [owner panel](ADMIN.md) and monitor reply requests. Review [backup and restore](BACKUPS.md) and [release checks](CHECKLIST.md). [Render](LAUNCH.md) is an optional paid deployment path.
+- Configure the [owner panel](ADMIN.md) and monitor reply requests. Review [backup and restore](BACKUPS.md) and [release checks](CHECKLIST.md).
 
 ## Integrate with Joju
 
@@ -76,8 +76,6 @@ The [joju logo kit](app/static/brand/joju-brand.zip) includes scalable SVGs, tra
 
 The source files are [joju.svg](app/static/brand/joju.svg), [icon.svg](app/static/brand/icon.svg) and [share.svg](tools/share.svg). After changing them, regenerate the assets with `python tools/brand.py` in the development environment with Chrome or Playwright Chromium installed.
 
-## Source releases
+## Licence
 
 This project uses the [MIT licence](LICENSE). Keep [third-party notices](THIRD_PARTY.md) with bundled assets. Each independent service operator is responsible for its own configuration, support, user data and legal notices.
-
-To prepare a source distribution from a Git checkout, review the staged files with `git diff --cached`, then run `python tools/package_source.py`. Inspect `output/joju-source.zip` before distribution. It contains the Git index without the repository history or untracked files. Keep private history, runtime data and deployment settings separate. See [SECURITY.md](SECURITY.md).

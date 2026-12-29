@@ -1,6 +1,6 @@
 # Receive purchase receipts by email
 
-**Check the destination before forwarding mail.** A source checkout shows links for the hosted service. For a private installation, open `/receipt-inbox` on your own server. [Open the setup guide](https://joju.ch/receipt-inbox) and download [the Python importer](https://joju.ch/static/api/receipt_inbox.py) from the installation that issued your key.
+**Check the destination before forwarding mail.** Open `/api-docs/connectors/receipts.md` on your Joju server. Read [the setup guide](https://joju.invalid/receipt-inbox) and download [the Python importer](https://joju.invalid/static/api/receipt_inbox.py) from the installation that issued your key.
 
 Run the download on your own computer or server with Python 3.11 or later. Check that `python receipt_inbox.py --help` names your Joju host before supplying mailbox credentials. The download has a fixed upload destination. Download a fresh copy if your domain changes.
 

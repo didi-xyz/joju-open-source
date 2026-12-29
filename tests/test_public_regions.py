@@ -1,4 +1,4 @@
-"""Only the public example and editable defaults use the edge country hint."""
+"""Optional proxy country hints for public examples and editable defaults."""
 import json
 import re
 
@@ -13,12 +13,12 @@ def client():
         "TESTING": True, "SECRET_KEY": "public-region-test",
         "SQLALCHEMY_DATABASE_URI": "sqlite://", "WTF_CSRF_ENABLED": False,
         "RATELIMIT_ENABLED": False, "TRUST_PROXY": True,
-        "RENDER_EXTERNAL_HOSTNAME": "joju-test.onrender.com",
+        "TRUSTED_COUNTRY_HEADER": "X-Visitor-Country",
     }).test_client()
 
 
 def edge(code):
-    return {"CF-Ray": "08a1b2c3d4e0ff00-FRA", "CF-IPCountry": code}
+    return {"X-Visitor-Country": code}
 
 
 @pytest.mark.parametrize("lang, signup", [
@@ -60,11 +60,19 @@ def test_homepage_changes_market_independently_of_language(client, lang, swiss_t
 
 
 def test_no_market_guess_from_untrusted_headers_or_language(client):
-    for headers in ({}, {"CF-IPCountry": "CH"}, {"Accept-Language": "de-CH", "X-Country": "CH"}):
+    for headers in ({}, {"X-Country": "CH"}, {"Accept-Language": "de-CH"}):
         assert 'class="sample-terms"' in client.get("/", follow_redirects=True, headers=headers).text
-    for config in ({"TRUST_PROXY": False}, {"TRUST_PROXY": True, "RENDER_EXTERNAL_HOSTNAME": ""}):
+    for config in ({"TRUST_PROXY": False}, {"TRUST_PROXY": True, "TRUSTED_COUNTRY_HEADER": ""}):
         client.application.config.update(config)
         assert 'class="sample-terms"' in client.get("/", follow_redirects=True, headers=edge("CH")).text
+
+
+def test_only_configured_country_header_is_used(client):
+    client.application.config["TRUSTED_COUNTRY_HEADER"] = "X-Region"
+    headers = {**edge("DE"), "X-Region": "ch"}
+    assert 'class="sample-slip"' in client.get("/en/", headers=headers).text
+    client.application.config["TRUSTED_COUNTRY_HEADER"] = "X_Region"
+    assert 'class="sample-terms"' in client.get("/en/", headers=headers).text
 
 
 @pytest.mark.parametrize("code, currency", [("CH", "CHF"), ("DE", "EUR"), ("AT", "EUR"), ("US", "USD")])

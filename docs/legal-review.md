@@ -11,10 +11,10 @@ The [public text](../app/legal_text.py) is a starting point for a Swiss installa
 
 ## Data and service commitments
 
-- Visit `/about`, `/impressum`, `/privacy`, `/terms`, `/dpa` and the contact section in German, French, Italian and English. Independent deployments use neutral service and provider descriptions. Supply specifics via `OPERATOR_PROCESSING` or adapt the translated text. The extra field is displayed verbatim in every language.
+- Visit `/about`, `/impressum`, `/privacy`, `/terms`, `/dpa` and the contact section in German, French, Italian and English. Supply details of your service and providers via `OPERATOR_PROCESSING` or adapt the translated text. The extra field is displayed verbatim in every language.
 - List hosting, network protection, logs, backups, email, identity and optional receipt recognition providers. Verify locations, subprocessors, retention and [international transfers](https://www.edoeb.admin.ch/en/cross-border-transfer-of-personal-data). Document contracts, safeguards, incident handling and assistance to the business. Check [outsourcing guidance](https://www.edoeb.admin.ch/en/outsourcing-of-data-processing).
 - Verify that guest invoice generation, temporary demos, API sandbox, usage counters, recovery drafts and shared links behave as described. Account closure removes active records for owned workspaces. Plan for other recipients’ copies, statutory retention, backup rotation and reapplying deletions after a restore.
-- Review VAT, payroll, retention and employee confidentiality obligations. Confirm liability wording under [Swiss contract law](https://www.fedlex.admin.ch/eli/cc/27/317_321_377/de#art_100). Assess other applicable laws, including GDPR where relevant. A hobby project can still have duties to its users.
+- Review VAT, payroll, retention and employee confidentiality obligations. Confirm liability wording under [Swiss contract law](https://www.fedlex.admin.ch/eli/cc/27/317_321_377/de#art_100). Assess other applicable laws, including GDPR where relevant.
 
 ## Version and release checks
 

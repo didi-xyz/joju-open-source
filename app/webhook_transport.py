@@ -40,8 +40,7 @@ def target(url):
     host = parts.hostname or ""
     own_host = urlsplit(public_origin()).hostname
     if (parts.scheme != "https" or parts.netloc.lower() not in (host, f"{host}:443")
-            or host == own_host or host.endswith(f".{own_host}")
-            or host == "joju.ch" or host.endswith(".joju.ch")):
+            or host == own_host or host.endswith(f".{own_host}")):
         raise ValueError("Invalid callback address")
     path = parts.path or "/"
     if parts.query:

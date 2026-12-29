@@ -1,14 +1,14 @@
 # Joju invoice API
 
-Open `/api-docs/invoices.md` on the installation that issued your key. In the source checkout, the URLs and Host headers are examples for the hosted service. Check the destination before using real credentials.
+Open `/api-docs/invoices.md` on the Joju server that issued your key. Check the URLs and `Host` headers against that server before using real credentials.
 
-[OpenAPI 3.1](https://joju.ch/openapi.json) · [Full API guide](https://joju.ch/api-docs?lang=en)
+[OpenAPI 3.1](https://joju.invalid/openapi.json) · [Full API guide](https://joju.invalid/api-docs?lang=en)
 
-Use `https://joju.ch` for all three requests. Creating a draft saves a real invoice and allocates its number. No email is sent.
+Use `https://joju.invalid` for all three requests. Creating a draft saves a real invoice and allocates its number. No email is sent.
 
 ## 1. Connect one company
 
-An owner or administrator selects the company and creates an **Invoices** key in [Settings → API keys](https://joju.ch/settings/api). Leave issuing and archiving off for this workflow. The key can read only invoices it created, including subsequent edits in Joju.
+An owner or administrator selects the company and creates an **Invoices** key in [Settings → API keys](https://joju.invalid/settings/api). Leave issuing and archiving off for this workflow. The key can read only invoices it created, including subsequent edits in Joju.
 
 Store the key in a server-side secret manager. Substitute the secret for `$JOJU_API_KEY` in the headers at request time. Keep it out of prompts, logs, browser code and URLs.
 
@@ -18,7 +18,7 @@ Use a unique `Idempotency-Key` per intended invoice. Save it and the request bod
 
 ```http
 POST /api/v1/invoices HTTP/1.1
-Host: joju.ch
+Host: joju.invalid
 Authorization: Bearer $JOJU_API_KEY
 Content-Type: application/json
 Idempotency-Key: order-2048
@@ -43,7 +43,7 @@ Replace `{id}` with the numeric ID from the response. The first request returns 
 
 ```http
 GET /api/v1/invoices/{id} HTTP/1.1
-Host: joju.ch
+Host: joju.invalid
 Authorization: Bearer $JOJU_API_KEY
 ```
 
@@ -51,7 +51,7 @@ The second request works for drafts too. Check for `200 OK` and `application/pdf
 
 ```http
 GET /api/v1/invoices/{id}/pdf HTTP/1.1
-Host: joju.ch
+Host: joju.invalid
 Authorization: Bearer $JOJU_API_KEY
 ```
 
@@ -63,4 +63,4 @@ Authorization: Bearer $JOJU_API_KEY
 
 ## Email an issued document
 
-Issuing an invoice leaves email delivery up to you. Direct sending requires a separate **Custom access** key with email permissions on a trusted server and a connected company mailbox. [Preview an email, choose a recipient and check delivery history](https://joju.ch/api-docs/delivery.md). Keep the original invoice key for the scoped requests above.
+Issuing an invoice leaves email delivery up to you. Direct sending requires a separate **Custom access** key with email permissions on a trusted server and a connected company mailbox. [Preview an email, choose a recipient and check delivery history](https://joju.invalid/api-docs/delivery.md). Keep the original invoice key for the scoped requests above.

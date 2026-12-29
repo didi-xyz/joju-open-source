@@ -31,4 +31,4 @@ def test_reject_unsafe_origin_before_requests(origin):
 
 def test_hosted_service_must_advertise_https():
     with pytest.raises(ValueError, match="HTTPS"):
-        verify("https://service.onrender.com", "http://127.0.0.1:8000")
+        verify("https://service.example.org", "http://127.0.0.1:8000")

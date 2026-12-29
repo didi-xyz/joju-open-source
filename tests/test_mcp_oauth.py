@@ -13,10 +13,10 @@ from app.extensions import db
 from app.integrations import ApiKey
 from app.mcp_oauth import CLIENT, McpGrant, SCOPE, purge_expired
 from app.models import Membership, utcnow
-from app.public_urls import ORIGIN as ISSUER
 from test_assistant import application, grant, register  # noqa: F401
 
 
+ISSUER = "https://billing.example.org"
 AUTH = "/oauth/authorize"
 TOKEN = "/oauth/token"
 CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect"

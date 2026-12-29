@@ -26,7 +26,11 @@ def test_fresh_settings_are_private_and_never_overwritten(tmp_path, production):
     secrets = {env[key] for key in ("SECRET_KEY", "MAILBOX_KEY", "POSTGRES_PASSWORD", "POSTGRES_ADMIN_PASSWORD")}
     assert len(secrets) == 4 and all(re.fullmatch("[0-9a-f]{64}", key) for key in secrets)
     assert not any(env.get(key) for key in ("PUBLIC_URL", "ADMIN_EMAIL", "OPERATOR_NAME",
-                                             "OPERATOR_ADDRESS", "OPERATOR_CONTACT", "LEGAL_REVIEWED_VERSION"))
+                                             "OPERATOR_ADDRESS", "OPERATOR_CONTACT", "LEGAL_REVIEWED_VERSION",
+                                             "TRUSTED_COUNTRY_HEADER", "OPENAI_API_KEY", "SMTP_HOST",
+                                             "SMTP_USERNAME", "SMTP_FROM", "SMTP_PASSWORD",
+                                             "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+                                             "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"))
     if os.name == "posix":
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     with pytest.raises(SystemExit, match="already exists"):

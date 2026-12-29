@@ -10,7 +10,7 @@ from .api_examples import example_host
 from .i18n import LANGUAGES, request_language, translate
 from .pages import icon
 from .public_api_schema import invoice_api_schema
-from .public_urls import DEFAULT_LANGUAGE, ORIGIN, PUBLIC_PAGES, public_origin, public_path, public_url
+from .public_urls import DEFAULT_LANGUAGE, PUBLIC_PAGES, public_origin, public_path, public_url
 from .trust import contact, legal_page, privacy
 
 bp = Blueprint("discovery", __name__)
@@ -18,20 +18,12 @@ bp.add_url_rule("/privacy", view_func=privacy)
 for page in ("about", "terms", "impressum", "dpa"):
     bp.add_url_rule("/" + page, endpoint="legal_page", view_func=legal_page, defaults={"page": page})
 bp.add_url_rule("/privacy/contact", view_func=contact, methods=["POST"])
-# Public IndexNow proof of control, served as a plain text file at the site root.
-INDEXNOW_KEY = "ec5b92e524ec48c817aea0b9360541c6"
 
 
 def language_links(endpoint):
     links = {lang: public_url(endpoint, lang) for lang in LANGUAGES}
     links["x-default"] = links[DEFAULT_LANGUAGE]
     return links
-
-
-def public_urls(paths=None):
-    """Expand the public path allowlist into canonical URLs for IndexNow."""
-    return [public_url(endpoint, lang) for endpoint, path in PUBLIC_PAGES.items()
-            if paths is None or path in paths for lang in LANGUAGES]
 
 
 @bp.before_app_request
@@ -106,13 +98,6 @@ def sitemap():
     return Response(ET.tostring(root, encoding="utf-8", xml_declaration=True), mimetype="application/xml")
 
 
-@bp.get(f"/{INDEXNOW_KEY}.txt")
-def indexnow():
-    if public_origin() != ORIGIN:
-        abort(404)
-    return Response(INDEXNOW_KEY, mimetype="text/plain")
-
-
 @bp.get("/openapi.json")
 def openapi():
     return jsonify(invoice_api_schema())
@@ -124,7 +109,7 @@ def openapi():
 def api_quickstart(topic):
     schema = "/api-docs/workspace.json" if topic == "delivery" else "/openapi.json"
     with current_app.open_resource(f"templates/{topic}_api.md") as guide:
-        return Response(guide.read().replace(b"joju.ch", example_host().encode("ascii")), mimetype="text/markdown", headers={
+        return Response(guide.read().replace(b"joju.invalid", example_host().encode("ascii")), mimetype="text/markdown", headers={
             "Link": f'<{public_origin()}{schema}>; rel="service-desc"; type="application/json"'
         })
 
@@ -136,7 +121,7 @@ def connector_guide(name):
     if name not in docs:
         abort(404)
     with current_app.open_resource(f"../docs/{docs[name]}.md") as guide:
-        return Response(guide.read().replace(b"joju.ch", example_host().encode("ascii")), mimetype="text/markdown")
+        return Response(guide.read().replace(b"joju.invalid", example_host().encode("ascii")), mimetype="text/markdown")
 
 
 @bp.get("/llms.txt")

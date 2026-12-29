@@ -1,5 +1,7 @@
 """Documentation and downloadable clients must target only the configured instance."""
 import json
+from pathlib import Path
+import re
 
 import pytest
 
@@ -15,12 +17,27 @@ def instance():
                        "SQLALCHEMY_DATABASE_URI": "sqlite://"})
 
 
+def test_checkout_and_offline_examples_have_no_live_api_target():
+    root = Path(__file__).resolve().parents[1]
+    examples = [root / "API.md", *root.glob("app/templates/*_api.md"),
+                *root.glob("docs/*CONNECTORS.md"), root / "docs/STORE_ORDERS.md",
+                root / "docs/RECEIPT_INBOX.md", *(DIRECTORY / name for name in DOWNLOADS)]
+    # Allow external documentation and provider APIs, never a live Joju API destination.
+    api = re.compile(r"https?://[\w.:-]+(?=/(?:api/(?:v1|workspace|sandbox|connection|oauth)|mcp\b))")
+    for example in examples:
+        text = example.read_text(encoding="utf-8")
+        assert set(api.findall(text)) <= {"https://joju.invalid"}, example
+        assert set(re.findall(r"^Host:\s*(\S+)", text, re.M)) <= {"joju.invalid"}, example
+    for path in DOWNLOADS:
+        assert example_source(path) == (DIRECTORY / path).read_text(encoding="utf-8")
+
+
 def test_reference_and_schema_origins(instance):
     client = instance.test_client()
     for path, prefix in (("/openapi.json", ""), ("/api-docs/workspace.json", "/api/workspace/v1")):
         response = client.get(path, base_url="https://untrusted.example")
         assert response.json["servers"] == [{"url": ORIGIN + prefix}]
-        assert "joju.ch" not in response.text and "untrusted.example" not in response.text
+        assert "joju.invalid" not in response.text and "untrusted.example" not in response.text
     oauth = response.json["components"]["securitySchemes"]["partnerOAuth"]["flows"]["authorizationCode"]
     assert oauth["authorizationUrl"] == ORIGIN + "/api/oauth/authorize"
     assert oauth["tokenUrl"] == ORIGIN + "/api/oauth/token"
@@ -29,7 +46,7 @@ def test_reference_and_schema_origins(instance):
         assert docs.status_code == 200
         for path in ("/openapi.json", "/api/v1/invoices", "/api/sandbox", "/mcp", "/api/oauth/token"):
             assert ORIGIN + path in docs.text
-        assert "https://joju.ch/api" not in docs.text and "joju.invalid" not in docs.text
+        assert "joju.invalid" not in docs.text
         assert "untrusted.example" not in docs.text
         recipes = client.get("/automation-recipes?lang=" + lang)
         assert ORIGIN + "/api/v1/assistant/records/" in recipes.text
@@ -39,7 +56,6 @@ def test_downloads_target_own_instance_only(instance):
     client = instance.test_client()
     for path in sorted(DOWNLOADS):
         raw = (DIRECTORY / path).read_text(encoding="utf-8")
-        assert "joju.ch" not in raw
         response = client.get("/static/api/" + path, base_url="https://untrusted.example")
         assert response.status_code == 200
         assert response.cache_control.no_store
@@ -50,7 +66,6 @@ def test_downloads_target_own_instance_only(instance):
             json.loads(response.text)
         if path != "verify_webhook.py":
             assert "billing.example.test:8443" in response.text
-    assert "https://joju.ch/" in example_source("quickstart.sh")
     assert client.get("/static/api/camt-example.xml").status_code == 200
     assert client.get("/static/api/../api_explorer.js").status_code == 404
 

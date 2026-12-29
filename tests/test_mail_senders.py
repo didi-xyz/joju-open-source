@@ -31,7 +31,8 @@ def test_add_requires_separate_login_and_protects_each_password(application, smt
     owner = register(application)
     assert connect(owner).status_code == 303
     add = {"action": "add", "version": 1, "address": SECOND, "secret": SECRET}
-    for invalid in ({"address": ADDRESS.upper()}, {"address": "billing@joju.ch"},
+    application.config["SMTP_FROM"] = "Notifications <System@example.test>"
+    for invalid in ({"address": ADDRESS.upper()}, {"address": "system@example.test"},
                     {"host": "127.0.0.1"}, {"port": "480"}):
         assert connect(owner, **{**add, **invalid}).status_code == 422
     assert smtp.logins == 1

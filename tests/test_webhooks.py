@@ -397,7 +397,9 @@ def test_outbound_validation_and_rebinding(monkeypatch):
     monkeypatch.setattr(transport._Connection, "connect", lambda self: pytest.fail("Unexpected network"))
     addresses = ["8.8.8.8"]
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: [(None, None, None, None, (v, 0)) for v in addresses])
-    for url in ("http://a.example", "https://127.0.0.1", "https://[::1]", "https://joju.ch",
+    monkeypatch.setattr(transport, "public_origin", lambda: "https://billing.example.org:8443")
+    for url in ("http://a.example", "https://127.0.0.1", "https://[::1]",
+                "https://billing.example.org", "https://hooks.billing.example.org",
                 "https://a.example:8000/", "https://a.example/#credentials", "https://user:token@a.example",
                 "https://a.example/\r\nHeader", "https://a.example\\@b.example"):
         with pytest.raises(ValueError):

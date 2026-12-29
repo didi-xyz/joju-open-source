@@ -20,7 +20,7 @@ def browser_type_launch_args(browser_type_launch_args):
 @pytest.fixture
 def hosted_origin(monkeypatch):
     """Exercise hosted branding and generated examples on the loopback server."""
-    monkeypatch.setenv("PUBLIC_URL", "https://joju.ch")
+    monkeypatch.setenv("PUBLIC_URL", "https://billing.example.org")
 
 
 @pytest.fixture

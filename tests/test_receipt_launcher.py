@@ -26,7 +26,9 @@ def test_checkout_requires_explicit_destination(monkeypatch):
     for path, host in ((wrapper, "billing.example:8443"), (template, "joju.invalid")):
         result = subprocess.run([sys.executable, str(path), "--help"], capture_output=True,
                                 text=True, check=True, timeout=10)
-        assert host in result.stdout and "joju.ch" not in result.stdout
+        assert host in result.stdout
+        other = "joju.invalid" if path == wrapper else "billing.example:8443"
+        assert other not in result.stdout
     result = subprocess.run([sys.executable, str(template), "--run"], capture_output=True,
                             text=True, check=False, timeout=10)
     assert result.returncode == 2 and "configured importer" in result.stderr

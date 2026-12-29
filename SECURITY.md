@@ -2,9 +2,9 @@
 
 ## Reporting a concern
 
-For a problem with an installation, use its **Privacy → Contact → Security concern** form. Where the form is disabled, use the operator’s monitored address. For the hosted project, [request a private reply](https://joju.ch/privacy?lang=en#contact). The form asks only for an email address and topic. Wait for a reply before sharing a redacted description, affected version and steps using synthetic data. Never include credentials, customer files or private links. Avoid publishing a vulnerability or private data in an issue.
+For a problem with an installation, use its **Privacy → Contact → Security concern** form. Where the form is disabled, use the operator’s monitored address. The form asks only for an email address and topic. Wait for a reply before sharing a redacted description, affected version and steps using synthetic data. Never include credentials, customer files or private links. Avoid publishing a vulnerability or private data in an issue.
 
-The hosted service is a hobby project. There is no guaranteed response time. Operators of independent installations manage their own users, data, incident response and support.
+Each operator manages support and incident response for their installation.
 
 ## Before handling real records
 
@@ -15,8 +15,8 @@ The hosted service is a hobby project. There is no guaranteed response time. Ope
 - Use a scoped key for each integration. Verify the destination, company and environment before using real credentials. Restrict outbound traffic to the providers you use. Review SMTP, IMAP, OCR, OAuth, webhook and third-party processor settings before enabling them.
 - Exclude query strings, private link paths, message contents and credentials from logs and analytics. Verify tenant isolation and account removal with disposable workspaces. Test a [restore](BACKUPS.md), including encrypted mailbox credentials and deletion handling.
 
-## Preparing a public source release
+## Protect your installation
 
-Review both the files and the Git index. Use `python tools/package_source.py` to export only the staged snapshot. It checks common credential patterns, private paths and the bundled brand archive. Review the resulting ZIP separately for personal data, deployment identifiers and third-party rights. Keep the private history, secrets, uploads, logs and backups out of public repositories. Start with a fresh repository and a suitable public commit identity.
+Keep deployment settings, credentials, backups, uploads, logs and database files outside version control. Use synthetic records when sharing examples or reproducing a problem. Check the staged changes before committing, including generated files and archives.
 
 If credentials were ever exposed, revoke or rotate them at their issuer and review access. Removing a file from the latest snapshot cannot invalidate copies or earlier commits.

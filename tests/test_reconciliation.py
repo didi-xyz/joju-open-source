@@ -364,7 +364,7 @@ def test_production_session_csrf_and_bearer_imports(monkeypatch, app):
         "TESTING": True, "SQLALCHEMY_DATABASE_URI": url,
         "SQLALCHEMY_ENGINE_OPTIONS": app.config["SQLALCHEMY_ENGINE_OPTIONS"],
         "SECRET_KEY": secrets.token_hex(32), "PUBLIC_URL": origin, "RATELIMIT_STORAGE_URI": "memory://",
-        "ADMIN_EMAIL": "", "SMTP_HOST": None, "RENDER_EXTERNAL_HOSTNAME": "", "TRUST_PROXY": False,
+        "ADMIN_EMAIL": "", "SMTP_HOST": None, "TRUST_PROXY": False,
     })
     try:
         c = site.test_client()

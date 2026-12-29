@@ -33,11 +33,12 @@ Edit the generated `.env` before starting the containers.
 | --- | --- |
 | `PUBLIC_URL` | The exact external origin, for example `https://billing.example.org`, without a path. Use your own hostname. Leave `OPERATOR_WEBSITE` unset. |
 | `TRUST_PROXY` | Set to `true` only after configuring the single trusted proxy below. |
+| `TRUSTED_COUNTRY_HEADER` | Optional. Leave blank unless your trusted proxy supplies the visitor's country as described below. |
 | `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_COUNTRY` | Your public operator identity, postal address and two-letter country code. |
 | `OPERATOR_PROCESSING` | Describe the providers and locations that handle data in your deployment. Check any optional third-party services you enable. |
 | `OPERATOR_CONTACT` | Optional monitored public email. Leave blank for the reply request form. Configure owner access to read and resolve requests. Production needs at least one working contact method. |
 | `ADMIN_EMAIL` | Private mailbox for the single platform owner. A blank value disables the owner panel and reply form and requires a monitored public email. The owner uses separate credentials from company accounts. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Mail server, authorized sender and credentials for verification and invitations. Use STARTTLS on port 587 by default. For implicit TLS use port 465, `SMTP_SSL=true` and `SMTP_STARTTLS=false`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Mail server, authorized sender and credentials for verification and invitations. Reserve the system sender for account email. Connect a different address for sending invoices. Use STARTTLS on port 587 by default. For implicit TLS use port 465, `SMTP_SSL=true` and `SMTP_STARTTLS=false`. |
 | `LEGAL_REVIEWED_VERSION` | After reviewing the actual operator disclosures, terms and data processing agreement, enter the exact edition for this release. Find it with the command below. |
 
 The startup check does not test email delivery. Without a working mail service, people cannot complete verification and the owner cannot enroll. Companies connect their own invoice senders separately. Leave OAuth, MCP and cloud receipt credentials blank unless you are setting up those integrations.
@@ -48,7 +49,7 @@ Keep the generated `SECRET_KEY`, `MAILBOX_KEY`, `POSTGRES_PASSWORD` and `POSTGRE
 
 Set `PUBLIC_URL` to the external HTTPS origin before downloading scripts or configuring clients. Serve `/static/api/` through the Flask app, including behind a caching proxy. The application uses the configured origin to produce the examples, OAuth metadata, OpenAPI and Postman downloads. Clear old caches when changing the domain. Raw templates in the checkout and downloads from an unconfigured local app use the reserved `joju.invalid` domain. Never replace that value with an untrusted host.
 
-Use your instance's `/api-docs` and a sandbox credential to test the connection. Verify the environment and company with `GET /api/connection` before permitting live writes. Hosted links in the repository refer to a separate installation. See [the security guide](SECURITY.md).
+Use your instance's `/api-docs` and a sandbox credential to test the connection. Verify the environment and company with `GET /api/connection` before permitting live writes. See [the security guide](SECURITY.md).
 
 ### Terminate HTTPS
 
@@ -63,12 +64,17 @@ location / {
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header Forwarded "";
+    proxy_set_header X-Visitor-Country "";
     client_max_body_size 16m;
     proxy_read_timeout 100s;
 }
 ```
 
 Joju trusts one forwarded address and scheme when `TRUST_PROXY=true`. A CDN or another proxy changes that trust boundary. Review [Flask's proxy guidance](https://flask.palletsprojects.com/en/stable/deploying/proxy_fix/) before using a different topology. Production rejects plain HTTP except for the health probe.
+
+Production accepts only the hostname in `PUBLIC_URL`, including for health checks. Redirect any aliases at the proxy.
+
+Country hints are off by default. If your proxy determines each visitor's country, replace the empty `X-Visitor-Country` value above with the proxy variable containing that visitor's two-letter country code. Overwrite the header on every request and strip it when the country is unknown. Never pass through a client-supplied value. Then set `TRUSTED_COUNTRY_HEADER=X-Visitor-Country` and `TRUST_PROXY=true`. Joju uses the hint for public examples, editable defaults and live visitor counts.
 
 ### Build, review and launch
 
@@ -89,7 +95,7 @@ curl --fail https://billing.example.org/healthz
 
 Replace the example hostname in the last command. Compose runs migrations and the production checks before serving requests. If startup fails, inspect `docker compose logs --tail=80 web` locally. Do not post unredacted logs. A database connection failure, missing operator settings or an unreviewed edition will stop the release.
 
-1. Check the public pages, contact form and links on your host. Complete [owner enrollment](ADMIN.md) at `/admin` with a password and authenticator. Keep recovery codes offline. Submit and close a test reply request.
+1. Check the public pages, contact form and links on your host. If you enabled the [owner panel](ADMIN.md), enrol at `/admin` with a password and authenticator, keep recovery codes offline and close a test reply request. Otherwise verify the monitored contact address appears.
 2. Register with a test mailbox you control and verify the code arrives. Download a sample PDF and confirm links stay on your domain. Check that signing out blocks access to workspace data.
 3. Keep `JOJU_SCHEDULER=1` for scheduled drafts, reminder processing, cleanup and webhook delivery. A separate scheduler must replace all four responsibilities if you disable it. The isolated public trial is separate from the shared development seed.
 

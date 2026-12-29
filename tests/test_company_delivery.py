@@ -200,7 +200,8 @@ def run(app):
 def test_connection_requires_safe_tls_and_protects_the_secret(application, smtp):
     client = register(application)
     assert client.post(SETTINGS, data={"action": "connect"}).status_code == 409
-    for settings in ({"address": "billing@joju.ch"}, {"host": "127.0.0.1"}, {"host": "mail.internal"},
+    application.config["SMTP_FROM"] = "Notifications <System@example.test>"
+    for settings in ({"address": "system@example.test"}, {"host": "127.0.0.1"}, {"host": "mail.internal"},
                      {"host": "wrong.example.test"}, {"port": "480"}, {"host": "http://smtp.test/"}):
         assert connect(client, **settings).status_code == 422
     smtp.refuse_tls = True

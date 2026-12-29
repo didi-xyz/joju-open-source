@@ -35,7 +35,7 @@ def build(page):
 
     with ZipFile(BRAND / "joju-brand.zip", "w", compression=ZIP_DEFLATED) as archive:
         archive.writestr("Readme.txt", (
-            "joju  /  joju.ch\n\n"
+            "joju\n\n"
             "Use joju on light backgrounds and joju-light on dark backgrounds.\n"
             "Use the one-color versions for stamps and single-ink printing.\n"
             "The SVGs scale without fonts. The PNG wordmarks have transparent backgrounds.\n"

@@ -29,19 +29,9 @@
           <h2>{{ tr(*subtitle) }}</h2>
           <p>{{ tr(*paragraph) }}</p>
         {% endfor %}
-        {% if not hosted and processing and page in ('privacy', 'dpa') %}
+        {% if processing and page in ('privacy', 'dpa') %}
           <h2>{{ tr('Processing on this site','Datenbearbeitung auf dieser Website','Traitement sur ce site','Trattamento su questo sito') }}</h2>
           <p class="operator-processing">{{ processing }}</p>
-        {% endif %}
-        {% if hosted and page in ('privacy','dpa') %}
-          <p class="providers">
-            <a href="https://render.com/dpa" rel="noreferrer">Render</a>
-            <a href="https://render.com/docs/postgresql-backups" rel="noreferrer">{{ tr('Backups','Sicherungen','Sauvegardes','Backup') }}</a>
-            <a href="https://render.com/docs/uptime-best-practices" rel="noreferrer">Cloudflare</a>
-            <a href="https://resend.com/security/gdpr" rel="noreferrer">Resend</a>
-            <a href="https://developers.openai.com/api/docs/guides/your-data" rel="noreferrer">OpenAI</a>
-            <a href="https://www.edoeb.admin.ch/" rel="noreferrer">{{ tr('FDPIC','EDÖB','PFPDT','IFPDT') }}</a>
-          </p>
         {% endif %}
         <p class="providers">
           {% if page != 'privacy' %}<a href="/privacy?lang={{ lang }}#contact">{{ tr('Contact','Kontakt','Contact','Contatto') }}</a>{% endif %}

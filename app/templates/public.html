@@ -37,7 +37,7 @@
 
 {% macro footer() -%}
 <footer class="site-footer public-wrap">
-  <a href="/{{ lang }}/">© {{ public_host }}</a>
+  <a href="/{{ lang }}/">© {{ site_label }}</a>
   {% if request.endpoint == 'pages.home' %}
   <nav class="footer-languages" aria-label="{{ tr('Languages','Sprachen','Langues','Lingue') }}">
     {% for code in ('de','fr','it','en') %}

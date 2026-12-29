@@ -1,6 +1,6 @@
 # Review paid shop orders in Joju
 
-**Check the destination before connecting a shop.** In a source checkout the links use the hosted service. For a private installation, open `/api-docs/connectors/orders.md` on your own server. [Download store_orders.py](https://joju.ch/static/api/store_orders.py) from the installation that issued your key and check the hostname used for the preview and proposal requests.
+**Check the destination before connecting a shop.** Open `/api-docs/connectors/orders.md` on your Joju server. [Download store_orders.py](https://joju.invalid/static/api/store_orders.py) from the installation that issued your key and check the hostname used for the preview and proposal requests.
 
 Run the downloaded importer on a trusted computer with Python 3.11 or later. It polls your shop and can submit invoice proposals for an owner to review in Joju. It never changes a store order, issues invoices, books payments or sends email.
 
@@ -17,7 +17,7 @@ Use a scheduled task’s private environment or a secret manager. Keep one task 
 ## First run
 
 1. Check eligibility locally with `python store_orders.py --store woo --days 2`. For Shopify replace `woo` with `shopify`. No customer information reaches Joju in this mode.
-2. Add `--preview` to send eligible order details to joju.ch for validation without saving a request. The billing name and address, items, tax, currency and order reference are included. Each order must match Joju’s calculated currency, tax and total.
+2. Add `--preview` to send eligible order details to your Joju server for validation without saving a request. The billing name and address, items, tax, currency and order reference are included. Each order must match Joju’s calculated currency, tax and total.
 3. Add `--submit` instead to queue matching proposals for owner review. Check **Automations** in Joju. Approving creates a numbered draft. Orders already paid are marked **PAID** in the reference. Verify the source order, check for refunds and avoid billing the customer twice. After issuing, record or reconcile the existing payment in Joju before sharing. A paid reference alone never settles a balance.
 4. To run daily, schedule the command with an overlapping window such as `--days 2` and monitor its output. For a fixed range start use `--since 2026-11-01`. Both apply to order updates from midnight UTC. The importer reads up to 500 WooCommerce orders or 100 paid Shopify orders per run. A page limit warning requires manual review.
 

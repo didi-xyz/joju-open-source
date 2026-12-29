@@ -38,19 +38,20 @@ def test_delivery_guide_visible_and_copyable(page, hosted_origin, live_url):
             page.locator(f'[data-shell="delivery-{tab}"]').click()
             page.locator("[data-copy-delivery]").click()
             source = example_source(f"delivery.{ext}").strip()
-            assert page.evaluate("window.copiedExample") == source
+            expected = source.replace("https://joju.invalid", os.environ["PUBLIC_URL"])
+            assert page.evaluate("window.copiedExample") == expected
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert page.locator("#curl").is_visible()
 
 
 def test_public_delivery_markdown_requests_and_retry(app, smtp):
-    app.config["PUBLIC_URL"] = "https://joju.ch"
+    app.config["PUBLIC_URL"] = "https://billing.example.org"
     client = app.test_client()
     guide = client.get("/api-docs/delivery.md")
     assert guide.status_code == 200 and guide.mimetype == "text/markdown"
-    assert "https://joju.ch/api-docs/workspace.json" in guide.headers["Link"]
-    assert "https://joju.ch/api-docs/delivery.md" in client.get("/llms.txt").text
-    assert "https://joju.ch/api-docs/delivery.md" in client.get("/api-docs/invoices.md").text
+    assert "https://billing.example.org/api-docs/workspace.json" in guide.headers["Link"]
+    assert "https://billing.example.org/api-docs/delivery.md" in client.get("/llms.txt").text
+    assert "https://billing.example.org/api-docs/delivery.md" in client.get("/api-docs/invoices.md").text
     requests = re.findall(r"```http\n(.*?)\n```", guide.text.replace("\r\n", "\n"), re.S)
     assert len(requests) == 2
     owner = register(app)
@@ -65,7 +66,7 @@ def test_public_delivery_markdown_requests_and_retry(app, smtp):
         start, *lines = head.splitlines()
         method, url, _ = start.split()
         headers = dict(line.split(": ", 1) for line in lines)
-        assert method == "POST" and headers.pop("Host") == "joju.ch"
+        assert method == "POST" and headers.pop("Host") == "billing.example.org"
         assert headers["Authorization"] == "Bearer <WORKSPACE_KEY>"
         headers["Authorization"] = auth["Authorization"]
         data = json.loads(body)
@@ -98,7 +99,7 @@ def test_delivery_scripts_review_send_and_stop_on_previous_attempt(app, smtp, sh
     with make_server("127.0.0.1", 0, app, threaded=True) as server:
         origin = f"http://127.0.0.1:{server.server_port}"
         name = "delivery.py" if shell == "python" else "delivery.ps1"
-        script = example_source(name).replace("https://joju.ch", origin)
+        script = example_source(name).replace("https://joju.invalid", origin)
         assert origin in script and "https://" not in script
         # CI has no interactive terminal. Simulate secure input on stdin only.
         if shell == "python":

@@ -1,6 +1,6 @@
 # Connect a receipt folder or export a report
 
-**Check the destination before connecting a folder.** Source checkout links point to the hosted service. For a private installation, open `/api-docs/connectors/files.md` on your own server. Download [joju_files.py](https://joju.ch/static/api/joju_files.py) from the installation that issued your key. Check the `RECEIPTS` and `REPORT` URLs before giving the script access to files.
+**Check the destination before connecting a folder.** Open `/api-docs/connectors/files.md` on your Joju server. Download [joju_files.py](https://joju.invalid/static/api/joju_files.py) from the installation that issued your key. Check the `RECEIPTS` and `REPORT` URLs before giving the script access to files.
 
 Run the downloaded script locally with Python 3.11 or later and `python -m pip install requests` in a virtual environment. The script runs once. It reads only the selected folder or label and leaves source messages and files in place.
 

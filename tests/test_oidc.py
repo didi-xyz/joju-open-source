@@ -32,7 +32,7 @@ def key():
 def client(monkeypatch):
     app = create_app({
         "TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite://", "RATELIMIT_ENABLED": False,
-        "WTF_CSRF_ENABLED": False, "PUBLIC_URL": "https://joju.ch", "SECRET_KEY": "test-secret",
+        "WTF_CSRF_ENABLED": False, "PUBLIC_URL": "https://billing.example.org", "SECRET_KEY": "test-secret",
         "GOOGLE_CLIENT_ID": "google-id", "GOOGLE_CLIENT_SECRET": "google-secret",
         "MICROSOFT_CLIENT_ID": "microsoft-id", "MICROSOFT_CLIENT_SECRET": "microsoft-secret",
     })
@@ -61,7 +61,7 @@ def start(client, provider):
     expected = "accounts.google.com" if provider == "google" else "login.microsoftonline.com"
     assert url.scheme == "https" and url.hostname == expected and "secret" not in url.query
     params = {name: values[0] for name, values in parse_qs(url.query).items()}
-    assert params["redirect_uri"] == f"https://joju.ch/auth/{provider}/callback"
+    assert params["redirect_uri"] == f"https://billing.example.org/auth/{provider}/callback"
     assert params["scope"] == "openid email profile" and params["response_type"] == "code"
     assert params["code_challenge_method"] == "S256" and "code_verifier" not in params
     assert params["state"] and params["nonce"] and params["state"] != params["nonce"]

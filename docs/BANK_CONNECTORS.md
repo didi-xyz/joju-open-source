@@ -1,10 +1,10 @@
 # Check CAMT statements and Stripe payments
 
-**Check the destination before importing.** If you are reading a source checkout, the links are examples for the hosted service. For a private installation, open `/api-docs/connectors/payments.md` on your own Joju server.
+**Check the destination before importing.** Open `/api-docs/connectors/payments.md` on your own Joju server.
 
-[Download joju_reconcile.py](https://joju.ch/static/api/joju_reconcile.py) from the installation that issued your key. Verify the `JOJU` hostname in the download before running it. The source tree contains an unconfigured template. The [bank guide](https://joju.ch/automation-recipes?lang=en#bank) covers both checks.
+[Download joju_reconcile.py](https://joju.invalid/static/api/joju_reconcile.py) from the installation that issued your key. Verify the `JOJU` hostname in the download before running it. The source tree contains an unconfigured template. The [bank guide](https://joju.invalid/automation-recipes?lang=en#bank) covers both checks.
 
-Run with Python 3.11 or later. If your system lacks IANA time zones, including a standard Windows setup, run `python -m pip install tzdata` for Stripe. Use the private environment of a local process or scheduler for each secret. Create dedicated Joju keys for the selected company. Keep bank, Joju and Stripe credentials out of command arguments, files, logs and chat. Do not combine data from different businesses. The program uses HTTPS to joju.ch and api.stripe.com only. Never publish its terminal output.
+Run with Python 3.11 or later. If your system lacks IANA time zones, including a standard Windows setup, run `python -m pip install tzdata` for Stripe. Use the private environment of a local process or scheduler for each secret. Create dedicated Joju keys for the selected company. Keep bank, Joju and Stripe credentials out of command arguments, files, logs and chat. Do not combine data from different businesses. The program connects to your Joju server over HTTPS. Stripe reconciliation also uses `api.stripe.com`. Never publish its terminal output.
 
 ## Bank statements
 
@@ -15,7 +15,7 @@ Create a bank reconciliation key in Joju and provide it as `JOJU_BANK_KEY`. This
 3. To record payments, run `python joju_reconcile.py camt statement.xml --confirm`. This starts a fresh review in an interactive terminal. **Read all rows, including selected reversals.** Confirm only if every selected row is correct. Type the exact displayed phrase to record all selected rows. Any other input cancels. To change the selection or resolve ambiguous transactions, use Payments → Upload statement in Joju.
 4. Check Payments → Import history after a timeout. A new preview checks duplicates. A stale token or a concurrent balance change requires another review.
 
-Watching never confirms. The server verifies the file, key, account, currency, document versions and selected entries before committing. See the [bank API](https://joju.ch/api-docs?lang=en#bank-imports).
+Watching never confirms. The server verifies the file, key, account, currency, document versions and selected entries before committing. See the [bank API](https://joju.invalid/api-docs?lang=en#bank-imports).
 
 ## Stripe, including TWINT through Stripe
 

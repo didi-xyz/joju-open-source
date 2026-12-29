@@ -30,7 +30,7 @@ Exit status zero and the final **PASS** line indicate completion. A failure is a
 
 ## Capture and check a real recovery point
 
-The verifier accepts [PostgreSQL custom-format archives](https://www.postgresql.org/docs/17/app-pgdump.html) created with `pg_dump -Fc`. For a managed export in another format, such as a compressed directory, use your provider’s restore procedure on an isolated instance. Renaming a file will not convert it. Check the [Render recovery options](https://render.com/docs/postgresql-backups) if applicable.
+The verifier accepts [PostgreSQL custom-format archives](https://www.postgresql.org/docs/17/app-pgdump.html) created with `pg_dump -Fc`. For a managed export in another format, such as a compressed directory, use your provider’s restore procedure on an isolated instance. Renaming a file will not convert it.
 
 1. Use a dedicated private backup host with encrypted storage and a restricted directory outside the repository and web root. Use a database identity with read access to the complete database. Configure the PostgreSQL service name and credentials securely outside shell history. The sample assumes a previously configured libpq service called joju-backup. Confirm its database and host before capture.
 2. Use a unique file name for every run. Check the exit status and review warnings. This example uses an illustrative directory and timestamp.

@@ -1,8 +1,8 @@
 # Joju for agents and integrations
 
-Read this guide at `/api-docs/agents.md` on the installation that issued your key. URLs in the source checkout show the hosted service. Verify the origin before connecting an agent or downloading the MCP bridge.
+Open `/api-docs/agents.md` on the Joju server that issued your key. Verify the server address before connecting an agent or downloading the MCP bridge.
 
-[Developer portal](https://joju.ch/api-docs) · [Scoped OpenAPI](https://joju.ch/openapi.json) · [Workspace OpenAPI](https://joju.ch/api-docs/workspace.json) · [Email delivery](https://joju.ch/api-docs/delivery.md)
+[Developer portal](https://joju.invalid/api-docs) · [Scoped OpenAPI](https://joju.invalid/openapi.json) · [Workspace OpenAPI](https://joju.invalid/api-docs/workspace.json) · [Email delivery](https://joju.invalid/api-docs/delivery.md)
 
 ## Choose the smallest permission set
 
@@ -23,9 +23,9 @@ Both OpenAPI documents list x-key-scope. Where available, x-permission is the op
 
 ## Validate access and choose the right workflow
 
-Read `GET /api/connection` before accessing live records. Confirm the company ID and effective permissions. Keep API keys out of the model context. A server application can request individual Workspace operations through [OAuth](https://joju.ch/api-docs#oauth).
+Read `GET /api/connection` before accessing live records. Confirm the company ID and effective permissions. Keep API keys out of the model context. A server application can request individual Workspace operations through [OAuth](https://joju.invalid/api-docs#oauth).
 
-An approved order workflow can use `post_invoices_send` to issue and send a PDF in one operation. Obtain approval for the exact totals, sender, recipients and order first. For human review, keep using the proposal flow. The [delivery guide](https://joju.ch/api-docs/delivery.md) covers recovery without duplicate invoices.
+An approved order workflow can use `post_invoices_send` to issue and send a PDF in one operation. Obtain approval for the exact totals, sender, recipients and order first. For human review, keep using the proposal flow. The [delivery guide](https://joju.invalid/api-docs/delivery.md) covers recovery without duplicate invoices.
 
 ## Try it with sample data
 
@@ -34,7 +34,7 @@ Run this Python example with requests installed. It needs no live credentials. U
 ```python
 import requests
 
-root = "https://joju.ch/api/sandbox"
+root = "https://joju.invalid/api/sandbox"
 session = requests.post(root + "/sessions", json={}, timeout=20)
 session.raise_for_status()
 headers = {"Authorization": "Bearer " + session.json()["token"]}
@@ -58,7 +58,7 @@ The sandbox supports scoped invoices, PDFs, reminders, filing and expenses. Work
 
 ## Review-first MCP workflow
 
-Connect a compatible client to https://joju.ch/mcp using a dedicated assistant credential in its secure authentication settings. Alternatively run [the local Python bridge](https://joju.ch/static/api/joju_mcp.py) over stdio with JOJU_API_KEY in the child process environment. Do not pass the key as a tool argument. After MCP initialization use tools/list to discover supported calls. A server may expose tools the connection cannot invoke.
+Connect a compatible client to https://joju.invalid/mcp using a dedicated assistant credential in its secure authentication settings. Alternatively run [the local Python bridge](https://joju.invalid/static/api/joju_mcp.py) over stdio with JOJU_API_KEY in the child process environment. Do not pass the key as a tool argument. After MCP initialization use tools/list to discover supported calls. A server may expose tools the connection cannot invoke.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"joju_permissions","arguments":{}}}
@@ -78,9 +78,9 @@ Only when the user wants an approval request, call joju_propose with the same ac
 
 ## Connect Make, n8n or Zapier
 
-1. Store an assistant key with invoices read access in the platform's encrypted bearer credential. On a schedule call GET https://joju.ch/api/v1/assistant/records/invoices?status=overdue&limit=25.
+1. Store an assistant key with invoices read access in the platform's encrypted bearer credential. On a schedule call GET https://joju.invalid/api/v1/assistant/records/invoices?status=overdue&limit=25.
 2. Group results by currency and sum totals.balance using decimal arithmetic. Continue with after=next. Update the destination using the company and invoice id to avoid duplicate rows.
-3. For event-driven updates use [webhooks](https://joju.ch/api-docs#webhooks). Verify the signature and timestamp on the original bytes before parsing. If the platform changes the body, place a verifying service in front of it. Deduplicate the event ID and acknowledge only after durable acceptance.
-4. For immediate email delivery from approved server code use the [three-operation delivery preset](https://joju.ch/api-docs/delivery.md). Recheck document version and delivery history. If SMTP status is unknown, pause and inspect it before any resend.
+3. For event-driven updates use [webhooks](https://joju.invalid/api-docs#webhooks). Verify the signature and timestamp on the original bytes before parsing. If the platform changes the body, place a verifying service in front of it. Deduplicate the event ID and acknowledge only after durable acceptance.
+4. For immediate email delivery from approved server code use the [three-operation delivery preset](https://joju.invalid/api-docs/delivery.md). Recheck document version and delivery history. If SMTP status is unknown, pause and inspect it before any resend.
 
 On 401 check expiry and rotation. On 403 check permissions and the company's automation pause. On 409 refresh state and ask for review if it changed. Correct 422 inputs. Back off after 429 or 5xx. Never retry a write that lacks documented replay protection without checking its outcome.

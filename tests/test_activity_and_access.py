@@ -21,13 +21,13 @@ from test_public_demo import start
 
 
 def test_live_pages_ephemeral_counts_opt_out_and_identity(directory, monkeypatch):
-    directory.config.update(TRUST_PROXY=True, RENDER_EXTERNAL_HOSTNAME="joju-test.onrender.com")
+    directory.config.update(TRUST_PROXY=True, TRUSTED_COUNTRY_HEADER="X-Visitor-Country")
     client = directory.test_client()
     assert client.get("/admin/live").location == "/admin/login"
     owner = login_admin(directory)
     now = [1000]
     monkeypatch.setattr("app.presence.time", lambda: now[0])
-    headers = {"X-Joju-Page": "1", "CF-Ray": "abc", "CF-IPCountry": "CH"}
+    headers = {"X-Joju-Page": "1", "X-Visitor-Country": "CH"}
     page = {"area": "home", "page": "a"*32, "visible": True}
     with directory.app_context():
         statements = []

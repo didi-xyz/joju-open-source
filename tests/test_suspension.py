@@ -21,7 +21,7 @@ LOGIN = {"email": "target@example.test", "password": "example-password"}
 def workspace(monkeypatch):
     app = create_app({"TESTING": True, "WTF_CSRF_ENABLED": False, "SQLALCHEMY_DATABASE_URI": "sqlite://",
                       "SECRET_KEY": "suspension-test", "RATELIMIT_ENABLED": False,
-                      "SMTP_HOST": None, "DEMO_MODE": False, "PUBLIC_URL": "https://joju.ch"})
+                      "SMTP_HOST": None, "DEMO_MODE": False, "PUBLIC_URL": "https://billing.example.org"})
     letters = []
     monkeypatch.setattr(verification, "send_code", lambda *args: letters.append(args) or True)
     with app.app_context():

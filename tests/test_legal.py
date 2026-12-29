@@ -94,7 +94,7 @@ def test_operator_release_and_logging(build, caplog):
         db.create_all()
         assert operator_details() is None
         result = site.test_cli_runner().invoke(args=["check-production"])
-        assert "LEGAL_REVIEWED_VERSION" in result.output and "postal address" in result.output
+        assert "LEGAL_REVIEWED_VERSION" in result.output and "OPERATOR_ADDRESS" in result.output
         db.session.add(PublicOperator(id=1, name="Test Person", address="Testgasse 1", contact="public@example.org"))
         db.session.commit()
         site.config.update(LEGAL_REVIEWED_VERSION=edition(), OPERATOR_WEBSITE="javascript:alert(1)")
@@ -102,7 +102,7 @@ def test_operator_release_and_logging(build, caplog):
         site.config.update(OPERATOR_WEBSITE=ORIGIN)
         assert operator_details()["name"] == "Test Person"
         result = site.test_cli_runner().invoke(args=["check-production"])
-        assert "LEGAL_REVIEWED_VERSION" not in result.output and "postal address" not in result.output
+        assert "LEGAL_REVIEWED_VERSION" not in result.output and "OPERATOR_ADDRESS" not in result.output
 
     @site.get("/synthetic/<token>")
     def example(token):
@@ -172,9 +172,9 @@ def test_invited_staff_accept_terms_only(app):
 
 def test_published_operator_origin_and_language_isolation(build, monkeypatch):
     monkeypatch.delenv("LEGAL_REVIEWED_VERSION", raising=False)
-    origin = "https://joju.ch"
+    origin = "https://billing.example.org"
     app = build(PUBLIC_URL=origin, OPERATOR_COUNTRY="CH", OPERATOR_NAME="Test Operator", ADMIN_EMAIL="owner@example.test",
-                OPERATOR_CONTACT="", OPERATOR_ADDRESS="", OPERATOR_WEBSITE="")
+                OPERATOR_CONTACT="", OPERATOR_ADDRESS="New Street 2", OPERATOR_WEBSITE="")
     with app.app_context():
         db.create_all()
         assert not agreements.approved()
@@ -189,11 +189,12 @@ def test_published_operator_origin_and_language_isolation(build, monkeypatch):
             for page in DOCUMENTS:
                 result = client.get(f"/{page}?lang={language}", base_url=origin)
                 assert result.status_code == 200 and "draft-label" not in result.text
-                assert "Test Operator" in result.text
+                assert "Test Operator" in result.text and "New Street 2" in result.text
+                assert f'href="{origin}"' in result.text
                 for old in ("Former operator", "Old Street", "previous@example.org", "mailto:", "noreply@"):
                     assert old not in result.text
                 if page == "privacy":
-                    assert 'name="topic"' in result.text and "Render" in result.text
+                    assert 'name="topic"' in result.text and 'class="operator-processing"' not in result.text
                 else:
                     assert f'/privacy?lang={language}#contact' in result.text
         with app.app_context():
@@ -210,14 +211,15 @@ def test_published_operator_origin_and_language_isolation(build, monkeypatch):
 
 def test_independent_disclosures_and_origin(build):
     site = build(PUBLIC_URL=ORIGIN, OPERATOR_NAME="Example Host", OPERATOR_ADDRESS="Test Road",
-                 OPERATOR_PROCESSING="Hosted locally <code>", LEGAL_REVIEWED_VERSION=edition())
+                 OPERATOR_PROCESSING="Local server <code>", LEGAL_REVIEWED_VERSION=edition())
     client = site.test_client()
     for lang in ("en", "de", "fr", "it"):
         for page in ("privacy", "dpa"):
             result = client.get(f"/{page}?lang={lang}", base_url=ORIGIN)
             assert result.status_code == 200
-            assert "Hosted locally &lt;code&gt;" in result.text and "Example Host" in result.text
-            assert "Resend" not in result.text and "Cloudflare" not in result.text
+            assert "Local server &lt;code&gt;" in result.text and "Example Host" in result.text
+            article = result.text.split("<article>", 1)[1].split("</article>", 1)[0]
+            assert '<a href="https://' not in article
     with site.app_context():
         site.config.update(OPERATOR_WEBSITE="https://wrong.example")
         assert operator_details() is None

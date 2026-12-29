@@ -2,7 +2,6 @@
 
 from flask import current_app, has_app_context, request
 
-ORIGIN = "https://joju.ch"
 UNCONFIGURED_ORIGIN = "https://joju.invalid"
 DEFAULT_LANGUAGE = "de"
 PUBLIC_PAGES = {
@@ -21,7 +20,7 @@ PUBLIC_PAGES = {
 def public_origin():
     """Never derive a URL for a credential, link or tool from an incoming Host."""
     if not has_app_context():
-        return ORIGIN  # Offline tools for the hosted deployment
+        return UNCONFIGURED_ORIGIN
     return current_app.config.get("PUBLIC_URL") or UNCONFIGURED_ORIGIN
 
 
