@@ -4,7 +4,7 @@ Use this runbook for PostgreSQL 17. The verifier always creates its own temporar
 
 ## What to protect
 
-Back up the entire Joju database. It contains all workspaces, account password hashes, encrypted company mailbox credentials, payroll data, contact requests, permissions, invoice numbers, issued document snapshots, payments, projects, audit events, links, normalized attachments and logos, and original receipt bytes with their SHA-256 digests. A receipt ZIP or an export of generated invoices alone cannot restore an account.
+Back up the entire Joju database. It contains all workspaces, account password hashes, encrypted company mailbox credentials, payroll data, any legacy contact requests, permissions, invoice numbers, issued document snapshots, payments, projects, audit events, links, normalized attachments and logos, and original receipt bytes with their SHA-256 digests. A receipt ZIP or an export of generated invoices alone cannot restore an account.
 
 Keep the matching app release, migrations, fonts, deployment settings, PostgreSQL role and grant definitions, encryption keys and required secrets in separately protected storage. Invoice PDFs are regenerated. A database dump alone cannot recover the code, the runtime or its configuration. The local SQLite development database has a separate lifecycle.
 

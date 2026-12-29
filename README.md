@@ -28,7 +28,7 @@ Start in a separate checkout with `python tools/configure.py --production`. Comp
 - Configure your own HTTPS `PUBLIC_URL`. Without it, generated API examples point at the reserved `joju.invalid` hostname.
 - Supply the public operator identity and processing arrangements in deployment settings. Review [the legal notices and release procedure](docs/legal-review.md) before setting an approved edition.
 - Configure SMTP for account verification and invitations. Each business can connect its own mailbox for customer documents. [Google or Microsoft sign-in](OIDC.md) is optional.
-- Configure the [owner panel](ADMIN.md) and monitor reply requests. Review [backup and restore](BACKUPS.md) and [release checks](CHECKLIST.md).
+- Set `OPERATOR_CONTACT` to a monitored public email address. Each workspace manages its own members and permissions. Review [backup and restore](BACKUPS.md) and [release checks](CHECKLIST.md).
 
 ## Integrate with Joju
 

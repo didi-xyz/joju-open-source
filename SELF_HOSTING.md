@@ -36,8 +36,7 @@ Edit the generated `.env` before starting the containers.
 | `TRUSTED_COUNTRY_HEADER` | Optional. Leave blank unless your trusted proxy supplies the visitor's country as described below. |
 | `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_COUNTRY` | Your public operator identity, postal address and two-letter country code. |
 | `OPERATOR_PROCESSING` | Describe the providers and locations that handle data in your deployment. Check any optional third-party services you enable. |
-| `OPERATOR_CONTACT` | Optional monitored public email. Leave blank for the reply request form. Configure owner access to read and resolve requests. Production needs at least one working contact method. |
-| `ADMIN_EMAIL` | Private mailbox for the single platform owner. A blank value disables the owner panel and reply form and requires a monitored public email. The owner uses separate credentials from company accounts. |
+| `OPERATOR_CONTACT` | Required in production. Public email address for support and privacy enquiries. Use a monitored mailbox. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Mail server, authorized sender and credentials for verification and invitations. Reserve the system sender for account email. Connect a different address for sending invoices. Use STARTTLS on port 587 by default. For implicit TLS use port 465, `SMTP_SSL=true` and `SMTP_STARTTLS=false`. |
 | `LEGAL_REVIEWED_VERSION` | After reviewing the actual operator disclosures, terms and data processing agreement, enter the exact edition for this release. Find it with the command below. |
 
@@ -74,7 +73,7 @@ Joju trusts one forwarded address and scheme when `TRUST_PROXY=true`. A CDN or a
 
 Production accepts only the hostname in `PUBLIC_URL`, including for health checks. Redirect any aliases at the proxy.
 
-Country hints are off by default. If your proxy determines each visitor's country, replace the empty `X-Visitor-Country` value above with the proxy variable containing that visitor's two-letter country code. Overwrite the header on every request and strip it when the country is unknown. Never pass through a client-supplied value. Then set `TRUSTED_COUNTRY_HEADER=X-Visitor-Country` and `TRUST_PROXY=true`. Joju uses the hint for public examples, editable defaults and live visitor counts.
+Country hints are off by default. If your proxy determines each visitor's country, replace the empty `X-Visitor-Country` value above with the proxy variable containing that visitor's two-letter country code. Overwrite the header on every request and strip it when the country is unknown. Never pass through a client-supplied value. Then set `TRUSTED_COUNTRY_HEADER=X-Visitor-Country` and `TRUST_PROXY=true`. Joju uses the hint for public examples and editable defaults.
 
 ### Build, review and launch
 
@@ -95,13 +94,19 @@ curl --fail https://billing.example.org/healthz
 
 Replace the example hostname in the last command. Compose runs migrations and the production checks before serving requests. If startup fails, inspect `docker compose logs --tail=80 web` locally. Do not post unredacted logs. A database connection failure, missing operator settings or an unreviewed edition will stop the release.
 
-1. Check the public pages, contact form and links on your host. If you enabled the [owner panel](ADMIN.md), enrol at `/admin` with a password and authenticator, keep recovery codes offline and close a test reply request. Otherwise verify the monitored contact address appears.
+1. Check the public pages and links on your host. Verify that the correct public contact address appears under Privacy. Confirm that you can receive mail at that address.
 2. Register with a test mailbox you control and verify the code arrives. Download a sample PDF and confirm links stay on your domain. Check that signing out blocks access to workspace data.
 3. Keep `JOJU_SCHEDULER=1` for scheduled drafts, reminder processing, cleanup and webhook delivery. A separate scheduler must replace all four responsibilities if you disable it. The isolated public trial is separate from the shared development seed.
 
+## Upgrading from an earlier release
+
+Before upgrading, stop older web processes, verify a backup and set `OPERATOR_CONTACT` to a monitored public address. Check the operator name and postal address in the same configuration. Review the updated privacy notice and processing agreement and set `LEGAL_REVIEWED_VERSION` as described in the [review guide](docs/legal-review.md). Existing workspace founders will be asked to accept the updated agreement.
+
+This version removes site-wide sign-in and the contact inbox. Migration `e98c3a187a17` permanently removes the old site login, MFA credentials and pending enrolments. Downgrading only recreates the empty tables. Company accounts, workspace permissions, account suspensions and audit history are preserved. Resolve any outstanding contact requests before the upgrade. Older requests still expire after 30 days.
+
 ## Storage, updates and recovery
 
-PostgreSQL holds business data, uploads, receipts and logos. The `pgdata` volume persists across container replacement. Redis holds short-lived state such as rate limits and usage counters. Keep both services private. Avoid `docker compose down -v` on any installation containing data you need.
+PostgreSQL holds business data, uploads, receipts and logos. The `pgdata` volume persists across container replacement. Redis holds short-lived state such as rate limits. Keep both services private. Avoid `docker compose down -v` on any installation containing data you need.
 
 On a fresh database the [PostgreSQL initialization hook](https://github.com/docker-library/docs/tree/master/postgres#initialization-scripts) creates a separate application role. It owns its database for migrations and has no cluster administration privileges. Existing volumes skip initialization. Keep the existing Compose project name, database name, application role and credentials when upgrading. Review privileges separately on legacy installations. Adding bootstrap settings to an existing volume will not change its roles.
 

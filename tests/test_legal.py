@@ -173,8 +173,8 @@ def test_invited_staff_accept_terms_only(app):
 def test_published_operator_origin_and_language_isolation(build, monkeypatch):
     monkeypatch.delenv("LEGAL_REVIEWED_VERSION", raising=False)
     origin = "https://billing.example.org"
-    app = build(PUBLIC_URL=origin, OPERATOR_COUNTRY="CH", OPERATOR_NAME="Test Operator", ADMIN_EMAIL="owner@example.test",
-                OPERATOR_CONTACT="", OPERATOR_ADDRESS="New Street 2", OPERATOR_WEBSITE="")
+    app = build(PUBLIC_URL=origin, OPERATOR_COUNTRY="CH", OPERATOR_NAME="Test Operator",
+                OPERATOR_CONTACT="contact@example.test", OPERATOR_ADDRESS="New Street 2", OPERATOR_WEBSITE="")
     with app.app_context():
         db.create_all()
         assert not agreements.approved()
@@ -191,12 +191,11 @@ def test_published_operator_origin_and_language_isolation(build, monkeypatch):
                 assert result.status_code == 200 and "draft-label" not in result.text
                 assert "Test Operator" in result.text and "New Street 2" in result.text
                 assert f'href="{origin}"' in result.text
-                for old in ("Former operator", "Old Street", "previous@example.org", "mailto:", "noreply@"):
+                assert 'href="mailto:contact@example.test"' in result.text
+                for old in ("Former operator", "Old Street", "previous@example.org", "noreply@", "/privacy/contact"):
                     assert old not in result.text
-                if page == "privacy":
-                    assert 'name="topic"' in result.text and 'class="operator-processing"' not in result.text
-                else:
-                    assert f'/privacy?lang={language}#contact' in result.text
+                assert 'class="operator-processing"' not in result.text
+                assert f'/privacy?lang={language}#contact' in result.text
         with app.app_context():
             for bad in ("no-reply@example.org", "do.not.reply+mail@example.org", "invalid"):
                 app.config["OPERATOR_CONTACT"] = bad
@@ -211,7 +210,8 @@ def test_published_operator_origin_and_language_isolation(build, monkeypatch):
 
 def test_independent_disclosures_and_origin(build):
     site = build(PUBLIC_URL=ORIGIN, OPERATOR_NAME="Example Host", OPERATOR_ADDRESS="Test Road",
-                 OPERATOR_PROCESSING="Local server <code>", LEGAL_REVIEWED_VERSION=edition())
+                 OPERATOR_CONTACT="support@example.test", OPERATOR_PROCESSING="Local server <code>",
+                 LEGAL_REVIEWED_VERSION=edition())
     client = site.test_client()
     for lang in ("en", "de", "fr", "it"):
         for page in ("privacy", "dpa"):
@@ -227,15 +227,18 @@ def test_independent_disclosures_and_origin(build):
         assert operator_details() is None
 
 
-def test_no_unmonitored_inbox_on_independent_service(build):
-    site = build(OPERATOR_NAME="Example Host", OPERATOR_ADDRESS="Test Road", ADMIN_EMAIL="",
+def test_production_requires_monitored_operator_email(build):
+    site = build(OPERATOR_NAME="Example Host", OPERATOR_ADDRESS="Test Road",
                  OPERATOR_CONTACT="", LEGAL_REVIEWED_VERSION=edition())
     with site.app_context():
         db.create_all()
         cli = site.test_cli_runner()
-        assert "reply inbox" in cli.invoke(args=["check-production"]).output
+        assert "OPERATOR_CONTACT" in cli.invoke(args=["check-production"]).output
+        draft = site.test_client().get("/privacy?lang=en", base_url=ORIGIN).text
+        assert "Contact details are pending." in draft and "draft-label" in draft
+        assert "mailto:" not in draft and "Example Host" in draft
         site.config["OPERATOR_CONTACT"] = "help@example.org"
-        assert "reply inbox" not in cli.invoke(args=["check-production"]).output
+        assert "OPERATOR_CONTACT" not in cli.invoke(args=["check-production"]).output
         client = site.test_client()
         body = client.get("/privacy?lang=en", base_url=ORIGIN).text
         assert "mailto:help@example.org" in body and 'name="topic"' not in body

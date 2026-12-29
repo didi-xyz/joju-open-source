@@ -1,29 +1,18 @@
-"""Public operator details and a minimal return-contact queue, separate from workspaces."""
+"""Public operator details and retention of records from earlier installations."""
 
-from urllib.parse import urlsplit
 from datetime import timedelta
+from urllib.parse import urlsplit
 from uuid import uuid4
 
-from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import current_app, render_template
 
-from .extensions import db, limiter
-from .i18n import BUSINESS_ZONE, country_options, request_language
-from .models import utc_timestamp, utcnow
+from .extensions import db
+from .i18n import country_options, request_language
+from .models import utcnow
 from .public_urls import public_origin
 from .validation import email, text
 
 REQUEST_TTL = timedelta(days=30)
-TOPICS = {
-    "contact": ("General question", "Allgemeine Frage", "Question générale", "Domanda generale"),
-    "support": ("Using Joju", "Hilfe mit Joju", "Utilisation de Joju", "Uso di Joju"),
-    "feedback": ("Bug or suggestion", "Fehler oder Idee", "Erreur ou suggestion", "Errore o suggerimento"),
-    "hosting": ("Source code and self-hosting", "Quellcode und eigener Betrieb", "Code et auto-hébergement", "Codice e hosting autonomo"),
-    "security": ("Security concern", "Sicherheitsproblem", "Problème de sécurité", "Problema di sicurezza"),
-    "privacy": ("Privacy question", "Frage zum Datenschutz", "Confidentialité", "Domanda sulla privacy"),
-    "access": ("Access or export my data", "Datenauskunft oder Export", "Accès ou export", "Accesso o esportazione"),
-    "correct": ("Correct my data", "Daten berichtigen", "Rectification", "Rettifica"),
-    "delete": ("Delete my data", "Daten löschen", "Suppression", "Cancellazione"),
-}
 
 
 class PublicOperator(db.Model):
@@ -36,6 +25,8 @@ class PublicOperator(db.Model):
 
 
 class ContactRequest(db.Model):
+    """Legacy records remain exportable and expire on the original schedule."""
+
     __tablename__ = "contact_requests"
 
     id = db.Column(db.String(32), primary_key=True, default=lambda: uuid4().hex)
@@ -65,7 +56,7 @@ def _reply_address(value):
     address = email(value)
     local = address.split("@")[0].split("+")[0].lower()
     if "".join(c for c in local if c.isalnum()) in {"noreply", "donotreply"}:
-        raise ValueError("Use a monitored address or leave the public email blank.")
+        raise ValueError("Use a monitored public email address.")
     return address
 
 
@@ -94,11 +85,7 @@ def operator_details():
         return None
 
 
-def reply_enabled():
-    return not current_app.config["PRODUCTION"] or bool((current_app.config.get("ADMIN_EMAIL") or "").strip())
-
-
-def legal_page(page, **options):
+def legal_page(page):
     from .agreements import DPA, TERMS, PRIVACY
     from .legal_text import DOCUMENTS
 
@@ -107,86 +94,9 @@ def legal_page(page, **options):
         operator["country"] = dict(country_options(request_language()))[operator["country"]]
     title, *sections = DOCUMENTS[page]
     return render_template("privacy.html", page=page, heading=title, sections=sections,
-                           edition={"dpa": DPA, "privacy": PRIVACY}.get(page, TERMS), topics=TOPICS,
-                           operator=operator, reply_enabled=reply_enabled(),
-                           processing=current_app.config["OPERATOR_PROCESSING"], **options)
+                           edition={"dpa": DPA, "privacy": PRIVACY}.get(page, TERMS),
+                           operator=operator, processing=current_app.config["OPERATOR_PROCESSING"])
 
 
 def privacy():
-    return legal_page("privacy", received=session.pop("contact_received", False))
-
-
-@limiter.limit("3 per hour; 8 per day")
-def contact():
-    # Never look up the supplied address or trigger a message / change to any account.
-    if not reply_enabled():
-        abort(404)
-    if session.get("demo_token"):
-        abort(403)
-    if request.mimetype != "application/x-www-form-urlencoded":
-        abort(415)
-    lang = request_language()
-    topic = request.form.get("topic")
-    try:
-        address = email(request.form.get("email"))
-        if topic not in TOPICS or len(address) > 254:
-            raise ValueError
-    except ValueError:
-        return legal_page("privacy", invalid=True), 422
-    purge_contacts()
-    db.session.add(ContactRequest(email=address, topic=topic, language=lang))
-    db.session.commit()
-    session["contact_received"] = True
-    return redirect(url_for("discovery.privacy", lang=lang, _anchor="contact"), 303)
-
-
-def owner_inbox():
-    operator = operator_details()
-    pending = ContactRequest.query.filter(ContactRequest.created_at > utcnow() - REQUEST_TTL)
-    return render_template(
-        "admin/privacy.html", operator=operator, topics=TOPICS, pending=pending.count(),
-        ready=bool(operator), managed=configured_operator(),
-        entries=pending.order_by(ContactRequest.created_at, ContactRequest.id).limit(50),
-        date_label=lambda when: utc_timestamp(when).astimezone(BUSINESS_ZONE).strftime("%d.%m.%Y %H:%M"),
-    )
-
-
-def close_contact():
-    entry = db.session.get(ContactRequest, request.form.get("entry", ""))
-    if not entry:
-        abort(404)
-    db.session.delete(entry)
-    db.session.commit()
-    flash("Contact request closed and removed.", "success")
-    return redirect(url_for("admin.privacy"), 303)
-
-
-@limiter.limit("6 per minute; 20 per hour")
-def publish_operator():
-    from .admin import _event, _valid_password
-
-    if configured_operator():
-        abort(403)
-    if request.form.get("confirm") != "yes":
-        abort(400)
-    if not _valid_password(g.platform_owner, request.form.get("password", "")):
-        _event("login_failed")
-        db.session.commit()
-        flash("The owner password was incorrect. No details changed.", "error")
-        return redirect(url_for("admin.privacy"), 303)
-
-    try:
-        contact_email = _reply_address(request.form.get("contact", "").strip())
-        name = text(request.form.get("name"), "name", required=True, maximum=160)
-        address = text(request.form.get("address"), "address", required=True, maximum=400)
-        if len(contact_email) > 254:
-            raise ValueError("Please enter a shorter email address.")
-    except ValueError as exc:
-        flash(str(exc), "error")
-        return redirect(url_for("admin.privacy"), 303)
-
-    db.session.merge(PublicOperator(id=1, name=name, address=address, contact=contact_email))
-    _event("operator_published")
-    db.session.commit()
-    flash("Public contact details updated.", "success")
-    return redirect(url_for("admin.privacy"), 303)
+    return legal_page("privacy")

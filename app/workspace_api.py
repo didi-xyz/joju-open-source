@@ -18,7 +18,7 @@ from .validation import object_data
 PREFIX = "/api/workspace/v1"
 # Reuse validators, immutable-document transitions, audit events and locks.
 # Never include auth, invitations, mailbox connections, OAuth, key management,
-# platform admin, workspace switching or any HTML form.
+# workspace switching or any HTML form.
 HANDLERS = {
     "credit_notes": "listing preview issue pdf refund",
     "workspace_delivery": "send_invoice hooks hook rotate test history replay bounce",
@@ -74,7 +74,7 @@ def _proxy(endpoint):
 
 def _authorize():
     key = authenticate_key(scope="workspace")
-    # No login_user, cookie writes, implicit browser membership or platform-admin privileges.
+    # No login_user, cookie writes or implicit browser membership.
     g._login_user = db.session.get(User, key.created_by)
     g.workspace_api_key = key
     for expected in (request.headers.get("X-Joju-Workspace"), request.args.get("workspace")):

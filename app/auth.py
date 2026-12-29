@@ -9,7 +9,6 @@ from .access import audit
 from .extensions import db, limiter, login_manager
 from .i18n import country_options, request_language, translate
 from .models import AuditEvent, EmailChallenge, Invoice, Membership, OIDCIdentity, User, utc_timestamp, utcnow
-from .presence import record_action
 from . import agreements, verification
 from .regions import visitor_country
 from .services import new_business
@@ -288,7 +287,6 @@ def _complete_registration(name, company, address, password_hash, language, iden
         db.session.add(OIDCIdentity(user_id=user.id, **identity))
         db.session.flush()
     _sign_in(user, oid, "registered")
-    record_action("signup")
     session["new_workspace"] = oid
     return redirect("/settings")
 

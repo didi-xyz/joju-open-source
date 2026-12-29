@@ -72,12 +72,10 @@ def release():
 @with_appcontext
 def check_production():
     """Check release settings and dependencies without printing credentials."""
-    from .admin import _address, _owner_digest, is_owner_email
     from .agreements import approved, edition
     from .trust import operator_details
-    from .auth import DEMO_CREDENTIALS, reserved_address
-    from .models import AdminOwner, User
-    from .validation import email
+    from .auth import DEMO_CREDENTIALS
+    from .models import User
 
     config = current_app.config
     failures = []
@@ -92,26 +90,14 @@ def check_production():
     try:
         operator = operator_details()
         if not operator:
-            failures.append("Check OPERATOR_NAME, OPERATOR_ADDRESS, country, public website and optional monitored email.")
-        elif not _address() and not operator["contact"]:
-            failures.append("Set ADMIN_EMAIL for the reply inbox or OPERATOR_CONTACT for monitored public email.")
+            failures.append("Check OPERATOR_NAME, OPERATOR_ADDRESS, country, public website and OPERATOR_CONTACT.")
+        elif not operator["contact"]:
+            failures.append("Set OPERATOR_CONTACT to a monitored public email address.")
         usage = database_size()
         if usage:
             click.echo(f"PostgreSQL database size {usage}.")
         if User.query.filter(User.email.in_(DEMO_CREDENTIALS)).with_entities(User.id).first():
             failures.append("Demo accounts found. Use a clean production database.")
-        if _address():
-            try:
-                valid = is_owner_email(email(_address())) and not reserved_address(_address())
-            except ValueError:
-                valid = False
-            binding = db.session.query(AdminOwner.owner_digest).scalar()
-            if not valid or (binding and binding != _owner_digest()):
-                failures.append("Check ADMIN_EMAIL against the configured platform owner.")
-            elif not binding and (not config["SMTP_HOST"] or not config["SMTP_FROM"]):
-                failures.append("Configure SMTP for owner enrollment.")
-            else:
-                click.echo("Owner access configured. Multifactor authentication is required.")
     except SQLAlchemyError:
         failures.append("Check the database connection and run the migrations.")
     if (not config.get("RATELIMIT_ENABLED", True)

@@ -2,7 +2,6 @@ from playwright.sync_api import expect
 
 from app.extensions import db
 from app.models import Invoice, Organization, Payment
-from app.presence import public_views
 from test_backend import app, issue, register  # noqa: F401
 from test_workspace_api import permit
 
@@ -47,9 +46,6 @@ def test_private_disposable_and_independent_of_cookies(app):
     with app.app_context():
         assert Organization.query.count() == Invoice.query.count() == 1
         assert not Payment.query.count()
-        actions = public_views()["actions"]
-        assert actions["sandbox"]["today"] == 2
-        assert actions["pdf"]["today"] == 0
 
 
 def test_previous_sandbox_schema_requires_a_fresh_session(app):

@@ -13,7 +13,6 @@ from sqlalchemy import event
 from app import create_app
 from app.extensions import db
 from app.guest import initial_document
-from app.presence import public_views
 from test_rendering import scan_qr
 
 
@@ -66,10 +65,6 @@ def test_guest_email_includes_matching_swiss_reference_without_storage(guest_cli
     assert lines[27:] == ["SCOR", "RF97INV0042", invoice["number"], "EPD"]
     invoice["business"]["iban"] = "CH4431999123000889012"
     assert guest_client.post("/free/email-draft", json=invoice).status_code == 422
-    with guest_client.application.app_context():
-        actions = public_views()["actions"]
-        assert actions["draft"]["today"] == 1
-        assert actions["pdf"]["today"] == 0  # The draft's attachment is not another export.
 
 
 def test_defaults_are_new_for_each_visitor():
@@ -124,23 +119,14 @@ def test_anonymous_preview_and_download_use_only_supplied_data(guest_client, inv
     printed = pages[0].extract_text()
     assert "Sana Studio" in printed and "Fischer AG" in printed and "248.63" in printed
     assert "Paid" not in printed
-    with guest_client.application.app_context():
-        views = public_views()
-        assert views["actions"]["pdf"]["today"] == 1
-        assert views["today"] == 0  # No page signal from these API calls.
-        totals, = guest_client.application.extensions["joju_presence"].daily.values()
-        assert dict(totals) == {"action:pdf": 1, "usage_version": 1}
 
 
-def test_public_exports_respect_privacy_signals_and_skip_head(guest_client, invoice):
+def test_public_exports_and_sample_head_with_privacy_preferences(guest_client, invoice):
     assert guest_client.post("/free/pdf", json=invoice, headers={"DNT": "1"}).status_code == 200
     assert guest_client.post("/free/email-draft", json=invoice, headers={"Sec-GPC": "1"}).status_code == 200
     sample = "/qr-invoice/example.pdf?lang=de"
     assert guest_client.head(sample).status_code == 200
-    assert not guest_client.application.extensions["joju_presence"].daily
     assert guest_client.get(sample).mimetype == "application/pdf"
-    with guest_client.application.app_context():
-        assert public_views()["actions"]["qr"]["today"] == 1
 
 
 def test_signed_in_preview_and_pdf_never_load_account(guest_client, invoice):
@@ -201,8 +187,6 @@ def test_incomplete_documents_can_preview_but_not_download(guest_client, invoice
     for bad in (dict(invoice, items=[]), dict(invoice, items=[{"name": "X", "quantity": "0"}]),
                 dict(invoice, due_date="2025-12-14"), dict(invoice, discount="500", discount_type="fixed")):
         assert guest_client.post("/free/pdf", json=bad).status_code == 422
-    with guest_client.application.app_context():
-        assert public_views()["actions"]["pdf"]["today"] == 0
 
 
 @pytest.mark.parametrize("language,part,receipt,blank_payer", [

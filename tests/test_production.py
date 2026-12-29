@@ -23,7 +23,7 @@ def build(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", ORIGIN)
     monkeypatch.setenv("RATELIMIT_STORAGE_URI", "memory://")
     monkeypatch.delenv("SMTP_HOST", raising=False)
-    monkeypatch.delenv("ADMIN_EMAIL", raising=False)
+    monkeypatch.delenv("OPERATOR_CONTACT", raising=False)
     monkeypatch.delenv("FLASK_DEBUG", raising=False)
 
     def factory(**overrides):
@@ -31,19 +31,48 @@ def build(monkeypatch):
     return factory
 
 
-def test_owner_preflight_is_optional_and_redacted(build):
-    app = build(ADMIN_EMAIL="owner@example.test", SMTP_HOST="mail.example",
-                SMTP_FROM="sender@example.test", SMTP_STARTTLS=True)
-    with app.app_context():
-        db.create_all()
+def test_legacy_settings_cannot_expose_site_access(build, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAIL", "former@example.test")
+    app = build()
+    assert "ADMIN_EMAIL" not in app.config
+    assert "admin" not in app.blueprints
+    client = app.test_client()
+    for path in ("/admin", "/admin/", "/admin/login", "/admin/security", "/admin/live",
+                 "/admin/privacy", "/static/admin.css", "/static/admin-dashboard.css", "/static/presence.js"):
+        assert client.get(path, base_url=ORIGIN).status_code == 404
+    assert client.get("/login", base_url=ORIGIN).status_code == 200
+
+
+def test_upgrade_retires_only_platform_credentials(build, tmp_path):
+    from sqlalchemy import inspect
+
+    app = build(SQLALCHEMY_DATABASE_URI=f"sqlite:///{tmp_path / 'upgrade.db'}")
     cli = app.test_cli_runner()
-    result = cli.invoke(args=["check-production"])
-    assert "Owner access configured" in result.output and "owner@example.test" not in result.output
-    app.config["ADMIN_EMAIL"] = "invalid"
-    assert "Check ADMIN_EMAIL" in cli.invoke(args=["check-production"]).output
-    app.config["ADMIN_EMAIL"] = ""
-    assert "Owner access configured" not in cli.invoke(args=["check-production"]).output
-    assert app.test_client().get("/admin/login", base_url=ORIGIN).status_code == 404
+    result = cli.invoke(args=["db", "upgrade", "e98c3a187a16"])
+    assert result.exit_code == 0, result.exception
+    with app.app_context():
+        db.session.execute(db.text(
+            "INSERT INTO admin_owner (id, owner_digest, password_hash, encrypted_totp, last_step, "
+            "recovery_digests, version, created_at) VALUES (1, 'old', 'retired', 'old', 0, '[]', 1, CURRENT_TIMESTAMP)"
+        ))
+        db.session.execute(db.text(
+            "INSERT INTO admin_setups (id, owner_digest, attempts, expires_at) "
+            "VALUES ('old', 'old', 0, CURRENT_TIMESTAMP)"
+        ))
+        db.session.execute(db.text(
+            "INSERT INTO admin_events (action, created_at, details) VALUES ('test', CURRENT_TIMESTAMP, '{}')"
+        ))
+        user, _ = new_business("User", "Example", "member@example.test", "sample-password")
+        db.session.commit()
+        user_id = user.id
+    result = cli.invoke(args=["db", "upgrade"])
+    assert result.exit_code == 0, result.exception
+    with app.app_context():
+        tables = set(inspect(db.engine).get_table_names())
+        assert not tables.intersection({"admin_owner", "admin_setups"})
+        assert db.session.scalar(db.text("SELECT count(*) FROM admin_events")) == 1
+        assert db.session.scalar(db.text("SELECT user_id FROM memberships")) == user_id
+        db.engine.dispose()
 
 
 @pytest.mark.parametrize("url", [

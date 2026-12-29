@@ -75,36 +75,8 @@ class User(UserMixin, db.Model):
         return self.disabled_at is None
 
 
-class AdminOwner(db.Model):
-    """A singleton credential, never a role on a customer account."""
-    __tablename__ = "admin_owner"
-    id = db.Column(db.Integer, primary_key=True, autoincrement=False)
-    owner_digest = db.Column(db.String(64), nullable=False)
-    password_hash = db.Column(db.String(256), nullable=False)
-    encrypted_totp = db.Column(db.String(256), nullable=False)
-    last_step = db.Column(db.BigInteger, nullable=False)
-    recovery_digests = db.Column(db.JSON, nullable=False)
-    version = db.Column(db.Integer, nullable=False, default=1)
-    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
-    session_digest = db.Column(db.String(64))
-    session_started = db.Column(db.DateTime(timezone=True))
-    last_seen = db.Column(db.DateTime(timezone=True))
-    __table_args__ = (CheckConstraint("id = 1", name="singleton"),)
-    __mapper_args__ = {"version_id_col": version}
-
-
-class AdminSetup(db.Model):
-    __tablename__ = "admin_setups"
-    id = db.Column(db.String(64), primary_key=True)
-    owner_digest = db.Column(db.String(64), nullable=False)
-    code_digest = db.Column(db.String(64))
-    encrypted_totp = db.Column(db.String(256))
-    recovery_version = db.Column(db.Integer)
-    attempts = db.Column(db.Integer, nullable=False)
-    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
-
-
-class AdminEvent(db.Model):
+class LegacyOperatorEvent(db.Model):
+    """Only retained for de-identifying historical audit records on account closure."""
     __tablename__ = "admin_events"
     id = db.Column(db.Integer, primary_key=True)
     action = db.Column(db.String(40), nullable=False)

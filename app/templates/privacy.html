@@ -15,13 +15,14 @@
 <body class="public-page">
   {{ public.header('/' ~ page) }}
   <main class="public-wrap trust">
-    {% if not legal_approved() or not operator %}
-      <p class="draft-label">{{ tr('Draft for review','Entwurf zur Prüfung','Projet à vérifier','Bozza da verificare') }}{% if not operator %} · {{ tr('Operator information pending','Angaben zur Person ausstehend','Coordonnées à compléter','Dati del gestore da completare') }}{% endif %}</p>
+    {% if not legal_approved() or not operator or not operator.contact %}
+      <p class="draft-label">{{ tr('Draft for review','Entwurf zur Prüfung','Projet à vérifier','Bozza da verificare') }}</p>
     {% endif %}
     {% set breaks = {'privacy': 'Datenschutz\u00aderklärung', 'terms': 'Nutzungs\u00adbedingungen',
                      'dpa': 'Auftrags\u00adbearbeitungs\u00advertrag'} %}
     <h1>{{ breaks.get(page, title) if lang == 'de' else title }}</h1>
-    {% if page == 'privacy' and reply_enabled %}<a class="contact-jump" href="#contact">{{ tr('Request a reply','Antwort anfordern','Demander une réponse','Richiedi una risposta') }}</a>{% endif %}
+    {% set contact_label = tr('Contact','Kontakt','Contact','Contatto') %}
+    <a class="contact-jump" href="#contact">{{ contact_label }}</a>
     <div class="trust-layout">
       <article>
         {% if page in ('terms','dpa','privacy') %}<p class="legal-version">{{ tr('Version','Version','Version','Versione') }} {{ edition }}</p>{% endif %}
@@ -33,62 +34,24 @@
           <h2>{{ tr('Processing on this site','Datenbearbeitung auf dieser Website','Traitement sur ce site','Trattamento su questo sito') }}</h2>
           <p class="operator-processing">{{ processing }}</p>
         {% endif %}
-        <p class="providers">
-          {% if page != 'privacy' %}<a href="/privacy?lang={{ lang }}#contact">{{ tr('Contact','Kontakt','Contact','Contatto') }}</a>{% endif %}
-          <a href="/account">{{ tr('Account & data','Konto & Daten','Compte et données','Account e dati') }}</a>
-        </p>
+        <p><a href="/account">{{ tr('Account & data','Konto & Daten','Compte et données','Account e dati') }}</a></p>
       </article>
       <section id="contact">
-        <h2>{{ tr('Contact Joju','Joju kontaktieren','Contacter Joju','Contatta Joju') }}</h2>
+        <h2>{{ contact_label }}</h2>
         {% if operator %}
           <address>
             <strong>{{ operator.name }}</strong><br>
-            {% if operator.address %}<span>{{ operator.address }}</span><br>{% endif %}
+            <span>{{ operator.address }}</span><br>
             {{ operator.country }}<br>
-            {% if operator.contact %}<a href="mailto:{{ operator.contact|urlencode|replace("%40","@") }}">{{ operator.contact }}</a><br>{% endif %}
+            {% if operator.contact %}
+              <a href="mailto:{{ operator.contact|urlencode|replace('%40','@') }}">{{ operator.contact }}</a><br>
+            {% endif %}
             <a href="{{ operator.website }}">{{ operator.website }}</a>
           </address>
         {% endif %}
-        {% if reply_enabled %}
-        {% if page != 'privacy' %}
-          <p><a href="/privacy?lang={{ lang }}#contact">{{ tr('Request a reply','Antwort anfordern','Demander une réponse','Richiedi una risposta') }}</a></p>
-        {% elif not session.get('demo_token') %}
-
-          {% if received %}
-            <p class="trust-success" role="status">{{ tr(
-              'We received your request. We’ll verify your identity before discussing account details.',
-              'Wir haben deine Anfrage erhalten. Vor einer Auskunft zum Konto prüfen wir deine Identität.',
-              'Demande reçue. Nous vérifierons votre identité avant tout échange sur votre compte.',
-              'Abbiamo ricevuto la richiesta. Prima di parlare del tuo account verificheremo la tua identità.'
-            ) }}</p>
-          {% else %}
-            <p>{{ tr('Leave your email for a reply. No account needed.',
-              'Hinterlasse deine E-Mail-Adresse für eine Antwort. Du brauchst kein Konto.',
-              'Indiquez votre e-mail pour une réponse, même sans compte.',
-              'Lascia la tua email per ricevere una risposta, anche senza account.') }}</p>
-            <form method="post" action="{{ url_for('discovery.contact', lang=lang, _anchor='contact') }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              {% if invalid %}<p role="alert">{{ tr('Check your email and topic.','Prüfe E-Mail-Adresse und Anliegen.','Vérifiez votre adresse et le sujet.','Controlla email e argomento.') }}</p>{% endif %}
-              <label class="field">{{ tr('Topic','Anliegen','Sujet','Argomento') }}
-                <select name="topic" required>
-                  {% for key, labels in topics.items() %}<option value="{{ key }}">{{ tr(*labels) }}</option>{% endfor %}
-                </select>
-              </label>
-              <label class="field">{{ tr('Email address','E-Mail-Adresse','Adresse e-mail','Indirizzo email') }}
-                <input name="email" type="email" maxlength="254" autocomplete="email" required>
-              </label>
-              <button class="btn primary">{{ tr('Request a reply','Antwort anfordern','Demander une réponse','Richiedi una risposta') }} {{ icon('arrow-right',16) }}</button>
-              <small>{{ tr(
-                'The site owner sees your email, topic, language and date. Requests expire after 30 days or are removed when closed.',
-                'Der Betreiber sieht E-Mail-Adresse, Anliegen, Sprache und Datum. Anfragen verfallen nach 30 Tagen oder werden beim Abschliessen gelöscht.',
-                'L’exploitant voit votre e-mail, le sujet, la langue et la date. Les demandes expirent après 30 jours ou sont supprimées à la clôture.',
-                'Il gestore vede email, argomento, lingua e data. Le richieste scadono dopo 30 giorni o vengono eliminate alla chiusura.'
-              ) }}</small>
-            </form>
-          {% endif %}
-        {% else %}
-          <p>{{ tr('Exit the demo to contact Joju.', 'Verlasse die Demo, um Joju zu kontaktieren.', 'Quittez la démo pour contacter Joju.', 'Esci dalla demo per contattare Joju.') }}</p>
-        {% endif %}
+        {% if not operator or not operator.contact %}
+          <p>{{ tr('Contact details are pending.', 'Die Kontaktdaten sind noch nicht vollständig.',
+            'Les coordonnées restent à compléter.', 'I recapiti sono ancora da completare.') }}</p>
         {% endif %}
       </section>
     </div>

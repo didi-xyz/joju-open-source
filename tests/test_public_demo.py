@@ -11,7 +11,6 @@ from app.extensions import db
 from app.integrations import ApiKey
 from app.invitations import BookkeeperInvitation
 from app.models import Customer, Invoice, Organization, PublicLink, User, utcnow
-from app.presence import public_views
 from app.services import new_business
 from test_rendering import check_qr_geometry, scan_qr
 
@@ -104,10 +103,6 @@ def test_new_trial_invoice_shows_qr_when_priced_and_respects_opt_out(demo_app):
 def test_demos_share_neither_cookies_nor_records(demo_app):
     a, b = start(demo_app, "de"), start(demo_app, "fr")
     assert a.post("/demo").status_code == 302
-    with demo_app.app_context():
-        actions = public_views()["actions"]
-        assert actions["demo"]["today"] == 2
-        assert actions["signup"]["today"] == 0
     assert a.get("/api/profile").json["language"] == "de"
     assert b.get("/api/profile").json["language"] == "fr"
     assert a.get("/api/receipts").json["total"] == 1

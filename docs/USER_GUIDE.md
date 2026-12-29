@@ -24,7 +24,7 @@ Each invoice and quote has its own language, currency and date format controls. 
 
 After you verify your email, **Invoice setup** lets you confirm your company name, address, currency and optional IBAN. Swiss businesses can also enable the QR payment section. **Save** opens your dashboard. **Save and create invoice** opens your first draft. If you choose **Skip for now**, you can return to setup from the empty dashboard or change your details in **Settings**.
 
-For a forgotten workspace password, select **Forgot password?** at sign-in. Enter the emailed code in the same browser within ten minutes and choose a new password. A reset signs you out of previous sessions. Accounts created exclusively through a sign-in provider use that provider for recovery. The separate Joju owner panel has its own credentials and MFA.
+For a forgotten workspace password, select **Forgot password?** at sign-in. Enter the emailed code in the same browser within ten minutes and choose a new password. A reset signs you out of previous sessions. Accounts created exclusively through a sign-in provider use that provider for recovery.
 
 ## Create an invoice in your workspace
 
@@ -185,7 +185,7 @@ For each sent or viewed unpaid invoice, enable **Automatic reminders** and set a
 
 **Share for signature** produces an expiring, revocable private link. On an eligible quote the recipient enters their name and email and confirms consent. Joju keeps the original PDF, its SHA-256 digest, the signed response and time. Link possession and typed details are the only identity evidence. For independently verified signatures use a dedicated service.
 
-**Ask Joju** answers supported questions about the current company and explains features using local rules. It observes staff permissions, sends no chat to an external model and clears the conversation on close. **Privacy & contact** shows the operator information published by the MFA-protected platform owner at `/admin/privacy`. Review entries there and configure accurate contact information before relying on this as a public disclosure.
+**Ask Joju** answers supported questions about the current company and explains features using local rules. It observes staff permissions, sends no chat to an external model and clears the conversation on close. **Privacy & contact** lists the contact details for your installation.
 
 The production Gunicorn hook runs a check after 30 seconds and every 15 minutes thereafter. PostgreSQL serializes competing checks. Each eligible workspace is processed in a separate transaction. Paused companies and temporary demos are skipped. The scheduled check also removes expired proposal payloads and OAuth grants. Set `JOJU_SCHEDULER=0` to disable the embedded check. For manual draft preparation use `python -m flask --app app automations run`. Opening the inbox also checks for due drafts.
 

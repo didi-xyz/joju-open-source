@@ -26,7 +26,7 @@ COOLDOWN = timedelta(seconds=60)
 ATTEMPTS = 5
 
 
-def send_code(address, code, language, *, admin=False):
+def send_code(address, code, language):
     subject = translate(language, "Your Joju verification code",
         "Dein Joju-Bestätigungscode", "Votre code de vérification Joju", "Il tuo codice di verifica Joju")
     intro = translate(language, "Enter this code in the Joju tab where you requested it.",
@@ -38,10 +38,6 @@ def send_code(address, code, language, *, admin=False):
         "Der Code ist 10 Minuten gültig. Gib ihn nicht weiter. Wenn du ihn nicht angefordert hast, ignoriere diese E-Mail.",
         "Le code est valable 10 minutes. Ne le partagez jamais. Si vous ne l’avez pas demandé, ignorez cet e-mail.",
         "Il codice è valido per 10 minuti. Non condividerlo. Se non lo hai richiesto, ignora questa email.")
-    if admin:
-        subject = "Joju owner access setup"
-        intro = (f"Use this code only to set up the Joju owner panel at {public_origin()}/admin. "
-                 "It grants access to all customer account controls. Never give it to another person.")
     return _send_message(address, subject, f"{intro}\n\n{code}\n\n{notice}")
 
 

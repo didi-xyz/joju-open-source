@@ -20,15 +20,7 @@
   <meta name="application-name" content="joju">
   <meta name="apple-mobile-web-app-title" content="joju">
   <meta name="theme-color" content="#06463f">
-  {% if request.blueprint != 'admin' %}<script src="/static/theme.js"></script>{% endif %}
-  {% if request.blueprint not in ('admin','invitations') and request.endpoint not in ('discovery.privacy', 'discovery.contact', 'discovery.legal_page', 'auth.review_terms') %}
-    {% set area = {'pages.home':'home','pages.free':'free','integrations.docs':'docs',
-                   'discovery.qr_example':'guides','discovery.vat':'guides','discovery.work_report':'report',
-                   'automations.recipes':'guides','receipt_intake.guide':'guides',
-                   'discovery.reminder':'guides'}.get(request.endpoint)
-                  or ('trial' if public_demo else 'account' if request.blueprint in ('auth','oidc') else 'workspace') %}
-    <script defer src="/static/presence.js" data-area="{{ area }}"></script>
-  {% endif %}
+  <script src="/static/theme.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="/static/brand/icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">

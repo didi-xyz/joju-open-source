@@ -9,7 +9,7 @@ import pytest
 
 from app import create_app, verification
 from app.extensions import db
-from app.models import AdminOwner, EmailChallenge, User, utcnow
+from app.models import EmailChallenge, User, utcnow
 from app.services import new_business
 
 
@@ -26,13 +26,11 @@ def recovery(tmp_path, monkeypatch):
         "TESTING": True, "WTF_CSRF_ENABLED": False, "SECRET_KEY": "temporary-recovery",
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'reset.db'}",
         "RATELIMIT_ENABLED": True, "RATELIMIT_STORAGE_URI": "memory://",
-        "ADMIN_EMAIL": ADDRESS, "SMTP_HOST": None, "DEMO_MODE": False,
+        "SMTP_HOST": None, "DEMO_MODE": False,
     })
     with app.app_context():
         db.create_all()
         new_business("Jean", "Studio", ADDRESS, PASSWORD)
-        db.session.add(AdminOwner(id=1, owner_digest="owner", password_hash="separate",
-                                  encrypted_totp="authenticator", last_step=1, recovery_digests=["digest"]))
         db.session.commit()
 
     outbox, jobs = [], []
@@ -102,8 +100,6 @@ def test_change_requires_mail_proof_and_signs_out_every_workspace_session(recove
     with app.app_context():
         user = User.query.one()
         assert user.auth_version == 1 and user.auth_changed_at and not EmailChallenge.query.count()
-        admin = AdminOwner.query.one()
-        assert (admin.password_hash, admin.encrypted_totp, admin.version) == ("separate", "authenticator", 1)
     with other.session_transaction() as state:
         state.update(original_cookie)
     assert confirm(other, code).status_code == 422

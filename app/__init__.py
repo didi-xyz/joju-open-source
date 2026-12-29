@@ -75,7 +75,6 @@ def create_app(config=None):
         TRUST_PROXY=_flag("TRUST_PROXY"),
         TRUSTED_COUNTRY_HEADER=os.getenv("TRUSTED_COUNTRY_HEADER", "").strip(),
         GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID", ""),
-        ADMIN_EMAIL=os.getenv("ADMIN_EMAIL", ""),
         GOOGLE_CLIENT_SECRET=os.getenv("GOOGLE_CLIENT_SECRET", ""),
         MICROSOFT_CLIENT_ID=os.getenv("MICROSOFT_CLIENT_ID", ""),
         MICROSOFT_CLIENT_SECRET=os.getenv("MICROSOFT_CLIENT_SECRET", ""),
@@ -110,11 +109,7 @@ def create_app(config=None):
             request.max_content_length = 4096
         elif request.blueprint == "mailbox":
             request.max_content_length = 65536
-        elif request.blueprint == "presence":
-            request.max_content_length = 256
-        elif request.endpoint == "discovery.contact":
-            request.max_content_length = 2048
-        elif request.blueprint in ("admin", "mcp_oauth", "account", "webhooks", "partner"):
+        elif request.blueprint in ("mcp_oauth", "account", "webhooks", "partner"):
             request.max_content_length = 16 * 1024
         elif request.endpoint in {"receipts.upload", "receipt_intake.upload"} or request.path == "/api/expenses/receipt-upload":
             request.max_content_length = 13 * 1024 * 1024
@@ -125,7 +120,7 @@ def create_app(config=None):
     limiter.init_app(app)
 
     from . import access, api, auth, guest, integrations, invitations, mailbox, pages, projects, receipts, rendering, reports, seed
-    from . import admin, assistant, automations, demo, discovery, expenses, mcp, mcp_oauth, oidc, payroll, presence, receipt_intake
+    from . import assistant, automations, demo, discovery, expenses, mcp, mcp_oauth, oidc, payroll, receipt_intake
     from . import bank  # noqa: F401 - attach CAMT handlers to the authenticated API
 
     from . import account, webhooks
@@ -135,7 +130,6 @@ def create_app(config=None):
     app.jinja_env.globals.update(legal_edition=agreements.edition, legal_approved=agreements.approved)
     app.register_blueprint(auth.bp)
     app.register_blueprint(account.bp)
-    app.register_blueprint(admin.bp)
     app.register_blueprint(oidc.bp)
     app.jinja_env.globals["enabled_providers"] = oidc.enabled_providers
     app.register_blueprint(demo.bp)
@@ -166,7 +160,6 @@ def create_app(config=None):
     api_sandbox.register(app)
     app.register_blueprint(chat.bp)
     workspace_api.register(app)
-    presence.configure(app)
     app.before_request(agreements.require_current)
     app.before_request(access.authorize_workspace)
     app.cli.add_command(seed.seed_demo)
@@ -236,7 +229,7 @@ def create_app(config=None):
                 response.headers["Content-Security-Policy"] = (
                     "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; "
                     "base-uri 'none'; frame-ancestors 'none'; form-action 'self' " + callback)
-        if request.blueprint in ("admin", "mcp_oauth"):
+        if request.blueprint == "mcp_oauth":
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; "

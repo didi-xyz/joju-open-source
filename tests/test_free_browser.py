@@ -162,25 +162,16 @@ def test_guest_switches_language_without_losing_edits(page, live_url):
     assert not errors
 
 
-def test_free_editor_reports_one_edit_without_field_values(page, live_url):
-    signals = []
-    page.on("request", lambda req: signals.append(req) if req.url.endswith("/presence") else None)
+def test_free_editor_only_submits_to_preview(page, live_url):
+    submissions = []
+    page.on("request", lambda req: submissions.append(req.url) if req.method != "GET" else None)
     page.goto(live_url + "/free?lang=en")
-    sender = page.get_by_label("Your business", exact=True)
-    with page.expect_response(lambda resp: resp.url.endswith("/presence") and
-                              resp.request.headers.get("x-joju-editing") == "1") as edited:
-        sender.fill("Confidential Company")
-    assert edited.value.status == 204
+    page.get_by_label("Your business", exact=True).fill("Confidential Company")
     page.get_by_label("Customer name", exact=True).fill("Private Customer")
     page.get_by_label("Item name 1").fill("Private Item")
     expect(page.locator(".invoice-document")).to_contain_text("Private Item")
-    assert len([r for r in signals if r.headers.get("x-joju-opened")]) == 1
-    assert len([r for r in signals if r.headers.get("x-joju-editing")]) == 1
-    for r in signals:
-        assert set(r.post_data_json) == {"area", "page", "visible"}
-        assert r.post_data_json["area"] == "free"
-        assert {"cookie", "referer"}.isdisjoint(r.all_headers())
-        assert "Confidential" not in r.post_data and "Private" not in r.post_data
+    page.goto(live_url + "/en/")
+    assert set(submissions) == {live_url + "/free/preview"}
 
 
 def test_guest_logo_only_sent_on_download(page, live_url):

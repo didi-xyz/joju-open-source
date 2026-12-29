@@ -10,7 +10,6 @@ import pytest
 from app import create_app, verification
 from app.extensions import db
 from app.models import EmailChallenge, Organization, User, utcnow
-from app.presence import public_views
 from app.services import new_business
 
 
@@ -50,12 +49,12 @@ def test_signup_waits_for_mail_and_binds_code_to_browser(mailbox):
         handle = state["mail_proof"]
     with app.app_context():
         assert User.query.count() == Organization.query.count() == 0
-        assert public_views()["actions"]["signup"]["today"] == 0
         row = EmailChallenge.query.one()
         assert row.id != handle and SIGNUP["password"] not in str(row.payload) and row.code_digest != code
     verified = owner.post(response.location, data={"code": code})
     assert verified.location == "/settings"
-    assert owner.get("/api/profile").json["language"] == "de"
+    profile = owner.get("/api/profile").json
+    assert profile["language"] == "de" and profile["role"] == "owner"
     with app.app_context():
         assert User.query.one().email_verified_at and not EmailChallenge.query.count()
     with stranger.session_transaction() as state:
@@ -65,7 +64,7 @@ def test_signup_waits_for_mail_and_binds_code_to_browser(mailbox):
     assert owner.post("/logout").status_code == 302
     assert owner.post("/login", data=SIGNUP).location == "/" and len(letters) == 1
     with app.app_context():
-        assert public_views()["actions"]["signup"]["today"] == 1
+        assert User.query.count() == Organization.query.count() == 1
 
 
 def test_failed_attempt_limit_and_expiry(mailbox):
@@ -182,9 +181,7 @@ def test_mail_delivery_uses_tls_and_localized_body():
         message = smtp.send_message.call_args.args[0]
         assert "vérification" in message["Subject"] and "01234567" not in message["Subject"]
         assert "01234567" in message.get_content() and "10 minutes" in message.get_content()
-        assert "https://business.example.org" in message.get_content()
-        assert verification.send_code(SIGNUP["email"], "12345678", "en", admin=True)
-        owner_body = smtp.send_message.call_args.args[0].get_content()
-        assert "https://business.example.org/admin" in owner_body and "joju.invalid" not in owner_body
+        assert "https://business.example.org" in message.get_content() and "joju.invalid" not in message.get_content()
+        assert message["To"] == SIGNUP["email"]
         smtp.send_message.side_effect = OSError
         assert not verification.send_code(SIGNUP["email"], "01234567", "it")

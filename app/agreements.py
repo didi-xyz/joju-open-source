@@ -10,8 +10,8 @@ from .models import utcnow
 
 # Bump only for material changes. Keep a copy of each reviewed edition in Git.
 TERMS = "2026-12-29"
-DPA = "2026-12-29"
-PRIVACY = "2026-12-29"
+DPA = "2026-12-29.2"
+PRIVACY = "2026-12-29.2"
 
 
 class Acceptance(db.Model):

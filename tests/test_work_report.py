@@ -8,7 +8,6 @@ from pypdf import PdfReader
 from werkzeug.datastructures import MultiDict
 
 from app import create_app
-from app.presence import public_views
 from app.work_report import work_prefill
 
 
@@ -55,10 +54,6 @@ def test_public_post_is_protected_and_bounded():
     assert response.status_code == 200 and "noindex" in response.headers["X-Robots-Tag"]
     assert "no-store" in response.headers["Cache-Control"] and "</script><img src=x>" not in response.text
     assert "work-prefill" not in client.get("/free", follow_redirects=True).text
-    with app.app_context():
-        actions = public_views()["actions"]
-        assert actions["report"]["today"] == 1
-        assert actions["pdf"]["today"] == 0
     data = times()
     for _ in range(31):
         data.update(times())

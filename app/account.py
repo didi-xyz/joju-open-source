@@ -15,7 +15,7 @@ from .auth import CLOSED_DOMAIN, reserved_address
 from .extensions import db, limiter
 from .i18n import request_language, translate
 from .models import (
-    AdminEvent, AuditEvent, BankImport, EmailChallenge, Membership, OIDCIdentity,
+    LegacyOperatorEvent, AuditEvent, BankImport, EmailChallenge, Membership, OIDCIdentity,
     Organization, Receipt, User, utc_timestamp, utcnow,
 )
 from .suspension import valid_account
@@ -204,7 +204,7 @@ def _erase(user, ids):
     EmailChallenge.query.filter(or_(EmailChallenge.email == user.email,
         EmailChallenge.payload["invite_id"].as_integer().in_(invites))).delete(synchronize_session=False)
     ContactRequest.query.filter_by(email=user.email).delete(synchronize_session=False)
-    AdminEvent.query.filter_by(user_id=user.id).update({AdminEvent.user_id: None}, synchronize_session=False)
+    LegacyOperatorEvent.query.filter_by(user_id=user.id).update({LegacyOperatorEvent.user_id: None}, synchronize_session=False)
     OIDCIdentity.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     _erase_companies(ids)
     _detach(user)

@@ -86,7 +86,7 @@
         'Le lien ouvre l’exemple sans vos données.',
         'Il link apre l’esempio senza i dati inseriti.') }}</span>
     <input type="text" readonly hidden aria-label="{{ tr('Public link','Öffentlicher Link','Lien public','Link pubblico') }}"
-           value="{{ public_origin }}{{ request.path }}?lang={{ lang }}&amp;utm_source=joju-share">
+           value="{{ public_origin }}{{ request.path }}?lang={{ lang }}">
   </div>
 </main>
 {{ public.footer() }}

@@ -1,4 +1,4 @@
-"""Optional country hint for public copy, editable defaults and presence totals."""
+"""Optional country hint for public copy and editable defaults."""
 
 import re
 

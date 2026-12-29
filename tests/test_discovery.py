@@ -45,7 +45,7 @@ def test_sitemap_and_crawl_policy(visitor):
     for agent in ("Googlebot", "bingbot", "OAI-SearchBot"):
         for url in urls + ["https://billing.example.org/openapi.json", "https://billing.example.org/static/public.css"]:
             assert rules.can_fetch(agent, url)
-        for path in ("/shared/token", "/admin/", "/api/v1/invoices"):
+        for path in ("/shared/token", "/api/v1/invoices"):
             assert not rules.can_fetch(agent, "https://billing.example.org" + path)
     titles = set()
     for url in urls:
@@ -179,28 +179,21 @@ def test_sample_starts_a_fresh_guest_invoice(page, live_url):
     expect(page.locator('input[x-model="d.branding.swiss_qr"]')).not_to_be_checked()
 
 
-def test_clean_tool_links_and_source_categories(page, hosted_origin, live_url):
+def test_clean_tool_links_without_tracking(page, hosted_origin, live_url):
     page.set_viewport_size({"width": 320, "height": 720})
     page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: {
         writeText: async text => { window.copied = text }
     }})""")
-    for path, lang, source, expected in (
-        ("qr-invoice", "de", "chatgpt.com", "ai"),
-        ("vat-calculator", "fr", "partner", "pa"),
-        ("payment-reminder", "it", "joju-share", "sh"),
-        ("qr-invoice", "en", "linkedin", "li"),
-        ("payment-reminder", "de", "community", "co"),
-        ("work-report", "de", "github", "gh"),
-        ("vat-calculator", "de", "arbitrary", None),
-    ):
-        with page.expect_request("**/presence") as signal:
-            page.goto(f"{live_url}/{path}?lang={lang}&utm_source={source}&private=secret#secret")
-        assert signal.value.headers.get("x-joju-source") == expected
-        assert "secret" not in str(signal.value.headers) + signal.value.post_data
+    submissions = []
+    page.on("request", lambda req: submissions.append(req.url) if req.method != "GET" else None)
+    for path, lang in (("qr-invoice", "de"), ("vat-calculator", "fr"),
+                       ("payment-reminder", "it"), ("work-report", "en")):
+        page.goto(f"{live_url}/{path}?lang={lang}&utm_source=example&private=secret#secret")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         button = page.locator(".tool-share button")
         button.click()
-        assert page.evaluate("window.copied") == f"https://billing.example.org/{path}?lang={lang}&utm_source=joju-share"
+        assert page.evaluate("window.copied") == f"https://billing.example.org/{path}?lang={lang}"
+    assert not submissions
     page.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('blocked') } }")
     button.click()
     expect(page.locator(".tool-share input")).to_be_visible()
