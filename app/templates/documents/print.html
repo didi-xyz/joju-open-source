@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{ doc.language }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ doc.title }} {{ doc.number }}</title>
+  <style>
+    {{ styles | safe }}
+    html, body { margin: 0; padding: 0 }
+    @page {
+      size: {{ paper }};
+      margin: 15mm;
+      {% if has_qr %}
+      margin-top: 11mm;
+      @footnote { margin: 0 -15mm -15mm; width: 210mm }
+      {% else %}
+      @bottom-right {
+        content: counter(page) " / " counter(pages);
+        color: #707889;
+        font: 8pt Inter, sans-serif;
+      }
+      {% endif %}
+    }
+    @page :first { @bottom-right { content: none } }
+  </style>
+</head>
+<body{% if tight %} class="doc-qr-tight"{% endif %}>{{ markup | safe }}</body>
+</html>

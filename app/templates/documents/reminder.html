@@ -1,0 +1,19 @@
+{% set letter = doc.reminder %}
+<div class="doc-reminder-letter"><div class="doc-text">{{ letter.body }}</div>{{ business.name }}</div>
+<table class="doc-pairs doc-reminder-amounts">
+  {{ pair(t('Invoice amount', 'Rechnungsbetrag', 'Montant facturé', 'Importo fattura'), money(totals.total)) }}
+  {% if letter.credited %}
+    {{ pair(t('Credit notes', 'Gutschriften', 'Avoirs', 'Note di credito'), '−' ~ money(letter.credited)) }}
+  {% endif %}
+  {% if letter.previous_fees %}
+    {{ pair(t('Previous fees', 'Bisherige Mahngebühren', 'Frais précédents', 'Spese precedenti'), money(letter.previous_fees)) }}
+  {% endif %}
+  {% if letter.received %}
+    {{ pair(t('Payments received', 'Zahlungseingänge', 'Paiements reçus', 'Pagamenti ricevuti'), '−' ~ money(letter.received)) }}
+  {% endif %}
+  {% if letter.fee %}
+    {{ pair(t('Reminder fee', 'Mahngebühr', 'Frais de rappel', 'Spese di sollecito'), money(letter.fee)) }}
+  {% endif %}
+  {{ pair(t('Balance due', 'Offener Betrag', 'Solde dû', 'Saldo dovuto'), doc.currency ~ ' ' ~ money(totals.balance), 'doc-grand') }}
+</table>
+{% if not swiss %}{{ payment_details() }}{% endif %}

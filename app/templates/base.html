@@ -1,0 +1,212 @@
+{% import 'brand.html' as brand with context -%}
+<!doctype html>
+<html lang="{{ lang }}" data-date-format="{{ date_format }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% if profile %}<meta name="workspace" content="{{ session.get('organization_id', '') }}">{% endif %}
+  {% set page_title %}{% block title %}joju{% endblock %}{% endset %}
+  {{ brand.head(page_title, guest|default(false)) }}
+  <link rel="preload" href="/static/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
+  {% if profile and not guest %}<link rel="stylesheet" href="/static/chat.css">{% endif %}
+  {% block head %}{% endblock %}
+</head>
+<body x-data="{nav:false}" @keydown.escape.window="nav=false" @resize.window="if (innerWidth > 800) nav=false" class="{{ 'guest' if guest else 'workspace' }} {{ 'is-editor' if request.endpoint in ('pages.editor','pages.free','pages.home') else '' }}">
+{% set links = [
+  ('dashboard','layout-dashboard',tr('Dashboard','Übersicht','Accueil','Panoramica')),
+  ('invoices','file-text',tr('Invoices','Rechnungen','Factures','Fatture')),
+  ('quotes','files',tr('Quotes','Angebote','Devis','Preventivi')),
+  ('payments','wallet',tr('Payments','Zahlungen','Paiements','Pagamenti')),
+  ('receipts','receipt-text',tr('Receipts','Belege','Justificatifs','Giustificativi')),
+  ('expenses','wallet-cards',tr('Expenses','Ausgaben','Dépenses','Spese')),
+  ('payroll','contact-round',tr('Payroll','Löhne','Salaires','Salari')),
+  ('projects','timer',tr('Projects','Projekte','Projets','Progetti')),
+  ('customers','users',tr('Customers','Kunden','Clients','Clienti')),
+  ('products','package',tr('Products & services','Produkte & Leistungen','Produits et services','Prodotti e servizi')),
+  ('statistics','chart-no-axes-combined',tr('Statistics','Statistik','Statistiques','Statistiche')),
+  ('settings','settings',tr('Settings','Einstellungen','Paramètres','Impostazioni'))
+] %}
+{% if not can('payroll') or profile.country != 'CH' %}
+  {% set links = links|rejectattr(0, 'equalto', 'payroll')|list %}
+{% endif %}
+{% set shortcuts = namespace(slugs=[], links=[], count=0) %}
+{% for slug in ('invoices','receipts','statistics','expenses','payroll','projects','quotes','customers','products','payments') if can(slug) and (slug!='payroll' or profile.country=='CH') %}
+  {% set shortcuts.count = loop.index %}
+  {% if loop.index <= 3 %}
+    {% set shortcuts.slugs = shortcuts.slugs + [slug] %}
+    {% set shortcuts.links = shortcuts.links + [links|selectattr(0,'equalto',slug)|first] %}
+  {% endif %}
+{% endfor %}
+{% set area = 'quotes' if kind|default('')=='quote' else request.path.split('/')[1] %}
+{% set more_label = tr('More','Mehr','Plus','Altro') %}
+{% set account_label = tr('Account','Konto','Compte','Account') %}
+{% set logout_label = tr('Sign out','Abmelden','Déconnexion','Esci') %}
+{% macro account_info() %}
+  <div class="account-info">
+    <strong>{{ current_user.name }}</strong><span>{{ profile.name }}</span>
+    {% if not public_demo %}<a href="/workspaces" class="change-company">{{ icon('arrow-left-right',14) }} {{ tr('Switch company','Firma wechseln','Changer d’entreprise','Cambia azienda') }}</a>{% endif %}
+  </div>
+{% endmacro %}
+{% macro sign_out() %}
+  {% if account_enabled %}<a href="/account" class="account-data-link">{{ icon('user-round',17) }}{{ tr('Account & data','Konto & Daten','Compte et données','Account e dati') }}</a>{% endif %}
+  <form action="/logout" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button>{{ icon('log-out',17) }}{{ logout_label }}</button>
+  </form>
+{% endmacro %}
+{% macro tools() %}
+  {% if role=='owner' %}<a href="/automations" {% if area=='automations' %}aria-current="page"{% endif %}>{{ icon('workflow') }}{{ tr('Automations','Automatisierungen','Automatisations','Automazioni') }}</a>{% endif %}
+  {% if role=='owner' and not public_demo %}<a href="/settings/access">{{ icon('user-round-check') }}{{ tr('Team & access','Team & Zugriff','Équipe et accès','Team e accessi') }}</a>{% endif %}
+  {% if not staff %}<a href="/free?lang={{ lang }}">{{ icon('file-pen-line') }}{{ tr('One-off invoice','Einmalige Rechnung','Facture ponctuelle','Fattura singola') }}</a>{% endif %}
+  {% if role=='owner' %}<a href="/api-docs?lang={{ lang }}" target="_blank" rel="noopener">{{ icon('code-xml') }}{{ tr('API documentation','API-Dokumentation','Documentation API','Documentazione API') }}{{ icon('arrow-up-right',15) }}</a>{% endif %}
+{% endmacro %}
+{% macro module_link(slug,glyph,label) %}
+  <a href="/{{ slug }}" {% if slug in shortcuts.slugs %}class="has-shortcut"{% endif %} {% if area==slug %}aria-current="page"{% endif %}>
+    {{ icon(glyph) }}{{ tr('Projects & time','Projekte & Zeit','Projets et temps','Progetti e ore') if slug=='projects' else label }}
+  </a>
+{% endmacro %}
+{% macro dropdown(id,label,initials='') %}
+  <div class="nav-dropdown {{ id }}" x-data="{open:false}" @click.outside="open=false" @resize.window="open=false"
+       @focusout="if (!$el.contains($event.relatedTarget)) open=false"
+       @keydown.escape="if (open) { open=false; $refs.toggle.focus() }">
+    <button type="button" x-ref="toggle" aria-controls="{{ id }}-links" :aria-expanded="open" @click="open=!open"
+            {% if initials %}aria-label="{{ label }} · {{ current_user.name }}" title="{{ label }}"{% endif %}>
+      {% if initials %}<span class="avatar" aria-hidden="true">{{ initials }}</span>{% else %}{{ label }}{% endif %}
+      {{ icon('chevron-down',15) }}
+    </button>
+    <div class="nav-panel" id="{{ id }}-links" x-show="open" x-cloak>{{ caller() }}</div>
+  </div>
+{% endmacro %}
+{% if public_demo %}
+<form class="demo-strip" method="post" action="/demo/leave?lang={{ lang }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <strong>{{ tr('Private demo','Private Demo','Démo privée','Demo privata') }}</strong>
+  <div class="mobile-demo">
+    <b>{{ tr('Demo · 30 min','Demo · 30 Min.','Démo · 30 min','Demo · 30 min') }}</b>
+    <small>{{ tr('Sample data only','Nur Beispieldaten','Données fictives','Solo dati di prova') }}</small>
+  </div>
+  <span>{{ tr('30 min · Use sample data only. Changes are temporary.','30 Min. · Nur Beispieldaten eingeben. Änderungen sind temporär.','30 min · Utilisez des données fictives. Modifications temporaires.','30 min · Usa solo dati di esempio. Modifiche temporanee.') }}</span>
+  <button type="submit" name="register" value="1">{{ tr('Create account','Konto erstellen','Créer un compte','Crea account') }}</button>
+  <button type="submit">{{ tr('Exit demo','Demo beenden','Quitter la démo','Esci dalla demo') }} {{ icon('log-out',15) }}</button>
+</form>
+{% endif %}
+<header class="masthead">
+  <div class="mast-inner">
+    {{ brand.wordmark('/' ~ lang ~ '/' if guest else workspace_home) }}
+    {% if guest %}
+    <div class="public-actions">
+      {{ brand.theme_switch() }}
+      {% if demo_enabled and not session.get('_user_id') %}
+      <form method="post" action="/login" class="demo-entry">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button name="demo" value="1" class="demo-button" aria-label="{{ tr('Explore demo workspace','Demoversion ausprobieren','Essayer la démo','Esplora la demo') }}">{{ icon('panels-top-left',16) }}<span>{{ tr('Try the workspace','Demo ansehen','Voir la démo','Prova la demo') }}</span></button>
+      </form>
+      {% endif %}
+      <label class="site-lang">
+        {{ icon('globe',15) }} <span>{{ lang|upper }}</span>{{ icon('chevron-down',13) }}
+        <select aria-label="{{ tr('Site language','Sprache der Website','Langue du site','Lingua del sito') }}" @change="$dispatch('switch-language', $event.target.value)">
+          {% for code,name in languages.items() %}<option value="{{ code }}" {% if code==lang %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      {% if session.get('account_only') %}
+      <form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">{{ logout_label }}</button></form>
+      {% elif session.get('_user_id') %}
+      <a class="auth-link" href="/">{{ tr('Workspace','Arbeitsbereich','Mon espace','Area di lavoro') }}</a>
+      {% else %}
+      <a class="auth-link" href="/login?lang={{ lang }}">{{ tr('Sign in','Anmelden','Connexion','Accedi') }}</a>
+      <a class="btn account-link" href="/register?lang={{ lang }}">{{ tr('Create account','Konto erstellen','Créer un compte','Crea account') }}</a>
+      {% endif %}
+    </div>
+    {% else %}
+    <nav class="main-links" aria-label="{{ tr('Main navigation','Hauptnavigation','Navigation principale','Navigazione principale') }}">
+      {% set tabs = namespace(primary=[], secondary=[]) %}
+      {% for link in links if link[0]!='settings' and can(link[0]) %}
+        {% if link[0] in ('projects','products') and (not staff or shortcuts.count > 8) %}
+          {% set tabs.secondary = tabs.secondary + [link] %}
+        {% else %}
+          {% set tabs.primary = tabs.primary + [link] %}
+        {% endif %}
+      {% endfor %}
+      {% for slug,glyph,label in tabs.primary %}
+        <a href="/{{ slug }}" {% if area==slug %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+      {% call dropdown('nav-more', more_label) %}
+        <div class="nav-overflow">
+          {% for slug,glyph,label in tabs.primary %}
+            {{ module_link(slug,glyph,label) }}
+          {% endfor %}
+        </div>
+        {% for slug,glyph,label in tabs.secondary %}
+          {{ module_link(slug,glyph,label) }}
+        {% endfor %}
+        {% if not staff %}<div class="nav-tools">{{ tools() }}</div>{% endif %}
+      {% endcall %}
+    </nav>
+    <div class="mast-end">
+      {% if role!='viewer' and can('invoices') and not customer_active and manage_area != 'setup' %}
+        {% set new_invoice_label = tr('New invoice','Neue Rechnung','Nouvelle facture','Nuova fattura') %}
+        <a class="btn primary new-invoice" href="/invoices/new" aria-label="{{ new_invoice_label }}">
+          {{ icon('plus',17) }}<span>{{ new_invoice_label }}</span>
+          <span class="compact-action">{{ tr('Invoice','Rechnung','Facture','Fattura') }}</span>
+        </a>
+      {% endif %}
+      {% if profile %}
+        {% set ask_label = tr('Ask Joju','Joju fragen','Demander à Joju','Chiedi a Joju') %}
+        <button type="button" id="open-chat" class="icon-btn" aria-haspopup="dialog" aria-label="{{ ask_label }}" title="{{ ask_label }}">{{ icon('message-circle-question',20) }}<span>{{ ask_label }}</span></button>
+      {% endif %}
+      {{ brand.theme_switch() }}
+      {% if can('settings') %}<a class="icon-btn settings-nav" aria-label="{{ links[-1][2] }}" title="{{ links[-1][2] }}" href="/settings" {% if area=='settings' %}aria-current="page"{% endif %}>{{ icon('settings',19) }}</a>{% endif %}
+      {% set initials = current_user.name[:1]|upper ~ (current_user.name.split()[1][:1]|upper if current_user.name.split()|length>1 else '') %}
+      {% call dropdown('nav-account', account_label, initials) %}
+        {{ account_info() }}
+        {{ sign_out() }}
+      {% endcall %}
+      <button class="nav-trigger icon-btn" aria-controls="workspace-menu" :aria-expanded="nav" aria-label="{{ tr('Open menu','Menü öffnen','Ouvrir le menu','Apri il menu') }}" @click="nav=!nav">{{ icon('menu',20) }}</button>
+    </div>
+    {% endif %}
+  </div>
+</header>
+{% if not guest %}
+<div class="backdrop nav-backdrop" @click="nav=false" x-cloak x-show="nav"></div>
+<aside x-show="nav" x-cloak x-trap="nav" id="workspace-menu" role="dialog" aria-modal="true" aria-label="{{ more_label }}">
+  <div class="account">
+    {{ account_info() }}
+    <button @click="nav=false" class="icon-btn" aria-label="{{ tr('Close menu','Menü schliessen','Fermer','Chiudi') }}">{{ icon('x') }}</button>
+  </div>
+  <nav>
+    {% for slug,glyph,label in links if can(slug) %}
+      {{ module_link(slug,glyph,label) }}
+    {% endfor %}
+    {{ tools() }}
+  </nav>
+  {{ sign_out() }}
+</aside>
+<nav class="phone-links" aria-label="{{ tr('Shortcuts','Schnellzugriff','Raccourcis','Scorciatoie') }}">
+  {% for slug,glyph,label in shortcuts.links %}
+    <a href="/{{ slug }}" {% if area==slug %}aria-current="page"{% endif %}>{{ icon(glyph,21) }}{{ tr('Products','Produkte','Produits','Prodotti') if slug=='products' else label }}</a>
+  {% endfor %}
+  <button @click="nav=true" aria-controls="workspace-menu" :aria-expanded="nav" {% if area not in shortcuts.slugs %}class="active"{% endif %}>{{ icon('menu',21) }}{{ more_label }}</button>
+</nav>
+{% endif %}
+<div class="app-main" {% block workspace %}{% endblock %}>
+  <div class="topbar" role="region" aria-label="{{ page_title }}">
+    {% block topbar %}
+    <h1>{{ self.title() }}</h1>
+    <div class="top-actions">{% block actions %}{% endblock %}</div>
+    {% endblock %}
+  </div>
+  <main class="main-scroll">{% block content %}{% endblock %}</main>
+</div>
+<div id="notifications" aria-live="polite"></div>
+<script src="/static/vendor/lucide.js"></script>
+<script type="application/json" id="translations">{{ translations|default({})|tojson }}</script>
+<script src="/static/app.js"></script>
+{% if profile and not guest %}{% include 'chat.html' %}<script defer src="/static/chat.js"></script>{% endif %}
+{% block scripts %}{% endblock %}
+<script defer src="/static/vendor/focus.js"></script>
+<script defer src="/static/vendor/alpine.js"></script>
+</body>
+</html>

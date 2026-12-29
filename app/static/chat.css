@@ -1,0 +1,52 @@
+#open-chat {color:var(--blue)}
+#open-chat span {display:none}
+.ju-chat {
+  position:fixed;inset:var(--top,0) 0 auto auto;margin:12px var(--gutter) 0 0;
+  width:min(420px,96vw);height:min(600px,calc(var(--visible,100dvh) - 24px));max-height:none;
+  border:1px solid var(--line);border-radius:18px;padding:0;box-shadow:0 18px 55px #0d29252b;
+  color:var(--ink);font-size:14px;overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+.ju-chat[open] {display:flex;flex-direction:column}
+.ju-chat::backdrop {background:var(--overlay)}
+.ju-head,.ju-head>div,.ju-chat h3,.ju-item,.ju-start button {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ju-head {padding:12px 14px 12px 20px;color:var(--blue);border-bottom:1px solid var(--line)}
+.ju-scroll {flex:1;overflow:auto;overscroll-behavior:contain;padding:18px 20px}
+.ju-start h3 {font:600 23px/1.2 var(--serif);letter-spacing:-.6px}
+.ju-start p {color:var(--secondary);margin:10px 0 18px}
+.ju-start button {width:100%;min-height:43px;border-radius:10px;background:var(--soft);padding:10px 14px;margin-block:8px;color:var(--blue);text-align:left;font-size:13px;font-weight:550}
+.ju-start button:hover,.ju-chat a.ju-item:hover {background:var(--tint)}
+.ju-log {display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.ju-turn {scroll-margin:12px}
+.ju-question {width:fit-content;max-width:92%;margin-left:auto;padding:9px 14px;border-radius:15px 15px 3px 15px;background:var(--tint);color:var(--emphasis)}
+.ju-reply {margin-top:14px;font-variant-numeric:tabular-nums}
+.ju-reply h3 {font-size:15px;font-weight:600;line-height:1.4}
+.ju-reply h3 span {font-size:13px;padding:3px 9px;border-radius:12px;background:var(--inset)}
+.ju-reply h3+p {font-size:12px;color:var(--muted);margin:5px 0 8px}
+.ju-reply strong {display:block;font-size:17px;font-weight:600;letter-spacing:-.4px;margin:6px 0;color:var(--blue)}
+.ju-item {font-size:13px;border-top:1px solid var(--line);font-weight:500;padding:11px 0}
+.ju-item span {font-weight:600}
+.ju-item small,.ju-chat form small {display:block;font-size:12px;color:var(--muted);font-weight:400}
+.ju-link {display:inline-flex;align-items:center;min-height:38px;color:var(--blue);font-weight:550}
+.ju-link:hover {text-decoration:underline}
+.ju-chat form {padding:14px 18px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 42px;gap:8px;border-top:1px solid var(--line)}
+.ju-chat form button {padding:0}
+.ju-chat form small {text-align:center;grid-column:1/-1}
+@media(min-width:1540px){
+  #open-chat {width:auto;padding-inline:7px}
+  #open-chat span {display:inline}
+}
+@media(min-width:801px) and (max-width:900px){
+  .workspace .mast-inner {gap:12px}
+  .workspace .main-links {gap:12px}
+  .workspace .new-invoice {padding-inline:10px}
+}
+@media(max-width:600px){
+  .ju-chat {inset:var(--top,0) 0 auto;margin:0;border:0;border-radius:0;width:100%;max-width:none;height:var(--visible,100dvh)}
+  .ju-chat form input[type=text] {font-size:16px}
+}
+@media(max-width:385px){
+  .workspace .mast-end {gap:4px}
+  .workspace .mast-end .new-invoice {padding-inline:7px;gap:4px}
+  .workspace .new-invoice span {display:none}
+  .workspace .new-invoice .compact-action {display:inline}
+}

@@ -1,0 +1,164 @@
+{% set frequencies = {
+   1: tr('Monthly','Monatlich','Chaque mois','Ogni mese'),
+   3: tr('Quarterly','Vierteljährlich','Chaque trimestre','Ogni trimestre'),
+   6: tr('Every six months','Halbjährlich','Tous les six mois','Ogni sei mesi'),
+   12: tr('Yearly','Jährlich','Chaque année','Ogni anno')} %}
+{% macro cadence(selected=1) %}
+  <label class="mg-field">{{ tr('Repeat','Wiederholen','Répéter','Ripeti') }}
+  <select name="months">{% for key,label in frequencies.items() %}<option value="{{ key }}"{% if key==selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% macro issuance(enabled=false) %}
+  <label class="queue-check"><input type="checkbox" name="auto_issue"{% if enabled %} checked{% endif %}> {{ tr('Issue automatically without review','Ohne Prüfung automatisch ausstellen','Émettre automatiquement sans vérification','Emetti automaticamente senza verifica') }}</label>
+{% endmacro %}
+<section x-show="tab==='schedule'" class="queue-narrow mg-stack">
+  {% set reset_url = url_for('automations.inbox', workspace=oid, _anchor='schedule') %}
+  {% set resume = tr('Resume','Fortsetzen','Reprendre','Riprendi') %}
+  <form class="mg-card mg-pad mg-stack compact" method="post" data-task action="{{ url_for('automations.schedule',workspace=oid) }}"
+        data-anchor="{{ selected_rule.anchor if selected_rule and selected_rule.next_date == suggested else suggested.day }}"
+        x-init="previewSchedule($el)" @input="previewSchedule($el)">
+    {{ token(selected_rule.version if selected_rule else 0) }}
+    <input type="hidden" name="action" value="start">
+    <div class="mg-between">
+      <h2>{{ tr('Edit schedule','Zeitplan bearbeiten','Modifier le calendrier','Modifica calendario') if selected_rule else tr('Recurring invoices','Wiederkehrende Rechnungen','Factures récurrentes','Fatture ricorrenti') }}</h2>
+      {% if selected_rule %}<a class="mg-link" href="{{ reset_url }}">{{ tr('Cancel','Abbrechen','Annuler','Annulla') }}</a>{% endif %}
+    </div>
+    <p class="mg-caption">{{ tr(
+      'Choose an issued invoice. Joju reuses its items, rates and terms with current company and customer details. Attachments are excluded.',
+      'Wähle eine ausgestellte Rechnung. Joju übernimmt Positionen, Preise und Fristen mit aktuellen Firmen- und Kundendaten. Anhänge werden nicht übernommen.',
+      'Choisissez une facture émise. Joju reprend les articles, tarifs et conditions avec les coordonnées actuelles de l’entreprise et du client, sans les pièces jointes.',
+      'Scegli una fattura emessa. Joju riprende voci, prezzi e termini con i dati attuali dell’azienda e del cliente, senza allegati.') }}</p>
+    <div class="queue-fields">
+      <label class="mg-field">{{ tr('Invoice number','Rechnungsnummer','Numéro de facture','Numero fattura') }}
+        <input list="queue-sources" name="number" maxlength="48" autocomplete="off" required {% if selected_rule %}readonly{% endif %}
+               value="{{ selected_source.number if selected_source else '' }}"
+               placeholder="{{ tr('Choose or enter a number','Nummer wählen oder eingeben','Sélectionner ou saisir un numéro','Seleziona o inserisci un numero') }}">
+      </label>
+      <datalist id="queue-sources">
+        {% if selected_source and selected_source not in sources %}<option value="{{ selected_source.number }}">{{ selected_source.customer.name }} · {{ selected_source.currency }} {{ amount(selected_source.total, selected_source.currency) }}</option>{% endif %}
+        {% for source in sources %}
+        <option value="{{ source.number }}">{{ source.customer.name }} · {{ source.currency }} {{ amount(source.total, source.currency) }}</option>
+        {% endfor %}
+      </datalist>
+      <label class="mg-field">{{ tr('Next date','Nächster Termin','Prochaine date','Prossima data') if selected_rule else tr('First date','Erster Termin','Première date','Prima data') }}
+        <input type="date" name="first" value="{{ suggested }}" min="{{ earliest }}" max="9998-12-31" required>
+      </label>
+      {{ cadence(selected_rule.months if selected_rule else 1) }}
+    </div>
+    <div class="mg-between queue-preview" aria-live="polite">
+      <strong data-customer hidden></strong>
+      <span data-dates>{{ tr('Next two dates','Nächste zwei Termine','Deux prochaines dates','Prossime due date') }} <span></span></span>
+    </div>
+    {{ issuance(selected_rule and selected_rule.auto_issue) }}
+    <p class="mg-caption">{{ tr(
+      'By default Joju creates a draft. Missed periods are skipped. This schedule never sends email.',
+      'Standardmässig entsteht ein Entwurf. Verpasste Zeiträume werden übersprungen. Kein E-Mail-Versand.',
+      'Par défaut Joju crée un brouillon. Les périodes manquées sont ignorées. Aucun envoi automatique.',
+      'Di norma Joju crea una bozza. I periodi saltati non vengono recuperati. Nessun invio automatico.') }}</p>
+    <div class="queue-fields queue-submit">
+      {% if selected_rule %}
+      <button class="mg-btn primary">{{ icon('check') }}{{ tr('Save changes','Änderungen speichern','Enregistrer','Salva modifiche') if selected_rule.enabled else resume }}</button>
+      {% else %}
+      <button class="mg-btn primary">{{ icon('plus') }}{{ tr('Schedule','Planen','Planifier','Pianifica') }}</button>
+      {% endif %}
+    </div>
+  </form>
+  {% if scheduled %}
+  <section class="mg-card">
+    <header class="mg-bar"><h2>{{ tr('Schedule','Zeitplan','Calendrier','Calendario') }}</h2></header>
+    {% for rule, row in scheduled %}
+      <form class="queue-entry mg-stack compact" method="post" data-task action="{{ url_for('automations.schedule',workspace=oid) }}">
+        {{ token(rule.version) }}
+        <input type="hidden" name="source" value="{{ row.id }}">
+        {{ summary(row, (frequencies[rule.months] ~ ' · ' ~ (tr('Issue','Ausstellen','Émettre','Emetti') if rule.auto_issue else tr('Draft','Entwurf','Brouillon','Bozza')) ~ ' · ' ~ day(rule.next_date)) if rule.enabled else tr('Paused','Pausiert','En pause','In pausa'), row.total) }}
+        <div class="mg-actions">
+          <a class="mg-btn" href="{{ url_for('automations.inbox',workspace=oid,source=row.id,_anchor='schedule') }}">
+            {{ tr('Edit schedule','Zeitplan bearbeiten','Modifier le calendrier','Modifica calendario') if rule.enabled else resume }}
+          </a>
+          {% if rule.enabled %}
+            <input type="hidden" name="action" value="stop">
+            <button class="mg-btn">{{ icon('pause') }}{{ tr('Pause schedule','Zeitplan pausieren','Suspendre','Sospendi') }}</button>
+          {% endif %}
+        </div>
+      </form>
+    {% endfor %}
+  </section>
+  {% endif %}
+</section>
+<section x-show="tab==='rules'" class="queue-narrow mg-stack">
+  <form class="mg-card mg-pad mg-between" data-task method="post" action="{{ url_for('automations.save_rules', workspace=oid) }}">
+    {{ token(settings.version if settings else 0) }}
+    <input type="hidden" name="action" value="{{ 'resume' if paused else 'pause' }}">
+    <div class="mg-grow">
+      <h2>{{ tr('Automations and API access','Automatisierungen und API-Zugriff','Automatisations et accès API','Automazioni e accesso API') }}</h2>
+      <p class="mg-caption">{{ tr('Applies to all connections and schedules for this company.',
+        'Gilt für alle Verbindungen und Zeitpläne dieser Firma.',
+        'S’applique à toutes les connexions et planifications de cette entreprise.',
+        'Vale per tutte le connessioni e pianificazioni di questa azienda.') }}</p>
+      {% if not public_demo %}
+      <p class="mg-caption">{{ tr('Pausing disconnects MCP clients. Reconnect them after resuming.',
+        'Eine Pause trennt MCP-Clients. Verbinde sie danach erneut.',
+        'La pause déconnecte les clients MCP. Reconnectez-les après la reprise.',
+        'La pausa disconnette i client MCP. Ricollegali dopo la ripresa.') }}</p>
+      {% endif %}
+    </div>
+    <button class="mg-btn {{ 'primary' if paused }}">{{ icon('play' if paused else 'pause') }}
+      {{ tr('Resume all','Alle fortsetzen','Tout reprendre','Riprendi tutto') if paused else tr('Pause all','Alle pausieren','Tout suspendre','Sospendi tutto') }}
+    </button>
+  </form>
+  <form class="mg-card" data-task method="post" action="{{ url_for('automations.save_rules',workspace=oid) }}">
+    {{ token(settings.version if settings else 0) }}
+    <input type="hidden" name="action" value="rules">
+    <header class="mg-bar"><h2>{{ tr('Show in the company inbox','Im Firmenposteingang anzeigen','Afficher dans la boîte de l’entreprise','Mostra nella posta in arrivo aziendale') }}</h2></header>
+    {% for key, title, delay in [
+      ('reminders',tr('Prepare reminders after a missed deadline','Mahnungen nach Ablauf der Zahlungsfrist vorbereiten','Préparer les rappels après l’échéance','Prepara solleciti dopo la scadenza'),'days'),
+      ('accepted',tr('Offer to invoice accepted quotes','Angenommene Angebote zur Verrechnung vorschlagen','Proposer la facturation des devis acceptés','Proponi di fatturare i preventivi accettati'),none),
+      ('auto_quote',tr('Create a draft whenever an administrator marks a quote as accepted','Entwurf erstellen, wenn ein Administrator ein Angebot als angenommen markiert','Créer un brouillon quand un administrateur marque un devis comme accepté','Crea una bozza quando un amministratore segna un preventivo come accettato'),none),
+      ('followup',tr('Flag unanswered quotes','An offene Angebote erinnern','Signaler les devis sans réponse','Segnala preventivi senza risposta'),'wait'),
+      ('receipts',tr('Suggest expenses from receipts','Ausgaben aus Belegen vorschlagen','Proposer les dépenses à partir des justificatifs','Suggerisci spese dai giustificativi'),none),
+      ('hours',tr('Unbilled project hours','Nicht verrechnete Projektstunden','Heures de projet non facturées','Ore di progetto non fatturate'),none),
+      ('payments',tr('Payments and reversals in the last 7 days','Zahlungen und Stornierungen der letzten 7 Tage','Paiements et annulations des 7 derniers jours','Pagamenti e storni degli ultimi 7 giorni'),none),
+      ('payroll',tr('Monthly salary review','Monatliche Lohnprüfung','Vérification mensuelle des salaires','Controllo mensile dei salari'),none),
+      ('reports',tr('Last month’s business report','Geschäftsbericht des Vormonats','Rapport d’activité du mois dernier','Rapporto aziendale del mese scorso'),none)
+    ] %}
+      {% if key != 'payroll' or profile.country == 'CH' %}
+      <div class="queue-entry mg-between">
+        <label class="queue-check"><input type="checkbox" name="{{ key }}" {% if rules[key] %}checked{% endif %}>{{ title }}</label>
+        {% if delay %}
+        <label class="mg-line">{{ tr('After','Nach','Après','Dopo') }}
+          <input name="{{ delay }}" type="number" value="{{ rules[delay] }}" min="1" max="365" required aria-label="{{ title }}">
+          {{ tr('days','Tagen','jours','giorni') }}
+        </label>
+        {% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    <div class="queue-entry mg-actions"><button class="mg-btn primary">{{ icon('check') }} {{ tr('Save rules','Regeln speichern','Enregistrer les règles','Salva regole') }}</button></div>
+  </form>
+</section>
+<section x-show="tab==='history'" class="queue-narrow mg-card">
+  <header class="mg-bar"><h2>{{ tr('Recent activity','Letzte Aktivitäten','Activité récente','Attività recente') }}</h2></header>
+  {% set labels = {
+    'automation_start':tr('Schedule enabled','Zeitplan aktiviert','Planification activée','Pianificazione attivata'),
+    'automation_issued':tr('Recurring invoice issued','Wiederkehrende Rechnung ausgestellt','Facture récurrente émise','Fattura ricorrente emessa'),
+    'automation_stop':tr('Schedule paused','Zeitplan pausiert','Planification suspendue','Pianificazione sospesa'),
+    'automation_inactive':tr('Schedule stopped. Check the source invoice and customer.','Zeitplan gestoppt. Prüfe Rechnung und Kunde.','Planification arrêtée. Vérifiez la facture et le client.','Pianificazione interrotta. Verifica fattura e cliente.'),
+    'automation_draft':tr('Recurring draft prepared','Entwurf erstellt','Brouillon préparé','Bozza preparata'),
+    'automation_reminder':tr('Reminder created','Mahnung erstellt','Rappel créé','Sollecito creato'),
+    'automation_quote':tr('Quote converted into a draft','Angebot in Entwurf umgewandelt','Devis converti en brouillon','Preventivo convertito in bozza'),
+    'automation_pause':tr('All automations paused','Alle Automatisierungen pausiert','Automatisations suspendues','Automazioni sospese'),
+    'automation_resume':tr('Automations resumed','Automatisierungen fortgesetzt','Automatisations réactivées','Automazioni riprese'),
+    'automation_snooze':tr('Review postponed','Prüfung verschoben','Vérification reportée','Verifica rinviata'),
+    'automation_rules':tr('Rules updated','Regeln geändert','Règles modifiées','Regole aggiornate'),
+    'automation_approval':tr('Request approved','Anfrage genehmigt','Demande approuvée','Richiesta approvata'),
+    'automation_rejected':tr('Request rejected','Anfrage abgelehnt','Demande refusée','Richiesta rifiutata')
+  } %}
+  {% for event in history %}
+    <div class="mg-between queue-entry">
+      <span>{{ labels.get(event.action, tr('Automation','Automatisierung','Automatisation','Automazione')) }}</span>
+      {% if event.invoice_id %}<a class="mg-link" href="{{ url_for('pages.detail',invoice_id=event.invoice_id,workspace=oid) }}">{{ tr('View','Ansehen','Voir','Apri') }} {{ icon('arrow-up-right') }}</a>{% endif %}
+      <span class="mg-caption">{{ day(localday(event.created_at)) }}</span>
+    </div>
+  {% else %}
+    <p class="queue-entry mg-caption">{{ tr('No recent activity','Keine neuen Aktivitäten','Aucune activité récente','Nessuna attività recente') }}</p>
+  {% endfor %}
+</section>

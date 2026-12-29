@@ -1,0 +1,77 @@
+<template x-if="dialog === 'mail'">
+  <form class="mg-share-form" x-data="form.mail || documentMail(form.reminder)" x-init="prepareFiles(record); prepareText(record, form)" @submit.prevent="downloadDraft(record, form)">
+    {{ ui.dialogHead(tr('Email or share','E-Mail oder teilen','E-mail ou partage','E-mail o condividi')) }}
+    <div class="mg-stack mg-pad">
+      <button type="button" class="mg-link" x-show="form.sender" :disabled="busy" @click="switchSharing('send-email')">
+        {{ icon('arrow-left',16) }}{{ tr('Back to email','Zurück zur E-Mail','Retour à l’e-mail','Torna all’e-mail') }}
+      </button>
+      {% if mail_connected %}
+      <a class="mg-link" x-show="record.state==='draft' && record.filing==='active'" :href="'/invoices/' + record.id + '/edit#email'">
+        {{ icon('send',16) }}{{ tr('Finalize to send by email','Zum Senden per E-Mail abschliessen','Finaliser pour envoyer par e-mail','Finalizza per inviare via e-mail') }}
+      </a>
+      {% endif %}
+      <div class="mg-stack compact mg-share-files">
+        <a class="mg-link" :href="pdfUrl(record)" download>
+          {{ icon('download') }} <span x-text="fileName(record) + '.pdf'"></span>
+        </a>
+        <template x-for="file in separate(record)" :key="file.id">
+          <a class="mg-link" :href="file.url" download>{{ icon('download') }} <span x-text="file.name"></span></a>
+        </template>
+        <p class="mg-caption" x-show="!form.reminder && record.attachments.some(f => f.append_to_pdf)">
+          {{ tr('Included in PDF','Im PDF enthalten','Inclus dans le PDF','Incluso nel PDF') }} · <span x-text="record.attachments.filter(f => f.append_to_pdf).map(f => f.name).join(', ')"></span>
+        </p>
+      </div>
+      <div class="mg-stack compact" x-show="native">
+        <button class="mg-btn" :class="{primary: !shareError}" type="button" @click="shareFiles(record)" :disabled="preparing || busy">
+          {{ icon('share-2') }}
+          <span x-show="preparing" role="status">{{ tr('Preparing files…','Dateien werden vorbereitet…','Préparation des fichiers…','Preparazione dei file…') }}</span>
+          <span x-show="!preparing">{{ tr('Share files via…','Dateien teilen über…','Partager les fichiers via…','Condividi file tramite…') }}</span>
+        </button>
+        <p class="mg-caption">{{ tr('Choose an app, then select the recipient there.', 'Wähle eine App und darin den Empfänger.', 'Choisissez une app, puis le destinataire dans celle-ci.', 'Scegli un’app e poi il destinatario al suo interno.') }}</p>
+      </div>
+      <hr class="mg-rule" x-show="native">
+      <div class="mg-stack compact">
+        <label class="mg-field">
+          <span>{{ tr('Recipient', 'Empfänger','Destinataire','Destinatario') }}</span>
+          <input x-model="form.email" type="email" autocomplete="off" maxlength="254" placeholder="name@example.ch">
+        </label>
+        <p class="mg-caption" x-show="form.sender && hasCopies()">{{ tr(
+          'Only the first address carries over. Add the others in your email app.',
+          'Nur die erste Adresse wird übernommen. Ergänze die übrigen in deiner E-Mail-App.',
+          'Seule la première adresse est reprise. Ajoutez les autres dans votre messagerie.',
+          'Viene riportato solo il primo indirizzo. Aggiungi gli altri nella tua app di posta.') }}</p>
+        <details class="mg-mail-edit" x-show="form.subject !== undefined">
+          <summary class="mg-link">{{ icon('pencil',15) }}{{ tr('Edit subject and message','Betreff und Nachricht bearbeiten','Modifier l’objet et le message','Modifica oggetto e messaggio') }}</summary>
+          <div class="mg-stack compact" @input="form.edited=true">
+            {{ ui.field(tr('Subject','Betreff','Objet','Oggetto'), 'subject', max=240) }}
+            <label class="mg-field">{{ tr('Message','Nachricht','Message','Messaggio') }}
+              <textarea x-model="form.body" maxlength="6000" rows="6"></textarea>
+            </label>
+          </div>
+        </details>
+        <button type="submit" class="mg-btn" :class="{primary: !native || shareError}" :disabled="busy">
+          {{ icon('mail') }} {{ tr('Download draft with attachments (.eml)', 'Entwurf mit Anhängen herunterladen (.eml)', 'Télécharger le brouillon avec pièces jointes (.eml)', 'Scarica bozza con allegati (.eml)') }}
+        </button>
+        <p class="mg-caption">{{ tr('Open the draft in a compatible email app. The PDF is attached. Review and send it there.', 'Öffne den Entwurf in einer kompatiblen E-Mail-App. Das PDF ist angehängt. Prüfe die Nachricht und sende sie dort.', 'Ouvrez le brouillon dans une messagerie compatible. Le PDF est joint. Vérifiez le message puis envoyez-le.', 'Apri la bozza in un’app di posta compatibile. Il PDF è allegato. Controlla il messaggio e invialo da lì.') }}</p>
+      </div>
+      <button class="mg-link" type="button" @click="if ($el.form.reportValidity()) openMail(form.email, form)" :disabled="busy || !form.subject?.trim() || !form.body?.trim()">
+        {{ icon('external-link') }} {{ tr('Open email app without attachments','E-Mail-App ohne Anhänge öffnen','Ouvrir la messagerie sans pièces jointes','Apri l’app di posta senza allegati') }}
+      </button>
+      {% if mail_setup %}
+        <a class="mg-link mg-connect-mail" href="{{ url_for('mailbox.settings',workspace=session.get('organization_id')) }}">
+          {{ icon('send',16) }}{{ tr('Connect your mailbox to send directly','Postfach für den Direktversand verbinden','Connecter votre messagerie pour envoyer directement','Collega la casella per inviare direttamente') }}
+        </a>
+      {% endif %}
+    </div>
+    <p role="alert" x-show="dialogError || shareError" x-text="dialogError || shareError" class="mg-notice bad"></p>
+  </form>
+</template>
+{% if not public_demo and manage_area == 'detail' %}
+<template x-if="dialog === 'mark-sent'">
+  <form @submit.prevent="saveAction()">
+    {{ ui.dialogHead(tr('Already sent?', 'Schon gesendet?', 'Déjà envoyé ?', 'Già inviato?')) }}
+    <p class="mg-pad">{{ tr('Only the status changes. Joju won’t send any email.', 'Nur der Status ändert sich. Joju versendet keine E-Mail.', 'Seul le statut change. Joju n’enverra aucun e-mail.', 'Cambia solo lo stato. Joju non invierà alcuna e-mail.') }}</p>
+    {{ ui.dialogEnd(tr('Mark as sent','Als gesendet markieren','Marquer comme envoyé','Segna come inviato')) }}
+  </form>
+</template>
+{% endif %}

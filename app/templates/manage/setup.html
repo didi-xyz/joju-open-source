@@ -1,0 +1,53 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'setup' %}
+{% block title %}{{ tr('Invoice setup', 'Rechnung einrichten', 'Configurer les factures', 'Imposta le fatture') }}{% endblock %}
+{% block body %}
+  <template x-if="record">
+    <form class="mg-stack mg-setup" @input="changed = true" @submit.prevent="saveSetup($event.submitter?.value)">
+      <section class="mg-card">
+        <fieldset class="mg-stack mg-pad" :disabled="busy">
+          <div>
+            <h2>{{ tr('Your details on every invoice','Deine Angaben auf jeder Rechnung','Vos coordonnées sur chaque facture','I tuoi dati su ogni fattura') }}</h2>
+            <p class="mg-caption mg-space">{{ tr(
+              'Enter your details once. You can edit them later in Settings.',
+              'Einmal ausfüllen, später in den Einstellungen ändern.',
+              'Saisissez vos coordonnées une fois. Vous pourrez les modifier dans les paramètres.',
+              'Inserisci i dati una sola volta. Potrai modificarli nelle impostazioni.'
+            ) }}</p>
+          </div>
+          <div class="mg-form mg-setup-address">
+            {{ ui.field(tr('Company name','Firmenname'), 'name', extra='required autocomplete="organization"', base='record', class='wide') }}
+            {{ ui.field(tr('Street and number','Strasse und Hausnummer'), 'address', 'textarea', 500, extra='autocomplete="street-address"', base='record', class='wide') }}
+            {{ ui.field(tr('Postal code','PLZ'), 'postal_code', max=24, extra='autocomplete="postal-code" :required="record.branding.swiss_qr"', base='record') }}
+            {{ ui.field(tr('City','Ort'), 'city', max=140, extra='autocomplete="address-level2" :required="record.branding.swiss_qr"', base='record') }}
+          </div>
+          <hr class="mg-rule">
+          <div class="mg-form mg-setup-payment">
+            <label class="mg-field">
+              <span>IBAN <span x-show="!record.branding.swiss_qr">{{ tr('(optional)','(optional)','(facultatif)','(facoltativo)') }}</span></span>
+              <input type="text" x-model="record.iban" maxlength="48" autocomplete="off" autocapitalize="characters" spellcheck="false" :required="record.branding.swiss_qr">
+            </label>
+            <label class="mg-field">
+              <span>{{ tr('Currency','Währung') }}</span>
+              <select x-model="record.currency">{% for code in currencies %}<option>{{ code }}</option>{% endfor %}</select>
+            </label>
+          </div>
+          {% if profile.country == 'CH' %}
+            <label class="mg-line mg-setup-qr">
+              <input type="checkbox" x-model="record.branding.swiss_qr">
+              {{ tr('Include a Swiss QR-bill','Schweizer QR-Rechnung hinzufügen') }}
+            </label>
+          {% endif %}
+        </fieldset>
+      </section>
+      <div class="mg-actions">
+        <a href="/dashboard" class="mg-link">{{ tr('Skip for now','Später einrichten','Plus tard','Più tardi') }}</a>
+        <button class="mg-btn" type="submit" value="dashboard" :disabled="busy">{{ tr('Save','Speichern','Enregistrer','Salva') }}</button>
+        <button class="mg-btn primary" type="submit" value="invoice" :disabled="busy">
+          {{ tr('Save and create invoice','Speichern und Rechnung erstellen','Enregistrer et créer une facture','Salva e crea fattura') }} {{ icon('arrow-right',16) }}
+        </button>
+      </div>
+      <a class="mg-link mg-setup-more" href="/settings">{{ icon('settings',15) }} {{ tr('All settings','Alle Einstellungen','Tous les réglages','Tutte le impostazioni') }}</a>
+    </form>
+  </template>
+{% endblock %}

@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% set writable = role != 'viewer' %}
+{% set add = tr('Add expense','Ausgabe erfassen','Ajouter une dépense','Aggiungi spesa') %}
+{% set edit = tr('Edit expense','Ausgabe bearbeiten','Modifier la dépense','Modifica spesa') %}
+{% set close = tr('Close','Schliessen','Fermer','Chiudi') %}
+{% set month = tr('Month','Monat','Mois','Mese') %}
+{% set currency = tr('Currency','Währung','Devise','Valuta') %}
+{% set category = tr('Category','Kategorie','Catégorie','Categoria') %}
+{% set amount = tr('Total including VAT','Betrag inkl. MWST','Total TTC','Totale IVA inclusa') %}
+{% set vat = tr('VAT included','Davon MWST','Dont TVA','Di cui IVA') %}
+{% set payroll = tr('Payroll costs','Personalkosten','Charges de personnel','Costi del personale') %}
+{% set from_receipt = tr('From a receipt','Aus Beleg','Depuis un justificatif','Da un giustificativo') %}
+{% set repeat = {
+    'once': tr('Once','Einmalig','Une seule fois','Una tantum'),
+    'monthly': tr('Monthly','Monatlich','Tous les mois','Ogni mese'),
+    'quarterly': tr('Quarterly','Vierteljährlich','Tous les trimestres','Ogni trimestre'),
+    'yearly': tr('Yearly','Jährlich','Tous les ans','Ogni anno') } %}
+{% block title %}{{ tr('Expenses','Ausgaben','Dépenses','Spese') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/expenses.css">{% endblock %}
+{% block workspace %}x-data="expenseBook()" class-expenses{% endblock %}
+{% block actions %}
+  {% if writable %}
+  <button class="btn primary" @click="openExpense()" :disabled="busy">{{ icon('plus',16) }} {{ add }}</button>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<div class="ex" x-cloak>
+  <div class="ex-toolbar">
+    <div class="ex-month">
+      <button class="icon-btn" @click="moveMonth(-1)" :disabled="busy || period==='1000-01'" aria-label="{{ tr('Previous month','Vormonat','Mois précédent','Mese precedente') }}">{{ icon('chevron-left') }}</button>
+      <span class="day-input">
+        <input type="month" :value="period" @change="setPeriod($event.target)" :disabled="busy" min="1000-01" max="9999-12" required aria-label="{{ month }}">
+        <span aria-hidden="true"><span x-text="monthTitle"></span>{{ icon('calendar',15) }}</span>
+      </span>
+      <button class="icon-btn" @click="moveMonth(1)" :disabled="busy || period==='9999-12'" aria-label="{{ tr('Next month','Folgemonat','Mois suivant','Mese successivo') }}">{{ icon('chevron-right') }}</button>
+    </div>
+    <select aria-label="{{ currency }}" :value="code" @change="code=$event.target.value;refresh()" :disabled="busy">
+      {% for item in currencies %}<option>{{ item }}</option>{% endfor %}
+    </select>
+    {% if can('statistics') %}
+    <a class="ex-report" x-show="summary.end" :href="reportPath">{{ icon('chart-no-axes-combined',16) }} {{ tr('Business report','Geschäftsbericht','Rapport d’activité','Rapporto aziendale') }}</a>
+    {% endif %}
+  </div>
+  <p class="ex-warning" role="alert" x-show="error" x-text="error"></p>
+  <section class="ex-panel" x-show="summary.end">
+    <div class="ex-summary">
+      <div>
+        <h2 x-text="monthTitle"></h2>
+        <strong class="ex-total" x-text="formatMoney(summary.total,code)"></strong>
+        <p>{{ tr('Includes VAT and scheduled expenses.','Inklusive MWST und geplanter Ausgaben.','TVA et dépenses prévues incluses.','IVA e spese previste incluse.') }}
+          {% if not can('payroll') %}<span x-show="code==='CHF'">{{ tr('Excludes payroll.', 'Ohne Lohnkosten.', 'Hors salaires.', 'Salari esclusi.') }}</span>{% endif %}
+        </p>
+      </div>
+      {% if can('payroll') %}
+      <a class="ex-payroll" x-show="summary.payroll && summary.payroll!=='0'" {% if profile.country=='CH' %}:href="'/payroll?month=' + period + '&workspace=' + workspaceId"{% endif %}>
+        <span>{{ icon('users-round',17) }} {{ payroll }} {% if profile.country=='CH' %}{{ icon('arrow-up-right',15) }}{% endif %}</span>
+        <strong x-text="formatMoney(summary.payroll,code)"></strong>
+        <p>{{ tr('Included from finalized payslips','Aus definitiven Lohnabrechnungen enthalten','Inclus selon les fiches de paie définitives','Inclusi dai cedolini definitivi') }}</p>
+      </a>
+      {% endif %}
+    </div>
+    <div class="ex-controls">
+      <div class="ex-tabs">
+        <button :aria-pressed="!recurring" @click="setView(false)" :disabled="busy">{{ tr('This month','Monatsliste','Ce mois','Questo mese') }}</button>
+        <button :aria-pressed="recurring" @click="setView(true)" :disabled="busy">{{ tr('Recurring','Wiederkehrend','Récurrentes','Ricorrenti') }}</button>
+      </div>
+      <input type="search" x-model="query" placeholder="{{ tr('Search expenses','Ausgaben suchen','Rechercher une dépense','Cerca spese') }}" aria-label="{{ tr('Search expenses','Ausgaben suchen','Rechercher une dépense','Cerca spese') }}">
+    </div>
+    <div class="ex-empty" x-show="!busy && !shown.length">
+      <span>{{ icon('wallet',28) }}</span>
+      <h2 x-text="emptyLabel"></h2>
+      <p x-show="!query && !recurring">{{ tr('Record one-off purchases or schedule rent and subscriptions.','Erfasse einzelne Einkäufe oder plane Miete und Abos.','Enregistrez un achat ou planifiez vos loyers et abonnements.','Registra un acquisto o pianifica affitto e abbonamenti.') }}</p>
+      <p x-show="!query && recurring">{{ tr('Choose how often a cost repeats when adding an expense.','Wähle beim Erfassen, wie oft sich die Ausgabe wiederholt.','Choisissez une fréquence lors de la saisie d’une dépense.','Scegli la frequenza quando aggiungi una spesa.') }}</p>
+    </div>
+    <div class="ex-grid ex-head" x-show="shown.length" aria-hidden="true">
+      <span>{{ tr('Expense','Ausgabe','Dépense','Spesa') }}</span>
+      <span>{{ category }}</span>
+      <span x-text="recurring ? '{{ tr('Next date','Nächster Termin','Prochaine date','Prossima data') }}' : '{{ tr('Date','Datum','Date','Data') }}'"></span>
+      <span>{{ tr('Total','Total','Total','Totale') }}</span>
+    </div>
+    <template x-for="row in shown" :key="row.id">
+      <button class="ex-grid ex-row" @click="openExpense(row)" :disabled="busy">
+        <span class="ex-name">
+          <span class="ex-symbol"><span x-show="row.frequency==='once'">{{ icon('receipt-text',18) }}</span><span x-show="row.frequency!=='once'">{{ icon('repeat-2',18) }}</span></span>
+          <span><strong x-text="row.label"></strong><small x-text="[row.supplier!==row.label && row.supplier, row.frequency!=='once' && repeats[row.frequency]].filter(Boolean).join(' · ')"></small></span>
+        </span>
+        <span class="ex-type" x-text="categories[row.category]"></span>
+        <span class="ex-date"><span x-text="formatDate(row.day)"></span>
+          <small x-show="row.day>today">{{ tr('Scheduled','Geplant','Prévu','Prevista') }}</small>
+        </span>
+        <strong class="ex-amount" x-text="formatMoney(row.amount,row.currency)"></strong>
+        {{ icon('chevron-right',16) }}
+      </button>
+    </template>
+    <button class="ex-more" x-show="filtered.length > limit" @click="limit+=30">{{ tr('Show more','Mehr anzeigen','Afficher plus','Mostra altro') }}</button>
+  </section>
+  {% if writable %}
+  <div class="ex-bottom">
+    <span>{{ tr('Add a receipt as an expense to include it in your reports.','Übernimm einen Beleg als Ausgabe, damit er in deinen Berichten erscheint.','Ajoutez un justificatif aux dépenses pour l’inclure dans vos rapports.','Registra un giustificativo come spesa per includerlo nei rapporti.') }}</span>
+    <button class="btn" @click="pickReceipt()" :disabled="busy">{{ icon('receipt-text',16) }} {{ from_receipt }}</button>
+  </div>
+  <dialog x-ref="receipts" class="ex-dialog" aria-labelledby="ex-receipt-heading" @close="clearPicker()">
+    <header>
+      <h2 id="ex-receipt-heading">{{ from_receipt }}</h2>
+      <button class="icon-btn" @click="$refs.receipts.close()" aria-label="{{ close }}">{{ icon('x') }}</button>
+    </header>
+    <input type="search" x-model="receiptQuery" @input.debounce.240ms="searchReceipts()" placeholder="{{ tr('Supplier or file name','Lieferant oder Dateiname','Fournisseur ou fichier','Fornitore o file') }}" aria-label="{{ tr('Search receipts','Belege suchen','Rechercher des justificatifs','Cerca giustificativi') }}">
+    <p role="alert" class="ex-warning" x-text="receiptError" x-show="receiptError"></p>
+    <p class="ex-note" x-show="!receiptError && !loading && !receipts.length">{{ tr('No unused receipts found.','Keine offenen Belege gefunden.','Aucun justificatif disponible.','Nessun giustificativo disponibile.') }}</p>
+    <template x-for="r in receipts" :key="r.id">
+      <button class="ex-pick" @click="selectReceipt(r)" :disabled="loading">
+        <span><strong x-text="r.supplier||r.filename"></strong><small x-text="r.start_date ? formatDate(r.start_date) : r.period"></small></span>
+        <strong x-text="r.amount && r.currency ? formatMoney(r.amount,r.currency) : ''"></strong>
+        {{ icon('chevron-right',16) }}
+      </button>
+    </template>
+    <button class="ex-more" x-show="receiptMore" @click="searchReceipts(receiptPage+1)" :disabled="loading">{{ tr('Show more','Mehr anzeigen','Afficher plus','Mostra altro') }}</button>
+    {% if can('receipts') %}
+      <a class="ex-report" href="/receipts" target="_blank" rel="noopener">{{ tr('Go to receipts','Zu den Belegen','Voir les justificatifs','Vai ai giustificativi') }} {{ icon('arrow-up-right',16) }}</a>
+    {% endif %}
+  </dialog>
+  {% endif %}
+  <dialog x-ref="editor" class="ex-dialog" aria-labelledby="ex-heading" @cancel.prevent>
+    <form @submit.prevent="saveExpense()">
+      <header>
+        <h2 id="ex-heading" {% if writable %}x-text="editing ? '{{ edit }}' : '{{ add }}'"{% endif %}>{{ tr('Expense','Ausgabe','Dépense','Spesa') }}</h2>
+        <button type="button" class="icon-btn" @click="$refs.editor.close()" :disabled="saving || scanning" aria-label="{{ close }}">{{ icon('x') }}</button>
+      </header>
+      <p class="ex-warning" role="alert" x-show="editError" x-text="editError"></p>
+      {% if writable %}
+      <div class="ex-attachment" x-show="canAttach">
+        <strong>{{ tr('Receipt (optional)','Beleg (optional)','Justificatif (facultatif)','Giustificativo (facoltativo)') }}</strong>
+        <span x-show="series"> · <span x-text="formatDate(entry.day)"></span></span>
+        <div class="ex-source" x-show="!scanning">
+          {% if not public_demo %}
+          <input hidden x-ref="file" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif" @change="uploadReceipt($el)">
+          <input hidden x-ref="camera" type="file" accept="image/*" capture="environment" @change="uploadReceipt($el)">
+          <button type="button" @click="$refs.file.click()" :disabled="saving">{{ icon('upload',16) }} {{ tr('Photo or PDF','Bild oder PDF','Photo ou PDF','Foto o PDF') }}</button>
+          <button type="button" class="ex-camera" @click="$refs.camera.click()" :disabled="saving">{{ icon('camera',16) }} {{ tr('Camera','Kamera','Appareil photo','Fotocamera') }}</button>
+          {% endif %}
+          <button type="button" @click="pickReceipt()" :disabled="saving" aria-label="{{ from_receipt }}">{{ icon('receipt-text',16) }} {{ tr('Saved receipts','Gespeicherte Belege','Justificatifs enregistrés','Giustificativi salvati') }}</button>
+        </div>
+        <p role="status" class="ex-note" x-show="scanning">{{ tr('Reading receipt…','Beleg wird gelesen…','Lecture du justificatif…','Lettura del giustificativo…') }}</p>
+        {% if not public_demo %}
+        <p class="ex-note">{{ tr('Uploads stay in Receipts even if you cancel. Up to 12 MB.',
+          'Uploads bleiben auch beim Abbrechen unter Belege gespeichert. Max. 12 MB.',
+          'Les fichiers restent dans Justificatifs même en cas d’annulation. Max. 12 Mo.',
+          'I file restano in Giustificativi anche se annulli. Max 12 MB.') }}</p>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div class="ex-attachment" x-show="entry.receipt_id">
+        <div class="ex-linked">
+          <a class="ex-report" target="_blank" rel="noopener" :href="receiptLink">{{ icon('receipt-text',16) }} {{ tr('Original receipt','Originalbeleg','Justificatif original','Giustificativo originale') }} {{ icon('download',15) }}</a>
+          {% if writable %}<button type="button" class="ex-report" x-show="selectedReceipt" :disabled="saving" @click="clearAttachment()">{{ tr('Unlink','Lösen','Dissocier','Scollega') }}</button>{% endif %}
+        </div>
+        {% if writable %}
+        <p class="ex-note" x-show="selectedReceipt">
+          <span x-show="reused">{{ tr('Using the existing file.', 'Vorhandener Beleg wird verwendet.', 'Fichier existant réutilisé.', 'Il file esistente verrà riutilizzato.') }}</span>
+          {{ tr('Check the date, total and VAT before saving.', 'Prüfe vor dem Speichern Datum, Betrag und MWST.', 'Vérifiez la date, le total et la TVA avant de sauvegarder.', 'Controlla data, importo e IVA prima di salvare.') }}
+        </p>
+        <label class="ex-file" x-show="selectedReceipt?.can_file">
+          <input type="checkbox" x-model="fileReceipt" :disabled="saving">
+          {{ tr('Update the receipt with these details','Belegdaten beim Speichern übernehmen','Mettre à jour le justificatif avec ces données','Aggiorna il giustificativo con questi dati') }}
+        </label>
+        {% endif %}
+      </div>
+      <fieldset :disabled="saving || scanning{% if not writable %} || true{% endif %}">
+        <label class="field ex-wide">
+          {{ tr('Expense name','Bezeichnung','Libellé','Descrizione') }}
+          <input type="text" x-model="entry.label" @input="touched.label=true" maxlength="160" required x-ref="label" placeholder="{{ tr('e.g. Office rent','z. B. Büromiete','Ex. loyer du bureau','Es. affitto ufficio') }}">
+        </label>
+        <label class="field">{{ amount }}<input x-model="entry.amount" @input="touched.amount=true" inputmode="decimal" required maxlength="24" placeholder="0.00"></label>
+        <label class="field">{{ vat }}<input x-model="entry.vat" @input="touched.vat=true" inputmode="decimal" maxlength="24" placeholder="0.00"></label>
+        <label class="field ex-wide">{{ category }}<select x-model="entry.category" @change="touched.category=true">{% for key,name in categories.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
+        <label class="field" :class="{'ex-wide':series && !!selectedReceipt}">{{ currency }}<select x-model="entry.currency" @change="touched.currency=true">{% for item in currencies %}<option>{{ item }}</option>{% endfor %}</select></label>
+        <label class="field" x-show="!series || !selectedReceipt">{{ tr('Repeat','Wiederholung','Fréquence','Ripetizione') }}
+          <select x-model="entry.frequency" :disabled="!!entry.receipt_id || !!entry.has_receipt" @change="if($event.target.value==='once')entry.end_date=''">
+            {% for k,v in repeat.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field" :class="{'ex-wide':entry.frequency==='once' || !!selectedReceipt}">{{ tr('Expense date','Ausgabedatum','Date de la dépense','Data della spesa') }}
+          <span class="day-input">
+            <input type="date" x-model="entry.start_date" @input="touched.start_date=true" required :readonly="series" min="1000-01-01" max="9999-12-31" aria-label="{{ tr('Expense date','Ausgabedatum','Date de la dépense','Data della spesa') }}">
+            <span x-show="entry.start_date"><span x-text="formatDate(entry.start_date)"></span>{{ icon('calendar',15) }}</span>
+          </span>
+        </label>
+        <label class="field" x-show="entry.frequency!=='once' && !selectedReceipt">{{ tr('Repeat until (optional)','Wiederholen bis (optional)','Jusqu’au (facultatif)','Fino al (facoltativo)') }}
+          <span class="day-input">
+            <input type="date" x-model="entry.end_date" :min="entry.start_date" :disabled="entry.frequency==='once'" max="9999-12-31">
+            <span x-show="entry.end_date"><span x-text="formatDate(entry.end_date)"></span>{{ icon('calendar',15) }}</span>
+          </span>
+        </label>
+        <label class="field ex-wide">{{ tr('Supplier','Lieferant','Fournisseur','Fornitore') }}<input x-model="entry.supplier" @input="touched.supplier=true" maxlength="160"></label>
+        <label class="field ex-wide">{{ tr('Notes','Notizen','Notes','Note') }}<textarea x-model="entry.note" rows="2" maxlength="1000"></textarea></label>
+      </fieldset>
+      {% if writable %}
+      <p class="ex-note" x-show="series && !selectedReceipt">{{ tr('Changes apply to this date and all later occurrences. Earlier expenses stay unchanged.', 'Änderungen gelten ab diesem Datum. Frühere Ausgaben bleiben unverändert.', 'Les changements s’appliquent dès cette date. Les dépenses antérieures restent inchangées.', 'Le modifiche valgono da questa data. Le spese precedenti restano invariate.') }}</p>
+      <p class="ex-note" x-show="series && selectedReceipt">{{ tr('The receipt and any changes apply to this date only. Other dates stay unchanged.', 'Der Beleg und alle Änderungen gelten nur für diesen Termin. Die übrigen Termine bleiben unverändert.', 'Le justificatif et les modifications concernent uniquement cette date. Les autres dates restent inchangées.', 'Il giustificativo e le modifiche riguardano solo questa data. Le altre date restano invariate.') }}</p>
+      <footer>
+        <button type="button" class="ex-remove" x-show="editing && !selectedReceipt" @click="$refs.remove.showModal()" :disabled="saving || scanning" x-text="removeLabel"></button>
+        <button type="button" class="btn" x-show="!editing || selectedReceipt" @click="$refs.editor.close()" :disabled="saving || scanning">{{ tr('Cancel','Abbrechen','Annuler','Annulla') }}</button>
+        <button type="submit" class="btn primary" :disabled="saving || scanning">{{ tr('Save expense','Ausgabe speichern','Enregistrer la dépense','Salva spesa') }}</button>
+      </footer>
+      {% endif %}
+    </form>
+  </dialog>
+  {% if writable %}
+  <dialog x-ref="remove" class="ex-dialog" aria-labelledby="ex-remove-heading">
+    <header><h2 id="ex-remove-heading" x-text="removeLabel"></h2></header>
+    <strong x-text="entry.label"></strong>
+    <p class="ex-note" x-text="removeHint"></p>
+    <footer>
+      <button class="btn" @click="$refs.remove.close()" autofocus>{{ tr('Cancel','Abbrechen','Annuler','Annulla') }}</button>
+      <button class="btn danger" @click="$refs.remove.close();saveExpense(true)" x-text="removeLabel"></button>
+    </footer>
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="expense-config">{{ dict(categories=categories, repeats=repeat, currency=profile.currency, today=today, prefill=prefill)|tojson }}</script>
+<script src="/static/expenses.js"></script>
+{% endblock %}

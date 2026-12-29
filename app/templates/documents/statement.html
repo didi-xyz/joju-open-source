@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }} · {{ currency }}</title>
+  <style>
+    {{ fonts|safe }}
+    @page {
+      size: A4; margin: 18mm 16mm 21mm;
+      @top-left { content: string(recipient); max-width: 115mm; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      @top-right { content: string(document-title); }
+      @bottom-left { content: "{{ day(today) }}   /   {{ currency }}"; }
+      @bottom-right { content: counter(page) " / " counter(pages); }
+      font: 9pt Inter, sans-serif; color: #516568;
+    }
+    @page:first { @top-left { content: none; } @top-right { content: none; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 10pt/1.45 Inter, sans-serif; color: #172f31; overflow-wrap: anywhere; }
+    header { display: flex; justify-content: space-between; align-items: start; gap: 8mm; border-top: 1mm solid #126354; padding-top: 6mm; }
+    .party { width: 47%; font-size: 9.5pt; }
+    .party b { display: block; font-size: 11pt; margin-bottom: 1mm; }
+    .party:first-child b { string-set: recipient content(); }
+    .address { white-space: pre-line; }
+    .sender { text-align: right; color: #455e61; }
+    .sender b { color: #126354; }
+    h1 { string-set: document-title content(); margin: 10mm 0 1mm; font-size: 22pt; letter-spacing: -.7pt; }
+    .date { color: #516568; }
+    .summary { display: flex; background: #edf6f2; padding: 5mm; margin: 6mm 0; border-radius: 2mm; }
+    .summary div { flex: 1; }
+    .summary b { display: block; font-size: 14pt; line-height: 1.5; color: #125848; }
+    table { table-layout: fixed; border-collapse: collapse; width: 100%; font-size: 9pt; font-variant-numeric: tabular-nums; }
+    th, td { text-align: right; vertical-align: top; padding: 3mm 1mm; border-bottom: .25mm solid #d8e4e0; }
+    th { font-size: 8pt; font-weight: 600; color: #485e60; }
+    th:first-child, td:first-child { width: 18%; text-align: left; padding-left: 0; }
+    th:nth-child(2), th:nth-child(3) { width: 15%; }
+    th:last-child, td:last-child { padding-right: 0; font-weight: 600; width: 18%; }
+    td.late { color: #984b21; font-weight: 600; }
+    tbody tr, .summary, .note { break-inside: avoid; }
+    tbody tr:nth-last-child(2) { break-after: avoid; }
+    .total td { font-weight: 650; border-top: .4mm solid #126354; }
+    .note { break-before: avoid; margin-top: 6mm; font-size: 9pt; color: #455e61; }
+    .demo { margin-bottom: 2mm; color: #984b21; font-weight: bold; }
+  </style>
+</head>
+<body>
+  {% if demo %}<div class="demo">{{ tr('Demo · Do not pay','Demo · Nicht bezahlen','Démo · Ne pas payer','Demo · Non pagare') }}</div>{% endif %}
+  <header>
+    {% for party in (customer, profile) %}
+      <div class="party{% if loop.last %} sender{% endif %}">
+        <b>{{ party.name }}</b>
+        <div class="address">{{ party.address }}</div>
+        <div>{{ party.postal_code }} {{ party.city }}</div>
+        {% if loop.last %}<div>{{ party.email }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </header>
+  <h1>{{ title }}</h1>
+  <div class="date">{{ tr('As of','Stand','Au','Al') }} {{ day(today) }} · {{ currency }}</div>
+  <div class="summary">
+    <div>{{ tr('Outstanding','Offen','Solde ouvert','Da pagare') }}<b>{{ currency }} {{ amount(totals.open) }}</b></div>
+    <div>{{ tr('Of which overdue','Davon überfällig','Dont échu','Di cui scaduto') }}<b>{{ currency }} {{ amount(totals.overdue) }}</b></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>{{ tr('Invoice','Rechnung','Facture','Fattura') }}</th>
+        <th>{{ tr('Issued','Ausgestellt','Émission','Emissione') }}</th>
+        <th>{{ tr('Due date','Fällig','Échéance','Scadenza') }}</th>
+        <th>{{ tr('Billed','Betrag','Montant','Importo') }}</th>
+        <th>{{ tr('Paid','Bezahlt','Payé','Pagato') }}</th>
+        <th>{{ tr('Balance','Offen','Solde','Saldo') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.number }}</td>
+          <td>{{ day(row.issue_date) }}</td>
+          <td{% if row.due_date < today %} class="late"{% endif %}>{{ day(row.due_date) }}</td>
+          <td>{{ amount(row.total_due) }}</td>
+          <td>{{ amount(row.received) }}</td>
+          <td>{{ amount(row.balance) }}</td>
+        </tr>
+      {% endfor %}
+      <tr class="total">
+        <td colspan="3">{{ tr('Total','Total','Total','Totale') }} {{ currency }}</td>
+        <td>{{ amount(totals.billed) }}</td>
+        <td>{{ amount(totals.paid) }}</td>
+        <td>{{ amount(totals.open) }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="note">
+    {% if totals.fees %}
+      <p>{{ tr('Includes reminder fees of','Enthaltene Mahngebühren','Frais de rappel inclus','Spese di sollecito incluse') }} {{ currency }} {{ amount(totals.fees) }}</p>
+    {% endif %}
+    {{ tr('For each payment, use the account and reference shown on the corresponding invoice.',
+          'Bitte verwenden Sie für jede Zahlung das Konto und die Referenz der jeweiligen Rechnung.',
+          'Pour chaque paiement, utilisez le compte et la référence indiqués sur la facture correspondante.',
+          'Per ogni pagamento utilizzare il conto e il riferimento indicati sulla relativa fattura.') }}
+  </div>
+</body>
+</html>

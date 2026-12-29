@@ -1,0 +1,270 @@
+{% extends 'base.html' %}
+{% set guest = guest|default(false) %}
+{% set quote = kind=='quote' %}
+{% set heading = (tr('Edit quote','Angebot bearbeiten') if quote else tr('Edit invoice','Rechnung bearbeiten')) if invoice else (tr('New quote','Neues Angebot') if quote else tr('New invoice','Neue Rechnung')) %}
+{% if guest %}{% set heading=tr('Free invoice maker','Gratis-Rechnung','Facture gratuite','Fattura gratis') %}{% endif %}
+{% block title %}{{ tr('Create a free PDF invoice online without signing up',
+  'Rechnung online erstellen – gratis als PDF ohne Anmeldung',
+  'Créer une facture PDF gratuite en ligne sans inscription',
+  'Creare una fattura PDF gratis online senza registrazione') if guest else heading }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/document.css">
+{% if not guest %}<link rel="stylesheet" href="/static/item-taxes.css">{% endif %}
+{% if guest %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
+{% endblock %}
+{% block workspace %}x-data="invoiceEditor()" @keydown.ctrl.s.prevent.window="shortcut()" @keydown.meta.s.prevent.window="shortcut()" @keydown.escape.window="expanded=false" {% if guest %}@switch-language.window="switchInterface($event.detail)"{% endif %} class-editor{% endblock %}
+{% block topbar %}
+{% if guest %}
+{% include 'intro.html' %}
+{% else %}
+<a href="{{ '/quotes' if quote else '/invoices' }}" class="icon-btn editor-back" aria-label="{{ tr('Back','Zurück') }}">{{ icon('arrow-left',19) }}</a>
+<h1>{{ heading }}</h1>
+<span class="draft-tag">{{ tr('Draft','Entwurf') }}</span>
+{% endif %}
+<div class="top-actions">
+  {% if guest %}
+  <button type="button" class="reset" @click="clearGuest()" :disabled="busy" title="{{ tr('Start over','Neu beginnen','Recommencer','Ricomincia') }}" aria-label="{{ tr('Start over','Neu beginnen','Recommencer','Ricomincia') }}">{{ icon('rotate-ccw',16) }} <span>{{ tr('Start over','Neu beginnen','Recommencer','Ricomincia') }}</span></button>
+  {% else %}
+  <div class="save-state" x-cloak aria-live="polite" :class="state">
+    <span x-show="state=='saved'">{{ icon('circle-check',16) }}{{ tr('All changes saved','Gespeichert') }}</span>
+    <span x-show="state=='saving'">{{ icon('cloud-upload',17) }}{{ tr('Saving…','Speichern…') }}</span>
+    <span x-show="state=='error'">{{ icon('cloud-off',17) }}{{ tr('Unable to save','Speicherfehler') }}</span>
+  </div>
+  {% endif %}
+  {% set share_label = tr('Share', 'Teilen', 'Partager', 'Condividi') %}
+  <button type="button" class="btn editor-share" :disabled="!d || busy" :aria-busy="sharing" aria-haspopup="dialog"
+          aria-label="{{ share_label }}" title="{{ tr('Share PDF','PDF teilen','Partager le PDF','Condividi PDF') }}" @click="sharePdf()">
+    {{ icon('share-2',17) }}<span>{{ share_label }}</span>
+  </button>
+  <button class="btn download {{ 'primary' if guest }}" :disabled="!d || busy" aria-label="{{ tr('Download PDF','PDF herunterladen') }}" @click="download()">{{ icon('download',17) }}<span>{{ tr('Download PDF','PDF herunterladen') }}</span><span class="compact-pdf">PDF</span></button>
+  {% if not guest %}
+  <button class="btn primary" :disabled="!d || busy" @click="checkDetails() && openModal('finalize')">{{ tr('Finalize','Abschliessen') }} {{ icon('arrow-right',16) }}</button>
+  {% endif %}
+</div>
+{% endblock %}
+{% block content %}
+<dialog x-ref="shareDialog" class="editor-dialog editor-share-dialog" aria-labelledby="share-title"
+        @close="clearShare()" @cancel="if (busy) $event.preventDefault()" @click.self="if(!busy)$refs.shareDialog.close()">
+  <form @submit.prevent="download('eml')">
+    <div class="section-title">
+      <h2 id="share-title">{{ tr('Share PDF','PDF teilen','Partager le PDF','Condividi PDF') }}</h2>
+      <button class="icon-btn" type="button" @click="$refs.shareDialog.close()" :disabled="busy" aria-label="{{ tr('Close','Schliessen') }}">{{ icon('x',18) }}</button>
+    </div>
+    <p class="share-name">{{ icon('file-text',17) }}<strong x-text="exportName + '.pdf'"></strong></p>
+    {% if not guest %}
+    <p class="share-name" x-show="separateFiles.length">{{ icon('paperclip',17) }}<span x-text="separateFiles.map(a=>a.name).join(', ')"></span></p>
+    {% endif %}
+    {% if mail_connected %}
+    <button type="button" class="btn primary" :disabled="busy" @click="$refs.shareDialog.close(); startEmailReview()">
+      {{ icon('send',17) }}{{ tr('Prepare email','E-Mail vorbereiten','Préparer l’e-mail','Prepara e-mail') }}
+    </button>
+    <p>{{ tr('Finalize first, then review the email and attached PDF before sending.',
+      'Schliesse das Dokument ab und prüfe die E-Mail mit dem PDF vor dem Versand.',
+      'Finalisez le document, puis vérifiez l’e-mail et son PDF avant l’envoi.',
+      'Finalizza il documento, poi controlla l’e-mail e il PDF prima di inviare.') }}</p>
+    {% endif %}
+    <button type="button" class="btn" {% if not mail_connected %}:class="{primary:shareReady}"{% endif %}
+            x-show="shareReady || offerPicker" :disabled="busy" @click="shareReady ? openSharePicker() : sharePdf(true)">
+      {{ icon('share-2',17) }}{{ tr('Choose an app','App auswählen','Choisir une application','Scegli un’app') }}
+    </button>
+    <button class="btn" {% if not mail_connected %}:class="{primary: !shareReady}"{% endif %} :disabled="busy">
+      {{ icon('mail',17) }}{{ tr('Download email draft (.eml)','E-Mail-Entwurf laden (.eml)','Télécharger le brouillon (.eml)','Scarica bozza email (.eml)') }}
+    </button>
+    <p>{{ tr('Open the draft in your email app. The PDF is already attached. You can edit the message before sending.',
+      'Öffne den Entwurf in deinem E-Mail-Programm. Das PDF ist angehängt, den Text kannst du bearbeiten.',
+      'Ouvrez le brouillon dans votre messagerie. Le PDF est joint et le message est modifiable.',
+      'Apri la bozza nella tua app di posta. Il PDF è allegato e puoi modificare il messaggio.') }}</p>
+    <p x-show="shareError" x-text="shareError" role="alert"></p>
+  </form>
+</dialog>
+<div class="editor-error" x-show="error" x-cloak role="alert">
+  <span x-text="error"></span>
+  {% if guest %}
+  <button class="icon-btn" @click="error=''" aria-label="{{ tr('Close','Schliessen') }}">{{ icon('x',16) }}</button>
+  {% else %}
+  <button class="text-btn" x-show="!conflict" @click="d ? saveNow() : start()">{{ tr('Retry','Erneut versuchen') }}</button>
+  <button class="text-btn" x-show="conflict" @click="saveCopy()">{{ tr('Save as new draft','Als neuen Entwurf speichern') }}</button>
+  <button class="text-btn" x-show="conflict" @click="reload()">{{ tr('Load server version','Serverversion laden') }}</button>
+  {% endif %}
+</div>
+<div class="editor-loading" x-show="!d && !error" role="status">{{ tr('Loading…','Wird geladen…') }}</div>
+<template x-if="d">
+<div class="workbench" :class="{'show-doc':mobilePreview,'full-doc':expanded}" x-cloak>
+  <div class="mode-switch">
+    <button @click="selectTab('details')" :aria-pressed="!mobilePreview && tab==='details'" :class="{active:!mobilePreview && tab==='details'}">{{ icon('pencil-line',15) }}{{ tr('Details','Details') }}</button>
+    <button @click="selectTab('design')" :aria-pressed="!mobilePreview && tab==='design'" :class="{active:!mobilePreview && tab==='design'}">{{ icon('palette',16) }}{{ tr('Design','Design') }}</button>
+    <button @click="mobilePreview=true" :aria-pressed="mobilePreview" :class="{active:mobilePreview}">{{ icon('eye',16) }}{{ tr('Preview','Vorschau') }}</button>
+  </div>
+  <section class="edit-panel" aria-label="{{ tr('Editor','Bearbeiten') }}">
+    <div class="edit-tabs">
+      <button :class="{active:tab==='details'}" :aria-pressed="tab==='details'" @click="selectTab('details')">{{ icon('file-text',17) }}{{ tr('Details','Details') }}</button>
+      <button :class="{active:tab==='design'}" :aria-pressed="tab==='design'" @click="selectTab('design')">{{ icon('palette',17) }}{{ tr('Design','Design') }}</button>
+      {% if guest %}
+      <button class="edit-sender" @click="selectTab('design');$nextTick(()=>$refs.logoPicker.click())">{{ icon('image-plus',16) }} {{ tr('Add logo','Logo hinzufügen','Ajouter un logo','Aggiungi logo') }}</button>
+      {% else %}
+      <button class="edit-sender" @click="openModal('sender')" title="{{ tr('Edit sender for this document','Absender bearbeiten') }}">{{ icon('building-2',15) }}<span x-text="d.business.name"></span>{{ icon('pencil',13) }}</button>
+      {% endif %}
+    </div>
+    <div class="edit-body" x-ref="fields">
+    <div x-show="tab==='details'">
+      {% if guest %}
+      <section class="field-block guest-people">
+        {% for key, title, placeholder, action in [
+         ('business',tr('From','Absender','Émetteur','Mittente'),tr('Your business','Deine Firma','Votre entreprise','La tua azienda'),'sender'),
+         ('customer',tr('Bill to','Empfänger'),tr('Customer name','Kundenname','Nom du client','Nome cliente'),'billing')
+        ] %}
+        <div>
+          <label class="field">{{ title }}
+            <input x-model="d.{{ key }}.name" aria-label="{{ placeholder }}" autocomplete="off" maxlength="160" placeholder="{{ placeholder }}">
+          </label>
+          <button class="text-btn contact-extra" @click="openModal('{{ action }}')" aria-label="{{ title }} · {{ tr('Address and contact','Adresse und Kontakt','Adresse et contact','Indirizzo e contatto') }}">
+            {{ icon('map-pin',14) }}<span x-text="d.{{ key }}.address || d.{{ key }}.email || tr('Add details','Details ergänzen','Ajouter des détails','Aggiungi dettagli')"></span>
+          </button>
+        </div>
+        {% endfor %}
+      </section>
+      {% else %}
+      <div class="phone-sender">
+        <button class="text-btn" @click="openModal('sender')">{{ icon('building-2',15) }}<span x-text="d.business.name"></span>{{ icon('pencil',13) }}</button>
+        <span aria-live="polite" x-text="state==='saved'?tr('Saved','Gespeichert'):state==='saving'?tr('Saving…','Speichern…'):tr('Unsaved','Ungespeichert')"></span>
+      </div>
+      <section class="field-block">
+        <div class="section-title"><h2><span class="step-no" aria-hidden="true">1</span>{{ tr('Bill to','Empfänger') }}</h2>
+          <button class="text-btn" @click="openModal('customer')">{{ icon('plus',15) }}{{ tr('New customer','Neuer Kunde') }}</button>
+        </div>
+        <div class="picker" x-data="catalogPicker('customers')" @click.outside="close()" @keydown.escape="close()" @focusout="if(!$el.contains($event.relatedTarget)) close()">
+          <div class="selected-person" x-show="d.customer && !opened">
+            <button class="customer-main" @click="open('');$nextTick(()=>$refs.cust.focus())" aria-label="{{ tr('Change customer','Kunde wechseln') }}">
+              <span class="avatar" x-text="initials(d.customer?.name)"></span>
+              <span class="person-meta"><strong x-text="d.customer?.name"></strong><small x-text="d.customer?.email || d.customer?.city"></small></span>
+              {{ icon('chevron-down',16) }}
+            </button>
+            <button class="icon-btn" title="{{ tr('Edit billing details','Rechnungsadresse bearbeiten') }}" aria-label="{{ tr('Edit billing details','Rechnungsadresse bearbeiten') }}" @click="openModal('billing')">{{ icon('pencil',16) }}</button>
+            <button class="icon-btn" title="{{ tr('Remove customer','Kunde entfernen') }}" aria-label="{{ tr('Remove customer','Kunde entfernen') }}" @click="d.customer=null">{{ icon('x',17) }}</button>
+          </div>
+          <div class="customer-search" x-show="!d.customer || opened">
+            {{ icon('search',17) }}
+            <input x-ref="cust" autocomplete="off" aria-label="{{ tr('Search customers','Kunden suchen') }}" role="combobox" :aria-expanded="opened" aria-controls="customer-results" placeholder="{{ tr('Search customers by name or email','Kunden nach Name oder E-Mail suchen') }}"
+              x-model="query" @focus="open('')" @input="open($event.target.value)" @keydown="key($event, r=>selectCustomer(r,query))">
+            {{ icon('chevron-down',16) }}
+          </div>
+          <div class="results" id="customer-results" role="listbox" x-show="opened">
+            {% if not can('customers') %}
+            <p class="hint" role="presentation" x-show="query.trim().length < 2">{{ tr('Type at least two characters to search.','Gib mindestens zwei Zeichen ein.','Saisissez au moins deux caractères.','Digita almeno due caratteri.') }}</p>
+            {% endif %}
+            <template x-for="(record,idx) in records" :key="record.id">
+              <button role="option" :aria-selected="idx===active" @mousedown.prevent @click="selectCustomer(record,query); close()">
+                <span class="avatar" x-text="initials(record.name)"></span>
+                <span class="person-meta"><strong x-text="record.name"></strong><small x-text="record.email || record.city"></small></span>
+              </button>
+            </template>
+            <button role="option" aria-selected="false" @mousedown.prevent class="create-row" @click="openModal('customer',query.includes('@') ? {email:query.trim()} : {name:query.trim()});close()">{{ icon('plus',16) }} {{ tr('Create customer','Kunde erstellen') }} <span x-text="query"></span></button>
+          </div>
+        </div>
+      </section>
+      {% include 'editor/items.html' %}
+      {% endif %}
+      <section class="field-block">
+        <div class="section-title">
+          <h2>{% if not guest %}<span class="step-no" aria-hidden="true">3</span>{{ tr('Review details','Details prüfen','Vérifier les détails','Verifica i dettagli') }}{% else %}{{ tr('Invoice details','Rechnungsdetails') }}{% endif %}</h2>
+          <button class="text-btn subtle" @click="more=!more" :aria-expanded="more"><span x-text="more?tr('Less','Weniger'):tr('More options','Mehr Optionen')"></span><span :class="{rotated:more}">{{ icon('chevron-down',14) }}</span></button>
+        </div>
+        <div class="meta-fields">
+          <label class="field doc-number">{{ tr('Quote no.','Angebotsnr.') if quote else tr('Invoice no.','Rechnungsnr.') }}
+            {% if guest %}<input x-model="d.number" maxlength="60" autocomplete="off">{% else %}<input readonly :value="d.number" title="{{ tr('Assigned automatically','Automatisch vergeben') }}">{% endif %}
+          </label>
+          <label class="field">{{ tr('Issue date','Datum') }}
+            <span class="day-input"><input type="date" aria-label="{{ tr('Issue date','Datum') }}" x-model="d.issue_date" @change="setTerms(d.terms)"><span aria-hidden="true"><span x-text="formatDate(d.issue_date,d.date_format)"></span>{{ icon('calendar-days',15) }}</span></span>
+          </label>
+          <label class="field">{{ tr('Valid until','Gültig bis') if quote else tr('Due date','Fällig am') }}
+            <span class="day-input"><input type="date" aria-label="{{ tr('Valid until','Gültig bis') if quote else tr('Due date','Fällig am') }}" x-model="d.due_date" @change="updateTerms()"><span aria-hidden="true"><span x-text="formatDate(d.due_date,d.date_format)"></span>{{ icon('calendar-days',15) }}</span></span>
+          </label>
+        </div>
+        <div class="meta-fields formats">
+          <label class="field">{{ tr('Language','Sprache') }}
+            <select :value="d.language" @change="changeLanguage($event.target.value)">{% for code,name in languages.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select>
+          </label>
+          <label class="field">{{ tr('Currency','Währung') }}
+            <select x-model="d.currency">{% for code in currencies %}<option>{{ code }}</option>{% endfor %}</select>
+          </label>
+          <label class="field">{{ tr('Date format','Datumsformat','Format de date','Formato data') }}
+            <select x-model="d.date_format">{% for code,name in date_formats.items() %}<option value="{{ code }}" x-text="formatDate((d.issue_date.slice(0,4) || new Date().getFullYear())+'-12-31','{{ code }}')">{{ name }}</option>{% endfor %}</select>
+          </label>
+        </div>
+        <div class="pair-fields" x-show="more">
+          <label class="field">{{ tr('Document title','Dokumenttitel') }}<input x-ref="titleInput" x-model="d.title" maxlength="160"></label>
+          <label class="field">{{ tr('PO reference','Bestellnummer') }}<input x-model="d.reference" maxlength="240"></label>
+          <label class="field">{{ tr('Validity in days','Gültigkeit in Tagen','Validité en jours','Validità in giorni') if quote else tr('Terms in days','Frist in Tagen') }}<input type="number" min="0" max="3650" x-model="d.terms" @change="setTerms($event.target.value)"></label>
+        </div>
+      </section>
+      {% if guest %}{% include 'editor/items.html' %}{% endif %}
+      {% include 'editor/options.html' %}
+      {% if guest %}
+      <div class="guest-note">
+        <p>{{ tr('Joju sends your invoice and logo to its server for previews, PDFs and email drafts. No invoice is saved to the database. Download it before leaving.',
+                 'Joju übermittelt Rechnung und Logo für Vorschau, PDF und E-Mail-Entwurf an den Server. Die Rechnung wird nicht in der Datenbank gespeichert. Lade sie vor dem Verlassen herunter.',
+                 'Joju transmet la facture et le logo à son serveur pour les aperçus, PDF et brouillons d’e-mail. La facture n’est pas enregistrée en base de données. Téléchargez-la avant de quitter la page.',
+                 'Joju invia fattura e logo al server per anteprime, PDF e bozze di email. La fattura non viene salvata nella banca dati. Scaricala prima di uscire.') }}</p>
+        {% if not session.get('_user_id') %}<a href="/register?lang={{ lang }}" class="text-btn">{{ tr('Create an account for future invoices','Konto für künftige Rechnungen erstellen','Créer un compte pour les prochaines factures','Crea un account per le prossime fatture') }} {{ icon('arrow-right',15) }}</a>{% endif %}
+        <footer><a href="/api-docs?lang={{ lang }}" target="_blank" rel="noopener" class="text-btn">{{ icon('code-xml',15) }}{{ tr('API documentation','API-Dokumentation','Documentation API','Documentazione API') }}</a>
+          {% with open_separately=true %}{% include 'legal_links.html' %}{% endwith %}
+        </footer>
+      </div>
+      {% endif %}
+    </div>
+    {% include 'editor/design.html' %}
+    </div>
+    <div class="line-undo" x-cloak x-show="removedLines.length" @mouseenter="pauseUndo()" @mouseleave="scheduleUndo()" @focusin="pauseUndo()" @focusout="scheduleUndo()">
+      <span role="status">{{ tr('Item removed','Position gelöscht','Article supprimé','Voce eliminata') }} <span x-text="removedLines.at(-1)?.line.name"></span></span>
+      <button type="button" class="text-btn" @click="undoRemove()">{{ icon('undo-2',16) }}{{ tr('Undo','Rückgängig','Annuler','Annulla') }}</button>
+      <button type="button" class="icon-btn" @click="clearUndo()" aria-label="{{ tr('Close','Schliessen') }}">{{ icon('x',16) }}</button>
+    </div>
+  </section>
+  <section class="preview-side" aria-label="{{ tr('Live preview','Live-Vorschau') }}">
+    <div class="preview-bar">
+      <h2 x-show="!previewFailure"><span class="live-dot"></span>{{ tr('Live preview','Live-Vorschau') }}<span class="paper-type" x-text="d.branding.paper"></span></h2>
+      <h2 x-show="previewFailure">{{ tr('Preview paused','Vorschau pausiert','Aperçu en pause','Anteprima in pausa') }}</h2>
+      {% if not guest %}
+      {% set jump = tr('Show attachments','Anhänge anzeigen','Voir les pièces jointes','Mostra allegati') %}
+      <button type="button" class="preview-files" x-show="includedFiles" @click="showAttachment()" title="{{ jump }}" aria-label="{{ jump }}">
+        {{ icon('paperclip',15) }}<span x-text="includedFiles"></span>
+      </button>
+      {% endif %}
+      <div class="zoom" x-show="!previewFailure">
+        <button class="icon-btn" @click="zoom=Math.max(.65,zoom-.1)" aria-label="{{ tr('Zoom out','Verkleinern') }}">{{ icon('minus',15) }}</button>
+        <button class="zoom-label" @click="zoom=1" :title="tr('Fit to width','An Breite anpassen')" x-text="Math.round(scale*100)+'%'"></button>
+        <button class="icon-btn" @click="zoom=Math.min(2.5,zoom+.1)" aria-label="{{ tr('Zoom in','Vergrössern') }}">{{ icon('plus',15) }}</button>
+      </div>
+      <button class="icon-btn expand-doc" @click="expanded=!expanded;zoom=1" :aria-label="expanded?tr('Close full screen','Schliessen'):tr('Full screen','Vollbild')">
+        <span x-show="!expanded">{{ icon('maximize-2',16) }}</span><span x-show="expanded">{{ icon('minimize-2',16) }}</span>
+      </button>
+    </div>
+    <div class="preview-alert" x-show="warning" role="alert">
+      <span x-text="warning"></span>
+      <button class="text-btn" x-show="previewFailure==='request'" :disabled="previewLoading" @click="preview(snapshot())">
+        {{ icon('rotate-ccw',15) }} {{ tr('Retry','Erneut versuchen','Réessayer','Riprova') }}
+      </button>
+      <button class="text-btn" x-show="previewFailure==='input' && (mobilePreview || expanded)" @click="expanded=false;selectTab('details')">
+        {{ icon('pencil-line',15) }} {{ tr('Edit details','Details bearbeiten','Modifier les détails','Modifica dettagli') }}
+      </button>
+    </div>
+    <div class="preview-scroll" x-ref="viewer" tabindex="0" x-init="observe($el)"
+         :style="{'--attachment-width': (210*96/25.4*scale)+'px'}">
+      <div class="paper-frame" x-show="!previewFailure" :style="{width:(sheetWidth*scale)+'px',height:(sheetHeight*scale)+'px'}">
+        <div x-ref="paper" class="paper-content" :style="{width:sheetWidth+'px',transform:'scale('+scale+')'}" x-init="observePaper($el)"><div x-ignore></div></div>
+      </div>
+      {% if not guest %}{% with doc='d' %}{% include 'attachment_preview.html' %}{% endwith %}{% endif %}
+    </div>
+  </section>
+  {% include 'editor/modal.html' %}
+</div>
+</template>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="editor-data">{{ dict(invoice=invoice,kind=kind,client=client_id,mail=mail_connected|default(false),customer_id=initial_customer_id|default(none),user=none if guest else current_user.id,guest=guest,demo=public_demo,limited_customers=not guest and not can('customers'),company_tax=company_tax|default('0'),company_taxes=company_taxes|default([]))|tojson }}</script>
+{% if guest and work_report %}<script type="application/json" id="work-prefill">{{ work_report|tojson }}</script>{% endif %}
+<script src="/static/vendor/decimal.js"></script>
+{% if not guest %}<script src="/static/item-taxes.js"></script>{% endif %}
+<script src="/static/editor.js"></script>
+{% endblock %}

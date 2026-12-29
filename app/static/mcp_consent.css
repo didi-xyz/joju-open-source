@@ -1,0 +1,17 @@
+@font-face {font-family: Inter; src: url('/static/fonts/inter-400.woff2') format('woff2'); font-display: swap}
+:root {color-scheme:light dark; --bg:#f8f9f6; --fg:#162f32; --accent:#0b674f; --line:#ceded8; --surface:white}
+body {margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 Inter, system-ui, sans-serif}
+main {margin:clamp(24px,7vh,72px) auto; width:min(510px,100% - 36px); overflow-wrap:anywhere}
+h1 {font:600 clamp(28px,6vw,38px)/1.1 Georgia, serif; letter-spacing:-.04em}
+h2 {font-size:18px; line-height:1.3; margin:0 0 4px}
+code {font-size:13px}
+a {color:var(--accent); text-underline-offset:3px}
+.connection {margin:18px 0; padding:22px; border:1px solid var(--line); background:var(--surface); border-radius:16px}
+button,.allow {display:inline-block; cursor:pointer; font:inherit; font-weight:600; color:var(--accent); background:var(--surface); padding:10px 18px; border-radius:9px; border:1px solid var(--line); text-decoration:none}
+.allow {color:white; background:#12654f; border-color:transparent}
+button:hover,.allow:hover {filter:brightness(1.16)}
+:focus-visible {outline:3px solid var(--accent); outline-offset:3px}
+@media (prefers-color-scheme:dark) {
+  :root {--bg:#101e1b; --fg:#eff8f5; --line:#36534c; --surface:#192a26; --accent:#90e3c1}
+  img {background:#f8f9f6; padding:5px 10px; border-radius:10px}
+}

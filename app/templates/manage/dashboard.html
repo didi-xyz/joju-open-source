@@ -1,0 +1,103 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'dashboard' %}
+{% block title %}{{ tr('Dashboard', 'Übersicht') }}{% endblock %}
+{% block actions %}
+  {% if role == 'owner' %}
+    <a class="btn" href="/automations">{{ icon('inbox') }} {{ tr('Inbox','Posteingang','Réception','In arrivo') }}{% if review_count %} ({{ review_count }}){% endif %}</a>
+  {% endif %}
+  {% if role != 'viewer' and can('quotes') %}
+    <a class="btn" href="/quotes/new">{{ icon('plus') }} {{ tr('New quote', 'Neues Angebot') }}</a>
+  {% endif %}
+{% endblock %}
+{% block body %}
+  {% if ready_quotes %}
+    <a class="mg-ready-quotes mg-between" href="/quotes?status=accepted">
+      <span>{{ tr('Accepted quotes ready to invoice', 'Angenommene Angebote zur Verrechnung', 'Devis acceptés à facturer', 'Preventivi accettati da fatturare') }}</span>
+      <span class="mg-line">{{ ready_quotes }} {{ icon('arrow-right') }}</span>
+    </a>
+  {% endif %}
+  {% if role != 'viewer' and not ready_quotes %}
+    <section class="mg-card mg-start" x-show="!error && !documents.length">
+      <h2>{{ tr('Welcome', 'Willkommen', 'Bienvenue', 'Benvenuto') }}, {{ current_user.name.split()[0] }}</h2>
+      <p>{{ tr('Add a customer and a line item to start. Joju saves your invoice as a draft while you work.',
+        'Wähle einen Kunden und füge eine Position hinzu. Joju speichert deine Rechnung automatisch als Entwurf.',
+        'Ajoutez un client et une prestation. Joju enregistre automatiquement la facture comme brouillon.',
+        'Aggiungi un cliente e una voce. Joju salva automaticamente la fattura come bozza.') }}</p>
+      <div class="mg-actions">
+        <a class="mg-btn primary" href="/invoices/new">{{ icon('plus') }} {{ tr('Create invoice', 'Rechnung erstellen') }}</a>
+        {% if role == 'owner' and not public_demo %}
+          <a class="mg-btn" href="/settings?start=invoice">{{ icon('building-2') }} {{ tr('Invoice setup','Rechnung einrichten','Configurer les factures','Imposta le fatture') }}</a>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+  <div class="mg-stack mg-dashboard" x-show="documents.length || config.role === 'viewer'">
+  {{ ui.metrics(linked=true) }}
+  <div class="mg-split">
+    <section class="mg-card">
+      <header class="mg-between mg-bar">
+        <h2>{{ tr('Recent invoices', 'Letzte Rechnungen') }}</h2>
+        <a class="mg-link" href="/invoices">{{ tr('View all', 'Alle anzeigen') }} {{ icon('arrow-right') }}</a>
+      </header>
+      <div class="mg-recent">
+        <template x-for="row in rows.slice(0,7)" :key="row.id">
+          <a class="mg-row" :href="url(row)">
+            {{ ui.avatar('row.customer?.name') }}
+            <div class="mg-grow">
+              <strong x-text="row.customer?.name || tr('No customer','Kein Kunde')"></strong>
+              <p class="mg-caption" x-text="row.number + ' · ' + formatDate(row.issue_date)"></p>
+              {% if public_demo %}
+                <span class="mg-link" x-show="row.state === 'issued' && row.status !== 'paid' && row.payment_reference?.type === 'QRR'">
+                  {{ icon('qr-code', 14) }} {{ tr('View QR invoice', 'QR-Rechnung ansehen', 'Voir la QR-facture', 'Vedi QR-fattura') }}
+                </span>
+              {% endif %}
+            </div>
+            {{ ui.status() }}
+            <div class="mg-amount">
+              <strong x-text="formatMoney(row.payment_state === 'partial' ? row.totals.balance : row.totals.total, row.currency)"></strong>
+              <p class="mg-caption" x-show="row.payment_state === 'partial'">{{ tr('Balance due', 'Offen') }}</p>
+            </div>
+          </a>
+        </template>
+      </div>
+      {{ ui.empty('archive', tr('No active invoices', 'Keine aktiven Rechnungen', 'Aucune facture active', 'Nessuna fattura attiva'), condition='!rows.length', filter=false) }}
+    </section>
+    <div class="mg-stack">
+      <section class="mg-card">
+        <header class="mg-between mg-bar">
+          <h2>{{ tr('Overdue invoices', 'Überfällige Rechnungen') }}</h2>
+          <a class="mg-link" href="/invoices?status=overdue" x-show="overdueRows.length"
+             aria-label="{{ tr('View overdue invoices','Überfällige Rechnungen ansehen','Voir les factures en retard','Vedi le fatture scadute') }}">
+            <span x-text="overdueRows.length"></span> {{ icon('arrow-right') }}
+          </a>
+        </header>
+        <template x-for="row in overdueRows.slice(0,4)" :key="row.id">
+          <a class="mg-row" :href="url(row)">
+            <div class="mg-grow">
+              <strong x-text="row.customer?.name"></strong>
+              <p class="mg-small mg-red" x-text="tr('Due ', 'Fällig ') + formatDate(row.due_date) + (row.payment_state === 'partial' ? ' · ' + statuses.partial : '')"></p>
+            </div>
+            <strong class="mg-amount" x-text="formatMoney(row.totals.balance, row.currency)"></strong>
+          </a>
+        </template>
+        {{ ui.empty('check', tr('No active invoices overdue', 'Keine aktiven Rechnungen überfällig', 'Aucune facture active en retard', 'Nessuna fattura attiva scaduta'), condition='!overdueRows.length', filter=false) }}
+      </section>
+      <section class="mg-card" x-show="rows.some(row => row.status === 'draft')">
+        <header class="mg-between mg-bar">
+          <h2>{{ tr('Drafts', 'Entwürfe') }}</h2>
+          <a href="/invoices?status=draft" class="mg-link">{{ tr('View all', 'Alle anzeigen') }} {{ icon('arrow-right') }}</a>
+        </header>
+        <template x-for="row in rows.filter(row => row.status === 'draft').slice(0,3)" :key="row.id">
+          <a class="mg-row" :href="url(row)">
+            <div class="mg-grow">
+              <strong x-text="row.number"></strong>
+              <p class="mg-caption" x-text="row.customer?.name || tr('No customer','Kein Kunde')"></p>
+            </div>
+            {{ icon('chevron-right') }}
+          </a>
+        </template>
+      </section>
+    </div>
+  </div>
+  </div>
+{% endblock %}

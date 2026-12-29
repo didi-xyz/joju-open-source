@@ -1,0 +1,25 @@
+.account-data { max-width: 760px; margin: auto; overflow-wrap: anywhere; }
+.account-data p { line-height: 1.55; }
+.account-data h2 { line-height: 1.4; }
+.account-data h3 { font-size: 14px; font-weight: 650; }
+.account-data .mg-line { align-items: center; gap: 14px; flex-wrap: nowrap; }
+.account-data .mg-avatar { flex: none; height: 42px; width: 42px; font-size: 16px; }
+.account-group { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+.account-group p { display: flex; align-items: center; gap: 8px; }
+.account-group svg { color: var(--emphasis); flex: none; }
+.account-close summary { cursor: pointer; padding: 18px 24px; list-style: none; color: var(--negative); display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.account-close summary::-webkit-details-marker { display: none; }
+.account-close summary svg:last-child { margin-left: auto; }
+.account-close[open] summary { border-bottom: 1px solid var(--line); }
+.account-close[open] summary svg:last-child { transform: rotate(180deg); }
+.account-close li { padding-left: 5px; list-style: disc; margin-left: 18px; font-weight: 600; }
+.account-data .account-confirm { display: flex; gap: 10px; cursor: pointer; align-items: flex-start; }
+.account-data .account-confirm input { width: 18px; height: 18px; flex: none; accent-color: var(--primary); }
+.account-data [role=status] { margin-top: 10px; }
+.account-data .mg-actions { justify-content: flex-end; padding-top: 6px; }
+@media(max-width: 560px) {
+  .account-close summary { padding-inline: 16px; }
+  .account-data form .mg-btn { width: 100%; white-space: normal; }
+  .account-data .mg-actions { flex-wrap: wrap; }
+  .account-data input { font-size: 16px; }
+}

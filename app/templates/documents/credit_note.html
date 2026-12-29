@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ note.number }}</title>
+<style>
+{{ styles|safe }}
+@page {
+  size:A4; margin:19mm 18mm;
+  @bottom-left { content:string(reference); color:#526964; font:9pt Inter }
+  @bottom-right { content:counter(page) ' / ' counter(pages); color:#526964; font:9pt Inter }
+}
+body { font:10pt/1.45 Inter; color:#1c3734; margin:0; overflow-wrap:anywhere }
+header { display:flex; justify-content:space-between; border-top:3pt solid #186559; padding-top:12pt }
+h1 { font-size:22pt; margin:0 }
+h2 { font-size:9pt; font-weight:500; margin:0 0 6pt; color:#526964 }
+.reference { string-set:reference content() }
+.date { text-align:right }
+section { display:flex; gap:20pt; margin:25pt 0 }
+address { width:48%; font-style:normal; white-space:pre-line }
+p { white-space:pre-line }
+table { width:100%; border-collapse:collapse; table-layout:fixed; margin-top:20pt }
+td,th { padding:7pt; text-align:right; border-bottom:1px solid #d4e0de; font-variant-numeric:tabular-nums; vertical-align:top }
+th { background:#eaf4ef; font-weight:600 }
+td:first-child,th:first-child { width:40%; text-align:left }
+small { display:block; color:#526964 }
+tr { break-inside:avoid }
+.summary { width:72%; margin-left:auto; break-inside:avoid }
+.summary td:first-child { width:58% }
+.summary strong { color:#186559 }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>{{ t('Credit note','Gutschrift','Avoir','Nota di credito') }}</h1>
+    <strong class="reference">{{ note.number }}</strong>
+  </div>
+  <div class="date">
+    <h2>{{ t('Issue date','Ausgestellt am','Date d’émission','Data di emissione') }}</h2>
+    {{ day(note.date) }}
+  </div>
+</header>
+<section>
+  {% for party in (doc.business, doc.customer) %}
+  <address><h2>{{ t('From','Von','De','Da') if loop.first else t('Customer','Kunde','Client','Cliente') }}</h2><strong>{{ party.name }}</strong>
+{{ party.address }}
+{{ party.postal_code }} {{ party.city }} {{ party.country }}{% if party.tax_id %}
+{{ t('Tax ID','MWST-Nr.','Nº TVA','N. IVA') }} {{ party.tax_id }}{% endif %}</address>
+  {% endfor %}
+</section>
+<strong>{{ t('Original invoice','Ursprüngliche Rechnung','Facture d’origine','Fattura originale') }} {{ doc.number }} · {{ day(doc.issue_date) }}</strong>
+<p>{{ note.reason }}</p>
+<table>
+<thead><tr>
+  <th>{{ t('Item','Position','Position','Voce') }}</th>
+  <th>{{ t('Net','Netto','Net','Netto') }}</th>
+  <th>{{ t('Tax','Steuer','Taxe','Imposta') }}</th>
+  <th>{{ doc.currency }}</th>
+</tr></thead>
+<tbody>
+{% for line in note.lines %}
+<tr>
+  <td>{{ line.position }}. {{ line.name }}
+    {% for part in line.taxes %}<small>{{ part.name }} {{ part.rate }}%</small>{% endfor %}
+  </td>
+  <td>{{ money(line.net) }}</td><td>{{ money(line.tax) }}</td><td>{{ money(line.amount) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<table class="summary">
+<tr><td>{{ t('Net credit','Gutschrift netto','Avoir net','Credito netto') }}</td><td>{{ money(note.amount - note.tax) }}</td></tr>
+{% for part in note.taxes %}
+<tr><td>{{ part.name or t('Tax','Steuer','Taxe','Imposta') }} {{ part.rate }}%</td><td>{{ money(part.amount) }}</td></tr>
+{% endfor %}
+<tr>
+  <th>{{ t('Amount credited','Gutschrift total','Montant crédité','Totale accreditato') }}</th>
+  <th>{{ doc.currency }} {{ money(note.amount) }}</th>
+</tr>
+<tr>
+  {% if note.refundable %}
+    <td>{{ t('Refund due on issue','Rückzahlung bei Ausstellung','À rembourser à l’émission','Da rimborsare all’emissione') }}</td>
+    <td>{{ doc.currency }} {{ money(note.refundable) }}</td>
+  {% else %}
+    <td>{{ t('Balance after credit','Offen nach Gutschrift','Solde après avoir','Saldo dopo l’accredito') }}</td>
+    <td>{{ doc.currency }} {{ money(note.balance) }}</td>
+  {% endif %}
+</tr>
+</table>
+</body>
+</html>

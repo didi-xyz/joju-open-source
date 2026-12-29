@@ -1,0 +1,55 @@
+{% if role == 'owner' and not quote %}
+<section class="mg-card mg-automation-tools" x-show="issued && record.filing==='active'">
+  <a class="mg-link" href="{{ url_for('automations.inbox',source=invoice_id,workspace=session.get('organization_id'),_anchor='schedule') }}">
+    {{ icon('repeat-2',16) }}
+    <span>
+      {{ tr('Recurring invoice','Wiederkehrende Rechnung','Facture récurrente','Fattura ricorrente') }}
+      <template x-if="record.billing?.schedule">
+        <span class="mg-caption mg-schedule-status">
+          <span x-show="!record.billing.schedule.enabled">{{ tr('Paused','Pausiert','En pause','In pausa') }}</span>
+          <span x-show="record.billing.schedule.enabled && !record.billing.paused">
+            <span x-show="record.billing.schedule.auto_issue">{{ tr('Next issue','Nächste Ausstellung','Prochaine émission','Prossima emissione') }}</span>
+            <span x-show="!record.billing.schedule.auto_issue">{{ tr('Next draft','Nächster Entwurf','Prochain brouillon','Prossima bozza') }}</span>
+            · <span x-text="formatDate(record.billing.schedule.next_date)"></span>
+          </span>
+        </span>
+      </template>
+    </span>
+    {{ icon('chevron-right',16) }}
+  </a>
+  <p class="mg-caption" x-show="record.billing?.paused">
+    <a class="mg-link" href="{{ url_for('automations.inbox',workspace=session.get('organization_id'),_anchor='rules') }}">
+      {{ tr('All automations paused','Alle Automatisierungen pausiert','Toutes les automatisations sont suspendues','Tutte le automazioni sono in pausa') }} {{ icon('arrow-right',16) }}
+    </a>
+  </p>
+  {% if mail_connected %}
+  <div x-show="showPayment && record.delivery_status!=='unsent' && record.reminder_count < 3 && record.customer?.email">
+    <div x-show="record.billing?.reminder" class="mg-followup">
+      <p class="mg-caption">{{ tr('To','An','À','A') }} <strong x-text="record.customer?.email"></strong></p>
+      <p class="mg-caption" x-show="!record.billing?.paused">{{ tr('Next automatic reminder','Nächste automatische Mahnung','Prochain rappel automatique','Prossimo sollecito automatico') }} · <span x-text="formatDate(record.billing?.reminder)"></span></p>
+      <button class="mg-link" :disabled="busy" @click="changeFollowUp()">{{ tr('Stop reminders','Mahnungen stoppen','Arrêter les rappels','Ferma solleciti') }}</button>
+    </div>
+    <details x-show="!record.billing?.reminder && !record.billing?.paused">
+        <summary class="mg-link">{{ icon('bell',16) }}{{ tr('Automatic reminders','Automatische Mahnungen','Rappels automatiques','Solleciti automatici') }}{{ icon('chevron-down',16) }}</summary>
+        <form class="mg-stack compact mg-space" @submit.prevent="changeFollowUp($el.days.value, $el.level.value)">
+          <p class="mg-caption">{{ tr('To','An','À','A') }} <strong x-text="record.customer?.email"></strong></p>
+          <label class="mg-field">{{ tr('Days after each deadline','Tage nach jeder Frist','Jours après chaque échéance','Giorni dopo ogni scadenza') }}
+            <input type="number" name="days" required min="1" max="365" value="7"></label>
+          <label class="mg-field">{{ tr('Stop after reminder','Stoppen nach Mahnung','Arrêter après le rappel','Ferma dopo il sollecito') }}
+            <select name="level"><template x-for="i in 3 - record.reminder_count"><option :value="record.reminder_count+i" x-text="record.reminder_count+i"></option></template></select>
+          </label>
+          <p class="mg-caption">{{ tr('Email only while a balance remains. No fees. Past deadlines may trigger a reminder today.','Versand nur bei offenem Saldo. Keine Gebühren. Bei abgelaufener Frist ist der Versand heute möglich.','Envoi si le solde reste dû, sans frais. En cas de retard, un rappel peut partir aujourd’hui.','Invio solo con saldo aperto, senza spese. In caso di ritardo il sollecito può partire oggi.') }}</p>
+          <button class="mg-btn" :disabled="busy">{{ tr('Schedule by email','Per E-Mail planen','Programmer par e-mail','Pianifica via e-mail') }}</button>
+        </form>
+    </details>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% if email_history %}
+  {% from 'mail_status.html' import entry with context %}
+  <section class="mg-card mg-pad mg-stack compact mg-email-history" id="email-history" tabindex="-1">
+    <h2>{{ tr('Email history','E-Mail-Verlauf','Historique des envois','Cronologia e-mail') }}</h2>
+    {% for item in email_history %}{{ entry(item) }}{% endfor %}
+  </section>
+{% endif %}

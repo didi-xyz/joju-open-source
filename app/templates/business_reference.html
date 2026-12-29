@@ -1,0 +1,171 @@
+<section id="filing">
+  <h2>{{ sections.filing }}</h2>
+  <p>{{ tr(
+    'Select “Archive, trash and restore” when creating the invoice key. Only this key can manage invoices it created. If the original key lacks this permission, use the Joju workspace.',
+    'Wähle «Archivieren, löschen und wiederherstellen» beim Erstellen des Rechnungsschlüssels. Nur der ursprüngliche Schlüssel kann seine Rechnungen verwalten. Fehlt ihm die Berechtigung, nutze die Rechnungsübersicht in Joju.',
+    'Cochez « Archiver, supprimer et restaurer » à la création de la clé de facturation. Seule la clé qui a créé la facture peut la gérer. Si elle ne dispose pas de ce droit, utilisez votre espace Joju.',
+    'Seleziona «Archivia, elimina e ripristina» quando crei la chiave di fatturazione. Solo la chiave che ha creato la fattura può gestirla. Se non dispone di questa autorizzazione, usa lo spazio di lavoro Joju.'
+  ) }}</p>
+  <pre class="api-output"><code>POST   /api/v1/invoices/{id}/archive
+DELETE /api/v1/invoices/{id}
+POST   /api/v1/invoices/{id}/restore
+
+{"version": 3}</code></pre>
+  <p>{{ tr(
+    'Send the current version in JSON, including for DELETE. Success returns the updated invoice. After a timeout or 409, read the invoice again. The three actions share a limit of 30 requests per IP per minute.',
+    'Sende die aktuelle Version als JSON, auch bei DELETE. Du erhältst die aktualisierte Rechnung. Rufe sie nach einem Timeout oder Fehler 409 erneut ab. Für alle drei Aktionen zusammen gelten 30 Anfragen pro IP und Minute.',
+    'Envoyez la version actuelle en JSON, y compris pour DELETE. La réponse contient la facture actualisée. Relisez-la après un délai dépassé ou une erreur 409. Les trois actions partagent une limite de 30 requêtes par IP et par minute.',
+    'Invia la versione corrente in JSON anche per DELETE. La risposta contiene la fattura aggiornata. Rileggila dopo un timeout o un errore 409. Le tre azioni condividono il limite di 30 richieste per IP al minuto.'
+  ) }}</p>
+  <p>{{ tr('The filing field is active, archived or trash. Deleting an API invoice moves it to trash and revokes its public link. Payments and issued totals remain in reports.',
+  'Das Feld filing enthält active, archived oder trash. Löschen verschiebt die API-Rechnung in den Papierkorb und deaktiviert den Freigabelink. Zahlungen und ausgestellte Rechnungen bleiben in Berichten.',
+  'Le champ filing vaut active, archived ou trash. La suppression déplace la facture API dans la corbeille et révoque son lien public. Les paiements et factures émises restent dans les rapports.',
+  'Il campo filing vale active, archived o trash. Eliminare una fattura API la sposta nel cestino e revoca il link pubblico. Pagamenti e fatture emesse restano nei report.') }}</p>
+</section>
+<section id="expenses">
+  <h2>{{ sections.expenses }}</h2>
+  <p>{{ tr(
+    'Use an Expenses key. GET lists company expenses and recurring charges for one month and currency. POST creates a single expense or a recurring schedule. Each endpoint allows 30 requests per IP per minute.',
+    'Nutze einen Schlüssel für Ausgaben. GET liefert die einmaligen und wiederkehrenden Ausgaben der Firma für einen Monat und eine Währung. Mit POST erfasst du eine Ausgabe oder eine Serie. Pro Endpunkt sind 30 Anfragen pro IP und Minute möglich.',
+    'Utilisez une clé Dépenses. GET liste les dépenses ponctuelles et récurrentes de l’entreprise pour un mois et une devise. POST crée une dépense ponctuelle ou récurrente. Chaque opération accepte 30 requêtes par IP et par minute.',
+    'Usa una chiave Spese. GET elenca le spese aziendali singole e ricorrenti per un mese e una valuta. POST crea una spesa singola o ricorrente. Ogni operazione consente 30 richieste per IP al minuto.'
+  ) }}</p>
+  <pre class="api-output"><code>GET /api/v1/expenses?month=2026-09&amp;currency=CHF
+
+POST /api/v1/expenses
+Content-Type: application/json
+Idempotency-Key: office-2026-09
+
+{"label":"Studio","amount":"1350.00","currency":"CHF",
+ "start_date":"2026-09-01","frequency":"monthly",
+ "category":"premises","vat":"0.00"}</code></pre>
+  <p>{{ tr(
+    'Include label, amount, currency and start_date. Enter the total including VAT in amount and the VAT amount in vat if known.',
+    'Sende label, amount, currency und start_date. Trage den Gesamtbetrag inklusive MWST in amount ein und den MWST-Betrag in vat, falls bekannt.',
+    'Indiquez label, amount, currency et start_date. Saisissez le total TTC dans amount et le montant de TVA dans vat si vous le connaissez.',
+    'Indica label, amount, currency e start_date. Inserisci il totale IVA inclusa in amount e l’importo IVA in vat se lo conosci.'
+  ) }}</p>
+  <p>{{ tr(
+    'Use a new Idempotency-Key per expense. Creation returns 201 and the ID. An identical retry with the same key returns 200 and the same ID. Changing the data returns 409.',
+    'Nutze pro Ausgabe einen neuen Idempotency-Key. Beim Erstellen erhältst du 201 und die ID. Eine identische Wiederholung mit demselben Schlüssel liefert 200 und dieselbe ID, geänderte Daten führen zu 409.',
+    'Utilisez un nouvel Idempotency-Key par dépense. La création renvoie 201 et l’identifiant. Une requête identique avec la même clé renvoie 200 et le même identifiant. Des données différentes entraînent une erreur 409.',
+    'Usa un nuovo Idempotency-Key per ogni spesa. La creazione restituisce 201 e l’ID. Una richiesta identica con la stessa chiave restituisce 200 e lo stesso ID. Se i dati cambiano, ricevi un errore 409.'
+  ) }}</p>
+  <details>
+    <summary>{{ tr('Optional expense fields','Optionale Ausgabenfelder','Champs facultatifs des dépenses','Campi facoltativi delle spese') }}</summary>
+    <dl class="api-fields">
+      {{ row('frequency', 'Use once (default), monthly, quarterly or yearly.',
+        'Wähle once (Standard), monthly, quarterly oder yearly.',
+        'Choisissez once (par défaut), monthly, quarterly ou yearly.',
+        'Scegli once (predefinito), monthly, quarterly o yearly.') }}
+      {{ row('end_date', 'Last day of a recurring schedule, inclusive.',
+        'Letzter Tag der Serie, einschliesslich dieses Tages.',
+        'Date de fin incluse pour une dépense récurrente.',
+        'Ultimo giorno incluso per una spesa ricorrente.') }}
+      {{ row('supplier, note', 'Up to 160 characters for the supplier and 1,000 for notes.',
+        'Bis zu 160 Zeichen für den Lieferanten und 1’000 für die Notiz.',
+        'Jusqu’à 160 caractères pour le fournisseur et 1 000 pour la note.',
+        'Fino a 160 caratteri per il fornitore e 1.000 per la nota.') }}
+      <div><dt><code>category</code></dt><dd>office, travel, meals, materials, software, vehicles, services, premises, insurance, marketing, bank, utilities, other</dd></div>
+    </dl>
+  </details>
+  <h3>{{ tr('Report exports','Berichtsexporte','Export de rapports','Esporta report') }}</h3>
+  <p>{{ tr(
+    'Use a separate Business reports key for sales and costs. Choose one currency and up to 3,660 days including both dates. PDF and Excel share a limit of 6 exports per IP per minute. Neither reports nor expense lists include payroll or receipt files.',
+    'Nutze für Ertrag und Aufwand einen separaten Schlüssel für Auswertungen. Wähle eine Währung und höchstens 3’660 Tage inklusive Start- und Enddatum. Für PDF und Excel zusammen gelten 6 Exporte pro IP und Minute. Löhne und Belegdateien sind von Berichten und Ausgabenlisten ausgeschlossen.',
+    'Utilisez une clé Rapports de gestion distincte pour les ventes et les charges. Sélectionnez une devise et jusqu’à 3 660 jours, dates incluses. La limite de 6 exports par IP et par minute couvre PDF et Excel. Les rapports et listes de dépenses excluent les salaires et fichiers justificatifs.',
+    'Usa una chiave Report aziendali separata per ricavi e costi. Scegli una valuta e fino a 3.660 giorni, estremi inclusi. Il limite di 6 esportazioni per IP al minuto comprende PDF ed Excel. Report ed elenchi delle spese escludono salari e file dei giustificativi.'
+  ) }}</p>
+  <pre class="api-output"><code>GET /api/v1/reports/business.pdf?start=2026-09-01&amp;end=2026-09-30&amp;currency=CHF
+GET /api/v1/reports/business.xlsx?start=2026-09-01&amp;end=2026-09-30&amp;currency=CHF</code></pre>
+</section>
+<section id="payroll">
+  <h2>{{ sections.payroll }}</h2>
+  <p>{{ tr(
+    'Swiss companies only. The Payslip PDFs key gives access to confidential pay details for every employee. Joju logs the download without saving a payslip, posting an expense or sending email. The limit is 20 PDFs per IP per minute.',
+    'Nur für Schweizer Firmen. Der Schlüssel «Lohnabrechnungen als PDF» gibt Zugriff auf vertrauliche Lohndaten aller Mitarbeitenden. Joju protokolliert den Download, ohne die Abrechnung zu speichern, eine Ausgabe zu buchen oder eine E-Mail zu senden. Es gelten 20 PDFs pro IP und Minute.',
+    'Entreprises suisses uniquement. La clé Fiches de salaire PDF donne accès aux salaires confidentiels de tout le personnel. Joju consigne le téléchargement sans enregistrer la fiche, comptabiliser de dépense ni envoyer d’e-mail. La limite est de 20 PDF par IP et par minute.',
+    'Solo per aziende svizzere. La chiave Conteggi salariali PDF dà accesso ai dati salariali riservati di tutti i dipendenti. Joju registra il download senza salvare il conteggio, contabilizzare spese o inviare email. Il limite è di 20 PDF per IP al minuto.'
+  ) }}</p>
+  <p>{{ tr(
+    'Save pay and deductions in the employee record. Find the ID under “Address, language and dates”. Send this ID and the dates to reuse the saved details. API PDFs omit the employee’s AHV number.',
+    'Speichere Lohn und Abzüge in den Personaldaten. Die ID findest du unter «Adresse, Sprache und Daten». Sende die ID und den Zeitraum, um die gespeicherten Werte zu übernehmen. API-PDFs enthalten keine AHV-Nummer.',
+    'Enregistrez le salaire et les retenues dans la fiche de l’employé. Pour réutiliser ces données, envoyez l’identifiant sous « Adresse, langue et dates » et la période. Les PDF générés par l’API ne contiennent pas le numéro AVS.',
+    'Salva il salario e le trattenute nella scheda del dipendente. Per riutilizzare i dati, invia l’ID che trovi in «Indirizzo, lingua e date» e il periodo. I PDF generati dall’API non includono il numero AVS.'
+  ) }}</p>
+  <pre class="api-output"><code>POST /api/v1/payroll/payslip.pdf
+Content-Type: application/json
+
+{"employee_id":7,"start":"2026-09-01","end":"2026-09-30"}</code></pre>
+  <dl class="api-fields">
+    {{ row('pay_type', 'Use monthly or hourly to change the saved pay type for this PDF. For hourly pay, hours and hourly_rate must be positive. Send the hours worked if they differ or are missing.',
+      'Mit monthly oder hourly änderst du die Lohnart für dieses PDF. Bei hourly müssen hours und hourly_rate positiv sein. Sende die tatsächlichen Stunden, wenn sie fehlen oder abweichen.',
+      'Utilisez monthly ou hourly pour changer le mode de rémunération de ce PDF. Pour hourly, hours et hourly_rate doivent être positifs. Indiquez les heures réelles si elles manquent ou diffèrent.',
+      'Usa monthly o hourly per cambiare il tipo di salario in questo PDF. Per hourly, hours e hourly_rate devono essere positivi. Indica le ore effettive se mancano o sono diverse.') }}
+    {{ row('salary', 'For monthly pay, send the amount for the period. Omitting salary uses the full stored amount, even for a partial month.',
+      'Bei monthly gibst du den Lohn für den Zeitraum an. Ohne salary gilt der volle gespeicherte Monatslohn, auch bei einem Teilmonat.',
+      'Pour monthly, indiquez le salaire de la période. Sans salary, Joju utilise le salaire mensuel intégral, même pour un mois partiel.',
+      'Per monthly, indica il salario del periodo. Se ometti salary, Joju usa l’intero salario mensile anche per una parte del mese.') }}
+    {{ row('deductions', 'Omit to keep saved rules. A list replaces every deduction for this PDF, including social insurance. An empty list removes them all.',
+      'Ohne Angabe gelten die gespeicherten Regeln. Eine Liste ersetzt für dieses PDF alle Abzüge inklusive Sozialversicherungen. Eine leere Liste entfernt sämtliche Abzüge.',
+      'Omettez ce champ pour conserver les règles enregistrées. Une liste remplace toutes les retenues du PDF, assurances sociales comprises. Une liste vide les supprime toutes.',
+      'Ometti il campo per mantenere le regole salvate. Un elenco sostituisce tutte le trattenute del PDF, comprese le assicurazioni sociali. Un elenco vuoto le elimina tutte.') }}
+  </dl>
+  <details>
+    <summary>{{ tr('Adjust this payslip','Diese Abrechnung anpassen','Ajuster cette fiche','Modifica questa busta paga') }}</summary>
+    <p>{{ tr(
+      'Send only the changes for this period. Use 0 to clear a recurring amount or rate. The employee record stays unchanged.',
+      'Sende nur die Änderungen für diesen Zeitraum. Mit 0 lässt du einen wiederkehrenden Betrag oder Satz weg. Die Personaldaten bleiben unverändert.',
+      'Envoyez uniquement les changements pour la période. Utilisez 0 pour annuler un montant ou un taux récurrent. Le dossier de l’employé reste inchangé.',
+      'Invia solo le modifiche per questo periodo. Usa 0 per azzerare un importo o un’aliquota ricorrente. La scheda del dipendente resta invariata.'
+    ) }}</p>
+    <pre class="api-output"><code>{"employee_id":7,"start":"2026-09-01","end":"2026-09-30",
+ "hours":"80","bonus":"150.00","reimbursement":"0"}</code></pre>
+    <dl class="api-fields">
+      {{ row('supplement', 'Recurring pay supplement in CHF included in the contribution base.',
+        'Wiederkehrende beitragspflichtige Lohnzulage in CHF.',
+        'Supplément de salaire régulier soumis à cotisations, en CHF.',
+        'Supplemento salariale ricorrente soggetto a contributi, in CHF.') }}
+      {{ row('allowances, reimbursement', 'Family allowances in gross pay and expenses added after net pay, both in CHF.',
+        'Familienzulagen im Bruttolohn und Spesen zusätzlich zum Nettolohn, jeweils in CHF.',
+        'Allocations familiales dans le salaire brut et frais ajoutés au salaire net, en CHF.',
+        'Assegni familiari nel lordo e rimborsi spese aggiunti al netto, entrambi in CHF.') }}
+      {{ row('additions', 'Up to 30 named items. Use supplement for gross pay with contributions, allowance for gross pay only and expense for reimbursement after deductions. An empty list clears named items for this period.',
+        'Bis zu 30 benannte Positionen. supplement erhöht Bruttolohn und Beitragsbasis, allowance nur den Bruttolohn. expense wird zum Nettolohn addiert. Eine leere Liste entfernt die Positionen für diese Periode.',
+        'Jusqu’à 30 lignes. supplement augmente le brut et la base des cotisations, allowance uniquement le brut. expense s’ajoute au net. Une liste vide supprime ces lignes pour la période.',
+        'Fino a 30 voci. supplement aumenta il lordo e la base contributiva, allowance solo il lordo. expense si aggiunge al netto. Un elenco vuoto rimuove queste voci per il periodo.') }}
+      {{ row('note', 'A message on this PDF only, up to 600 characters.',
+        'Mitteilung nur für dieses PDF, bis zu 600 Zeichen.',
+        'Message uniquement sur ce PDF, jusqu’à 600 caractères.',
+        'Messaggio solo per questo PDF, fino a 600 caratteri.') }}
+      {{ row('thirteenth', 'Use true to add one twelfth of base pay or false to omit it for this period.',
+        'Mit true kommt ein Zwölftel des Grundlohns hinzu. Mit false entfällt dieser Anteil für den Zeitraum.',
+        'Utilisez true pour ajouter un douzième du salaire de base ou false pour l’omettre sur cette période.',
+        'Usa true per aggiungere un dodicesimo del salario di base o false per escluderlo per questo periodo.') }}
+      {{ row('vacation_rate, holiday_rate', 'Hourly pay only. Both percentages apply separately to hours × hourly rate.',
+        'Nur bei Stundenlohn. Beide Prozentsätze gelten einzeln für Stunden × Stundenansatz.',
+        'Salaire horaire uniquement. Chaque pourcentage s’applique séparément aux heures × taux horaire.',
+        'Solo per la paga oraria. Ogni percentuale si applica separatamente alle ore × tariffa oraria.') }}
+      {{ row('bonus', 'One-off payment in CHF. Omit for zero.',
+        'Einmalige Zahlung in CHF. Ohne Angabe gilt 0.',
+        'Versement unique en CHF. Par défaut, sa valeur est nulle.',
+        'Pagamento una tantum in CHF. Se omesso, vale 0.') }}
+    </dl>
+    <pre class="api-output"><code>{"additions":[
+  {"label":"SBB","kind":"expense","amount":"42.50"}
+],"note":"{{ tr('Payment on 25 September','Auszahlung am 25. September','Versement le 25 septembre','Pagamento il 25 settembre') }}"}</code></pre>
+  </details>
+  <details>
+    <summary>{{ tr('Custom deductions','Eigene Abzüge','Retenues personnalisées','Trattenute personalizzate') }}</summary>
+    <p>{{ tr(
+      'Send up to 30 rules in deductions. Use percent for a share of gross pay or fixed for a CHF amount. Include any other deductions that apply.',
+      'Sende bis zu 30 Regeln in deductions. Nutze percent für einen Anteil am Bruttolohn und fixed für einen Betrag in CHF. Nimm alle weiteren nötigen Abzüge in die Liste auf.',
+      'Indiquez jusqu’à 30 règles dans deductions. Utilisez percent pour un pourcentage du brut ou fixed pour un montant en CHF. Ajoutez les autres retenues applicables.',
+      'Inserisci fino a 30 regole in deductions. Usa percent per una percentuale del lordo o fixed per un importo in CHF. Includi le altre trattenute applicabili.'
+    ) }}</p>
+    <pre class="api-output"><code>{"deductions":[
+  {"label":"UVG Zusatz","kind":"percent","value":"0.15"},
+  {"label":"Parking","kind":"fixed","value":"60.00"}
+]}</code></pre>
+  </details>
+</section>

@@ -1,0 +1,59 @@
+{% import 'brand.html' as brand with context %}
+{% macro header(path) -%}
+<header class="site-header public-wrap">
+  {{ brand.wordmark('/' ~ lang ~ '/') }}
+  <nav aria-label="{{ tr('Main navigation','Hauptnavigation','Navigation principale','Navigazione principale') }}">
+    {{ brand.theme_switch() }}
+    <label class="site-lang">
+      {{ icon('globe',16) }}<span>{{ lang|upper }}</span>{{ icon('chevron-down',13) }}
+      <select data-language-path="{{ path }}" aria-label="{{ tr('Site language','Sprache der Website','Langue du site','Lingua del sito') }}">
+        {% for key, title in languages.items() %}<option value="{{ key }}" lang="{{ key }}" {% if lang==key %}selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if session.get('_user_id') %}
+      <a class="btn" href="/">{{ tr('Workspace','Arbeitsbereich','Mon espace','Area di lavoro') }} {{ icon('arrow-right',16) }}</a>
+    {% else %}
+      <a class="site-login" href="/login?lang={{ lang }}">{{ tr('Sign in','Anmelden','Connexion','Accedi') }}</a>
+      <a class="btn site-register" href="/register?lang={{ lang }}">
+        <span>{{ tr('Create account','Konto erstellen','Créer un compte','Crea account') }}</span>
+        {% if path == '/' %}<span class="short-label">{{ tr('Sign up','Registrieren','S’inscrire','Registrati') }}</span>{% endif %}
+      </a>
+    {% endif %}
+  </nav>
+</header>
+<script defer src="/static/public.js"></script>
+{%- endmacro %}
+
+{% macro tools(illustrated=false) -%}
+  {% for path, glyph, title in [
+    ('/qr-invoice','file-text', tr('Swiss QR invoice generator','QR-Rechnung erstellen','Créer une QR-facture','Crea una fattura QR') if swiss_market else tr('Invoice example','Musterrechnung','Exemple de facture','Esempio di fattura')),
+    ('/work-report','clock',tr('Work report','Arbeitsrapport','Rapport de travail','Rapporto di lavoro')),
+    ('/vat-calculator','calculator', tr('Swiss VAT calculator','MWST-Rechner Schweiz','Calculateur de TVA suisse','Calcolatore IVA svizzera')),
+    ('/payment-reminder','mail',tr('Payment reminder templates','Mahnvorlagen','Modèles de rappel','Modelli di sollecito'))
+  ] %}
+    <a href="{{ path }}?lang={{ lang }}">{% if illustrated %}{{ icon(glyph,18) }}{% endif %}{{ title }}{% if illustrated %}{{ icon('arrow-right',15) }}{% endif %}</a>
+  {% endfor %}
+{%- endmacro %}
+
+{% macro footer() -%}
+<footer class="site-footer public-wrap">
+  <a href="/{{ lang }}/">© {{ public_host }}</a>
+  {% if request.endpoint == 'pages.home' %}
+  <nav class="footer-languages" aria-label="{{ tr('Languages','Sprachen','Langues','Lingue') }}">
+    {% for code in ('de','fr','it','en') %}
+      <a lang="{{ code }}" hreflang="{{ code }}" href="/{{ code }}/"{% if code==lang %} aria-current="page"{% endif %}>{{ languages[code] }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <a href="/free?lang={{ lang }}">{{ tr('Free invoice maker','Gratis-Rechnung','Facture gratuite','Fattura gratis') }}</a>
+  {% if request.endpoint != 'pages.home' %}{{ tools() }}{% endif %}
+  <a class="docs-link" href="/api-docs?lang={{ lang }}">{{ icon('code-xml',16) }}{{ tr('API documentation','API-Dokumentation','Documentation API','Documentazione API') }}</a>
+  {% include 'legal_links.html' %}
+  {% if demo_enabled and not session.get('_user_id') %}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="demo-button" name="demo" value="1" aria-label="{{ tr('Explore demo workspace','Demoversion ausprobieren','Essayer la démo','Esplora la demo') }}">{{ tr('Explore demo workspace','Demoversion ausprobieren','Essayer la démo','Esplora la demo') }}</button>
+  </form>
+  {% endif %}
+</footer>
+{%- endmacro %}

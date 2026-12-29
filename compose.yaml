@@ -1,0 +1,85 @@
+name: joju
+services:
+  db:
+    image: postgres:17
+    environment:
+      # Existing volumes keep their original PostgreSQL users. Only an empty
+      # volume needs the new bootstrap account and initialization script.
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-${POSTGRES_USER:-joju}}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-joju}
+      JOJU_DB_ROLE: ${POSTGRES_USER:-joju}
+      JOJU_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./tools/postgres-init.sql:/docker-entrypoint-initdb.d/10-joju.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$JOJU_DB_ROLE\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+  cache:
+    image: redis:7-alpine
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+  web:
+    build: .
+    env_file: .env
+    networks: [backend, default]
+    environment:
+      # Do not pass the database administrator credential through env_file.
+      POSTGRES_ADMIN_PASSWORD: ""
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-joju}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-joju}
+      RATELIMIT_STORAGE_URI: redis://cache:6379/0
+      TZ: Europe/Zurich
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$APP_ENV" in
+          production)
+            flask --app app release ;;
+          development)
+            flask --app app db upgrade
+            if [ "$$DEMO_MODE" = "true" ]; then flask --app app seed-demo; fi ;;
+          *)
+            echo 'Set APP_ENV to development or production.' >&2
+            exit 1 ;;
+        esac
+        exec gunicorn --config=python:app.worker_hooks --bind=0.0.0.0:8000 --workers=2 --threads=4 --timeout=90 'app:create_app()'
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os
+          from urllib.parse import urlsplit
+          from urllib.request import Request, urlopen
+          host = urlsplit(os.getenv("PUBLIC_URL", "")).netloc or "localhost"
+          urlopen(Request("http://127.0.0.1:8000/healthz", headers={"Host": host}), timeout=5)
+      interval: 30s
+      timeout: 6s
+      retries: 3
+    restart: unless-stopped
+volumes:
+  pgdata:
+networks:
+  backend:
+    internal: true
+  default: {}

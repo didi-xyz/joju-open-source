@@ -1,0 +1,96 @@
+<section id="webhooks">
+  <h2>{{ sections.webhooks }}</h2>
+  <p>{{ tr(
+    'Use a webhook to notify your accounting system when a payment arrives. Joju sends a signed JSON event with record IDs. Fetch the latest details separately with a read-only key for your company.',
+    'Informiere deine Buchhaltung per Webhook über neue Zahlungen. Joju sendet ein signiertes JSON-Ereignis mit den IDs. Rufe die aktuellen Daten mit einem Leseschlüssel deiner Firma ab.',
+    'Prévenez votre logiciel comptable à chaque paiement. Joju envoie un événement JSON signé contenant les identifiants. Récupérez les données à jour avec une clé en lecture seule de votre entreprise.',
+    'Avvisa il sistema contabile quando arriva un pagamento. Joju invia un evento JSON firmato con gli ID. Recupera i dati aggiornati con una chiave aziendale di sola lettura.'
+  ) }}</p>
+  <div class="api-resources">
+    <a class="schema-link" href="/settings/webhooks">{{ icon('settings',16) }} {{ tr('Configure webhooks','Webhooks einrichten','Configurer les webhooks','Configura webhook') }}</a>
+    <a class="schema-link" href="/static/api/verify_webhook.py" download>{{ icon('download',16) }} verify_webhook.py</a>
+  </div>
+  <ol class="delivery-steps">
+    <li>{{ tr(
+      'As administrator, register an HTTPS URL with a public IPv4 host on port 443 and choose the events. Redirects are refused. Save the signing secret in your server’s secret manager when it appears.',
+      'Hinterlege als Administrator eine HTTPS-URL mit öffentlicher IPv4-Adresse auf Port 443 und wähle die Ereignisse aus. Weiterleitungen sind gesperrt. Speichere den angezeigten Signaturschlüssel sofort im Secret Manager deines Servers.',
+      'En tant qu’administrateur, indiquez une URL HTTPS avec une adresse IPv4 publique sur le port 443 et choisissez vos événements. Les redirections sont refusées. Enregistrez le secret de signature dans le gestionnaire de secrets du serveur dès qu’il apparaît.',
+      'Come amministratore registra un URL HTTPS con IPv4 pubblico sulla porta 443 e scegli gli eventi. I reindirizzamenti sono rifiutati. Salva subito la chiave di firma nel gestore dei segreti del server.'
+    ) }}</li>
+    <li>{{ tr(
+      'Verify the signature against the original bytes before parsing JSON. Reject timestamps outside a five-minute window and check the workspace ID. Choose Send test. The endpoint activates when your server acknowledges',
+      'Prüfe die Signatur anhand der Originalbytes vor dem Einlesen des JSON. Lehne Zeitstempel mit mehr als fünf Minuten Abweichung ab und prüfe die Firmen-ID. Klicke auf «Test senden». Bestätige zur Aktivierung das Ereignis',
+      'Vérifiez la signature sur les octets d’origine avant de lire le JSON. Refusez un écart de plus de cinq minutes et vérifiez l’identifiant de l’entreprise. Cliquez sur « Envoyer un test ». Pour activer la destination, confirmez la réception de',
+      'Verifica la firma sui byte originali prima di leggere il JSON. Rifiuta orari con più di cinque minuti di scarto e verifica l’ID dell’azienda. Scegli «Invia test». Per attivare la destinazione conferma la ricezione di'
+    ) }} <code>webhook.test</code>.</li>
+    <li>{{ tr(
+      'Save the event ID and queue the work together. Return a 2xx response immediately, including for an already recorded ID. Process the queue asynchronously. Delivery order can vary.',
+      'Speichere die Ereignis-ID und den Auftrag in einer Transaktion. Antworte sofort mit 2xx, auch bei bereits gespeicherten IDs. Verarbeite die Aufträge asynchron. Die Reihenfolge kann abweichen.',
+      'Enregistrez ensemble l’identifiant et le travail à traiter. Répondez immédiatement par un code 2xx, même pour un identifiant déjà enregistré. Traitez la file en arrière-plan. L’ordre de livraison peut varier.',
+      'Salva insieme l’ID e il lavoro da elaborare. Rispondi subito con 2xx, anche per un ID già registrato. Elabora la coda in background. L’ordine di consegna può variare.'
+    ) }}</li>
+  </ol>
+  <pre class="api-output" tabindex="0"><code>{
+  "id": "evt_0123456789abcdef0123456789abcdef",
+  "type": "payment.recorded",
+  "timestamp": "2026-12-17T10:00:00Z",
+  "workspace_id": 7,
+  "data": {"id": 185, "invoice_id": 42}
+}</code></pre>
+  <details>
+    <summary>{{ tr('Verify the signature in Python','Signatur in Python prüfen','Vérifier la signature en Python','Verifica la firma in Python') }}</summary>
+    <p>{{ instructions(
+      'Decode the Base64 key after the `whsec_` prefix. Sign the three components below with HMAC-SHA256. Compare the Base64 result prefixed with `v1,` to the `webhook-signature` header in constant time. The header timestamp is in Unix seconds and changes on each attempt.',
+      'Dekodiere den Base64-Schlüssel nach dem Präfix `whsec_`. Signiere die drei Teile unten mit HMAC-SHA256. Vergleiche das Base64-Ergebnis mit Präfix `v1,` in konstanter Zeit mit dem Header `webhook-signature`. Der Zeitstempel im Header ist in Unix-Sekunden und ändert sich bei jedem Versuch.',
+      'Décodez la clé Base64 après le préfixe `whsec_`. Signez les trois éléments ci-dessous avec HMAC-SHA256. Comparez en temps constant le résultat Base64 précédé de `v1,` avec l’en-tête `webhook-signature`. L’horodatage de l’en-tête est en secondes Unix et change à chaque essai.',
+      'Decodifica la chiave Base64 dopo il prefisso `whsec_`. Firma i tre elementi sotto con HMAC-SHA256. Confronta in tempo costante il risultato Base64 preceduto da `v1,` con l’intestazione `webhook-signature`. L’ora nell’intestazione è in secondi Unix e cambia a ogni tentativo.'
+    ) }}</p>
+    <code class="api-header">webhook-id + "." + webhook-timestamp + "." + raw_body</code>
+    <pre class="api-output" tabindex="0"><code>from flask import abort, request
+from verify_webhook import verify_webhook
+
+try:
+    event = verify_webhook(request.headers, request.get_data(), secret)
+except ValueError:
+    abort(400)
+if event.get("workspace_id") != expected_workspace_id:
+    abort(403)</code></pre>
+    <pre class="api-output" tabindex="0"><code>{{ examples['verify-webhook'] }}</code></pre>
+  </details>
+  <details>
+    <summary>{{ tr('Event types and retries','Ereignisse und Wiederholungen','Événements et nouvelles tentatives','Eventi e tentativi') }}</summary>
+    <dl class="api-fields">
+    {% for name, actions in webhook_groups.items() %}
+      <div><dt><code>{{ name }}</code></dt><dd>{% for action in actions %}<code>{{ name }}.{{ action }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>
+    {% endfor %}
+    </dl>
+    <p>{{ tr(
+      'data.id identifies the document, expense or payment entry. Payments also include invoice_id. A reversal includes reverses_id for the original payment. The test event has an empty data object.',
+      'data.id bezeichnet das Dokument, die Ausgabe oder die Zahlungsbuchung. Zahlungen enthalten auch invoice_id, Stornos zusätzlich reverses_id für die ursprüngliche Zahlung. Beim Test ist data leer.',
+      'data.id identifie le document, la dépense ou le paiement. Les paiements incluent invoice_id et les annulations indiquent le paiement initial dans reverses_id. L’objet data est vide pour le test.',
+      'data.id identifica il documento, la spesa o la registrazione. I pagamenti includono invoice_id e gli storni indicano il pagamento originale in reverses_id. Nel test data è vuoto.'
+    ) }}</p>
+    <p>{{ tr(
+      'For credit notes, refunds and email events, data.id identifies the note, refund or delivery. The related document is invoice_id. Customer and product events carry the catalog ID.',
+      'Bei Gutschriften, Rückzahlungen und E-Mails ist data.id die jeweilige Gutschrift, Rückzahlung oder Sendung. invoice_id bezeichnet das Dokument. Kunden und Produkte verwenden die Katalog-ID.',
+      'Pour les avoirs, remboursements et e-mails, data.id identifie l’avoir, le remboursement ou l’envoi et invoice_id le document associé. Clients et produits utilisent leur identifiant du catalogue.',
+      'Per note di credito, rimborsi ed e-mail, data.id identifica la nota, il rimborso o l’invio e invoice_id il documento collegato. Clienti e prodotti usano il proprio ID del catalogo.'
+    ) }}</p>
+    <p>{{ tr(
+      'After a failed delivery, Joju retries with the same ID after 1, 5 and 30 minutes, then 2 and 12 hours. Rotating the secret invalidates its predecessor and requires a new test. Deleting an endpoint drops its pending deliveries.',
+      'Nach einem Fehler wiederholt Joju die Zustellung mit derselben ID nach 1, 5 und 30 Minuten, dann nach 2 und 12 Stunden. Ein neuer Schlüssel ersetzt den bisherigen sofort und erfordert einen neuen Test. Beim Löschen eines Endpunkts entfallen offene Zustellungen.',
+      'En cas d’échec, Joju réessaie avec le même identifiant après 1, 5 et 30 minutes, puis 2 et 12 heures. Le remplacement du secret invalide le précédent et impose un nouveau test. La suppression de la destination annule les envois en attente.',
+      'In caso di errore, Joju riprova con lo stesso ID dopo 1, 5 e 30 minuti, poi 2 e 12 ore. La rotazione della chiave invalida la precedente e richiede un nuovo test. Eliminando la destinazione si annullano gli invii in attesa.'
+    ) }}</p>
+  </details>
+  <details>
+    <summary>{{ tr('Manage endpoints and replay deliveries','Endpunkte verwalten und erneut zustellen','Gérer et rejouer les livraisons','Gestisci endpoint e ripeti le consegne') }}</summary>
+    <code class="api-header">POST /api/workspace/v1/webhooks<br>POST /api/workspace/v1/webhooks/{endpoint_id}/test<br>GET /api/workspace/v1/webhooks/{endpoint_id}/deliveries?after_id=0&amp;limit=50<br>POST /api/workspace/v1/webhooks/{endpoint_id}/deliveries/{delivery_id}/replay</code>
+    <p>{{ tr(
+      'Create with url and events. Store the returned secret immediately. Use the current version for tests, edits, rotation, deletion and replay. Refresh the endpoint after testing. Follow next_after_id for history. Replay keeps the original event ID.',
+      'Erstelle mit url und events und speichere secret sofort. Sende die aktuelle version bei Test, Änderung, Rotation, Löschung und Wiederholung. Lies den Endpunkt nach dem Test neu. Folge next_after_id für den Verlauf. Die Ereignis-ID bleibt bei Wiederholung gleich.',
+      'Créez avec url et events et conservez secret immédiatement. Envoyez la version actuelle pour tout test, modification, rotation, suppression ou renvoi. Relisez le point après le test. Parcourez l’historique via next_after_id. Le renvoi conserve l’identifiant initial.',
+      'Crea con url ed events e conserva subito secret. Invia la versione attuale per test, modifiche, rotazione, eliminazione e reinvio. Rileggi l’endpoint dopo il test. Segui next_after_id nella cronologia. Il reinvio mantiene lo stesso ID evento.'
+    ) }}</p>
+  </details>
+</section>

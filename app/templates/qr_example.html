@@ -1,0 +1,77 @@
+{% set pdf_url = '/qr-invoice/example.pdf?lang=' ~ lang %}
+{% set pdf_label = tr('Download sample PDF','Muster-PDF herunterladen','Télécharger l’exemple PDF','Scarica il PDF di esempio') %}
+<div class="qr-example">
+  <section class="qr-intro">
+    <p class="qr-kicker">{{ icon('qr-code',19) }} {{ tr('Swiss QR-bill','Schweizer QR-Rechnung','QR-facture suisse','Fattura QR svizzera') }}</p>
+    <h1>{{ tr('Create a Swiss QR invoice','QR-Rechnung erstellen','Créer une QR-facture','Crea una fattura QR') }}<span>.</span></h1>
+    <p class="qr-lead">{{ tr(
+      'Enter your business address, customer, services and IBAN. Joju adds the payment reference and QR payment slip to your PDF.',
+      'Gib deine Firmenadresse, den Kunden, die Leistungen und deine IBAN ein. Joju ergänzt die Zahlungsreferenz und den QR-Zahlteil im PDF.',
+      'Indiquez l’adresse de votre entreprise, votre client, vos prestations et votre IBAN. Joju ajoute la référence et la section paiement avec le code QR au PDF.',
+      'Inserisci indirizzo aziendale, cliente, prestazioni e IBAN. Joju aggiunge al PDF il riferimento e la sezione pagamento con il codice QR.'
+    ) }}</p>
+    <a class="btn primary" href="/free?lang={{ lang }}&amp;qr=1">{{ tr('Create a QR invoice','QR-Rechnung erstellen','Créer une QR-facture','Crea una fattura QR') }} {{ icon('arrow-right',18) }}</a>
+    <p class="qr-note">{{ tr('Free PDF. No sign-up. No invoice saved.','Gratis als PDF. Ohne Konto und ohne Speicherung.',
+          'PDF gratuit. Sans inscription ni enregistrement de la facture.','PDF gratuito. Senza registrazione né salvataggio della fattura.') }}</p>
+    <div class="qr-worked">
+      <h2>{{ tr('Sample invoice for a photographer','Musterrechnung für Fotografie','Exemple de facture pour un photographe','Esempio di fattura per un fotografo') }}</h2>
+      <p>{{ tr(
+        'Four hours of photography and two hours of retouching come to CHF 800.00. With CHF 64.80 in VAT, the QR code shows CHF 864.80.',
+        'Vier Stunden Fotografie und zwei Stunden Bildretusche kosten CHF 800.00. Mit CHF 64.80 MWST ergibt das CHF 864.80 im QR-Code.',
+        'Quatre heures de prise de vue et deux heures de retouche coûtent CHF 800,00. Avec CHF 64,80 de TVA, le code QR indique CHF 864,80.',
+        'Quattro ore di fotografia e due di fotoritocco costano CHF 800.00. Con CHF 64.80 di IVA, il codice QR indica CHF 864.80.'
+      ) }}</p>
+      <a href="{{ pdf_url }}" class="qr-link" download>{{ icon('download',17) }} {{ pdf_label }}</a>
+    </div>
+  </section>
+  <figure class="qr-figure">
+    <a class="qr-paper" href="{{ pdf_url }}" aria-label="{{ pdf_label }}" download>
+      <div aria-hidden="true">{{ sample|safe }}</div>
+    </a>
+    <figcaption>{{ tr('Sample only. Do not pay.','Musterrechnung. Nicht bezahlen.','Exemple uniquement. Ne pas payer.','Solo un esempio. Non pagare.') }}</figcaption>
+  </figure>
+</div>
+<section class="qr-accounts">
+  <h2>{{ tr('Which IBAN should I use?', 'Welche IBAN brauche ich?', 'Quel IBAN utiliser ?', 'Quale IBAN utilizzare?') }}</h2>
+  <div>
+    <h3>{{ tr('Standard IBAN','Normale IBAN','IBAN classique','IBAN ordinario') }}</h3>
+    <p>{{ tr(
+      'For a Swiss business with a regular CH or LI IBAN, Joju creates a creditor reference beginning with RF. Choose CHF or EUR.',
+      'Hat deine Schweizer Firma eine normale CH- oder LI-IBAN, erstellt Joju eine Gläubigerreferenz mit dem Kürzel RF. Wähle CHF oder EUR.',
+      'Avec un IBAN CH ou LI classique, votre entreprise suisse peut facturer en CHF ou en EUR. Joju crée une référence créancier commençant par RF.',
+      'Con un IBAN CH o LI ordinario la tua impresa svizzera può fatturare in CHF o EUR. Joju genera un riferimento del creditore che inizia con RF.'
+    ) }}</p>
+  </div>
+  <div>
+    <h3>QR-IBAN</h3>
+    <p>{{ tr(
+      'If your bank gave you a QR-IBAN, enter it under Payment details and select CHF. Joju generates a 27-digit QR reference from the invoice number.',
+      'Falls deine Bank dir eine QR-IBAN gegeben hat, trage sie unter Zahlungsdetails ein und wähle CHF. Joju erzeugt aus der Rechnungsnummer eine 27-stellige QR-Referenz.',
+      'Si votre banque vous a fourni un QR-IBAN, saisissez-le dans les coordonnées de paiement et choisissez CHF. Joju génère une référence QR de 27 chiffres à partir du numéro de facture.',
+      'Se la banca ti ha fornito un QR-IBAN, inseriscilo nei dati di pagamento e scegli CHF. Joju crea un riferimento QR di 27 cifre dal numero della fattura.'
+    ) }}</p>
+  </div>
+  <div>
+    <h3>{{ tr('Why is my IBAN rejected?', 'Warum wird meine IBAN abgelehnt?', 'Pourquoi mon IBAN est-il refusé ?', 'Perché il mio IBAN viene rifiutato?') }}</h3>
+    <p>{{ tr(
+      'Joju checks the IBAN check digits. Even a single changed digit can make the number invalid. Copy the entire IBAN from your banking app. A valid number alone cannot confirm the account holder.',
+      'Joju prüft die Prüfziffern der IBAN. Schon eine geänderte Ziffer kann sie ungültig machen. Kopiere die vollständige IBAN aus deinem E-Banking. Die Prüfung bestätigt nicht, wem das Konto gehört.',
+      'Joju vérifie les chiffres de contrôle de l’IBAN. Un seul chiffre modifié peut le rendre invalide. Copiez l’IBAN complet depuis votre banque en ligne. Le contrôle ne confirme pas l’identité du titulaire.',
+      'Joju verifica le cifre di controllo dell’IBAN. Basta cambiare una cifra per renderlo non valido. Copia l’IBAN completo dalla tua banca online. Il controllo non conferma chi sia il titolare.'
+    ) }}</p>
+  </div>
+  <div>
+    <h3>{{ tr('Can I reuse this invoice?', 'Wie erstelle ich die nächste Rechnung?', 'Comment réutiliser une facture ?', 'Come riutilizzo una fattura?') }}</h3>
+    <p>{{ tr(
+      'Download the PDF before leaving. The free editor saves no draft. For regular clients, create an account first to save items and duplicate invoices.',
+      'Lade das PDF vor dem Schliessen herunter. Ohne Konto bleibt kein Entwurf gespeichert. Für Stammkunden kannst du mit einem Konto Artikel speichern und Rechnungen duplizieren.',
+      'Téléchargez le PDF avant de quitter la page. Sans compte, aucun brouillon n’est conservé. Pour vos clients réguliers, créez un compte afin d’enregistrer vos articles et de dupliquer vos factures.',
+      'Scarica il PDF prima di uscire. Senza account non viene salvata alcuna bozza. Per i clienti abituali, crea un account per salvare gli articoli e duplicare le fatture.'
+    ) }}</p>
+    <a class="qr-link" href="/register?lang={{ lang }}">{{ tr('Create account','Konto erstellen','Créer un compte','Crea account') }} {{ icon('arrow-right',16) }}</a>
+  </div>
+  <nav>
+    <a class="qr-link" href="/vat-calculator?lang={{ lang }}">{{ tr('Calculate VAT','MWST berechnen','Calculer la TVA','Calcola l’IVA') }} {{ icon('arrow-right',16) }}</a>
+    <a class="qr-link" href="https://www.six-group.com/en/products-services/banking-services/payment-standardization/downloads-faq/faq.html">{{ tr('QR-bill FAQ from SIX','Fragen zur QR-Rechnung bei SIX','FAQ de SIX sur la QR-facture','Domande sulla fattura QR su SIX') }} {{ icon('arrow-up-right',16) }}</a>
+  </nav>
+</section>

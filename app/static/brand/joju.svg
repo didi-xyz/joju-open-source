@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 104" fill="#06463f">
+  <title>joju</title>
+  <path d="M22 29h18v39c0 23-14 34-31 34L1 85c14 0 21-5 21-18Z"/>
+  <path fill-rule="evenodd" d="M79 27a31 30 0 1 0 0 60 31 30 0 1 0 0-60M79 43a13 14 0 1 0 0 28 13 14 0 1 0 0-28"/>
+  <path d="M121 29h18v39c0 23-14 34-31 34l-8-17c14 0 21-5 21-18Z"/>
+  <path d="M148 29h18v29c0 8 4 13 11.5 13S189 66 189 58V29h18v30c0 17-11 28-29.5 28S148 76 148 59Z"/>
+  <g fill="#ff6544">
+    <circle cx="31" cy="12" r="10.5"/>
+    <circle cx="130" cy="12" r="10.5"/>
+  </g>
+</svg>

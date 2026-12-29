@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% set writable = role != 'viewer' %}
+{% set uploads = writable and not public_demo %}
+{% set export_label = tr('Export','Export','Exporter','Esporta') %}
+{% set unfiled = tr('Unfiled','Nicht zugeordnet','À classer','Da classificare') %}
+{% set merchant = tr('Merchant','Händler','Fournisseur','Fornitore') %}
+{% set category = tr('Category','Kategorie','Catégorie','Categoria') %}
+{% set total = tr('Total','Total','Total','Totale') %}
+{% set close = tr('Close','Schliessen') %}
+{% set month_label = tr('Month','Monat','Mois','Mese') %}
+{% set year_label = tr('Year','Jahr','Année','Anno') %}
+{% set employee_label = tr('Employee','Mitarbeiter','Collaborateur','Collaboratore') %}
+{% set uploaded_label = tr('Uploaded by','Hochgeladen von','Importé par','Caricato da') %}
+{% block title %}{{ tr('Receipts','Belege','Justificatifs','Giustificativi') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/receipts.css">{% endblock %}
+{% block workspace %}x-data="receiptShelf()" class-receipts{% endblock %}
+{% block actions %}
+<button class="btn" @click="openExport" :disabled="loading || !(counts.all || counts.archive)" aria-label="{{ export_label }}">{{ icon('download',16) }}<span class="rc-action-text">{{ export_label }}</span></button>
+{% if uploads %}
+<button class="btn rc-camera" @click="$refs.camera.click()" :disabled="working" aria-label="{{ tr('Take photo','Foto aufnehmen','Prendre une photo','Scatta foto') }}">{{ icon('camera',18) }}</button>
+<button class="btn primary" @click="$refs.upload.click()" :disabled="working">{{ icon('plus',17) }} {{ tr('Upload','Hochladen','Importer','Carica') }}</button>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="rc" x-cloak {% if uploads %}@dragover.prevent="drag=true" @dragleave.self="drag=false" @drop.prevent="drag=false;upload($event.dataTransfer.files)" :class="{drag}"{% endif %}>
+  {% if uploads %}
+  <input hidden x-ref="upload" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif" @change="upload($el.files);$el.value=''">
+  <input hidden x-ref="camera" type="file" accept="image/*" capture="environment" @change="upload($el.files);$el.value=''">
+  {% endif %}
+  <div class="rc-toolbar">
+    <nav class="rc-filters" aria-label="{{ tr('Folders','Ordner','Dossiers','Cartelle') }}">
+      {% for slug, title in [('all', tr('All','Alle','Tous','Tutti')),('unfiled',unfiled), ('archive',tr('Archive','Archiv','Archives','Archivio'))] %}
+      <button @click="choose('{{ slug }}')" :aria-pressed="folder==='{{ slug }}'" {% if slug == 'archive' %}x-show="counts.archive || folder==='archive'"{% endif %}>
+        {{ title }} <span x-text="counts.{{ slug }}||0"></span>
+      </button>
+      {% endfor %}
+    </nav>
+    {% if role in ('owner','viewer') %}
+    <select class="rc-worker" aria-label="{{ employee_label }}" x-show="uploaders.length>1"
+            :value="uploaderId" @change="chooseUploader($event.target.value)">
+      <option value="">{{ tr('All employees','Alle Mitarbeiter','Tous les collaborateurs','Tutti i collaboratori') }}</option>
+      <template x-for="person in uploaders" :key="person.id"><option :value="String(person.id)" x-text="uploaderName(person)"></option></template>
+    </select>
+    {% endif %}
+    <div class="rc-dates">
+      <select aria-label="{{ year_label }}" :value="year" @change="choose($event.target.value||'all')">
+        <option value="">{{ tr('All years','Alle Jahre','Toutes les années','Tutti gli anni') }}</option>
+        <template x-for="y in years" :key="y"><option :value="y" x-text="y+' ('+(counts[y]||0)+')'"></option></template>
+      </select>
+      <select aria-label="{{ month_label }}" :disabled="!year" :value="month" @change="choose($el.value ? year+'-'+$el.value : year)">
+        <option value="">{{ tr('All months','Alle Monate','Tous les mois','Tutti i mesi') }}</option>
+        {% for m in range(1,13) %}<option value="{{ '%02d'|format(m) }}">{{ months[m]|capitalize }}</option>{% endfor %}
+      </select>
+    </div>
+    <label class="rc-search">{{ icon('search',16) }}<input type="search" x-model="query" @input.debounce.220ms="refresh(1)" placeholder="{{ tr('Search receipts','Belege suchen','Rechercher','Cerca ricevute') }}" aria-label="{{ tr('Search receipts','Belege suchen','Rechercher','Cerca ricevute') }}"></label>
+  </div>
+  {% if writable %}
+  <div class="rc-process" role="status" x-show="working">{{ icon('scan-line',18) }} {{ tr('Reading receipts','Belege werden gelesen','Lecture en cours','Lettura in corso') }} <b x-text="progress"></b></div>
+  <div class="rc-summary" x-show="message" role="status">
+    <span x-text="message"></span>
+    <button class="text-btn" x-show="counts.unfiled" @click="choose('unfiled');message=''">{{ unfiled }} →</button>
+    <button class="icon-btn" aria-label="{{ close }}" @click="message=''">{{ icon('x',15) }}</button>
+  </div>
+  {% endif %}
+  <p x-show="error" class="rc-error" role="alert" x-text="error"></p>
+  <section class="rc-card">
+    <div x-show="!loading && !rows.length" class="rc-blank">
+      <div class="rc-illustration">{{ icon('receipt-text',36) }}</div>
+      <h2 x-text="counts.all || folder!=='all' || query || uploaderId ? tr('No matching receipts','Keine passenden Belege','Aucun justificatif trouvé','Nessun risultato') : tr('Your receipts, sorted by month','Deine Belege nach Monat','Vos justificatifs par mois','Giustificativi divisi per mese')"></h2>
+      {% if uploads %}
+      <p>{{ tr('Drop photos or PDFs here. joju reads each receipt and files it by purchase date. Anything unclear goes to Unfiled.',
+      'Fotos oder PDFs hier ablegen. joju ordnet Belege nach Kaufdatum. Unklare Belege findest du unter «Nicht zugeordnet».',
+      'Déposez vos photos ou PDF ici. joju les classe par date d’achat. Les cas incertains restent dans « À classer ».',
+      'Trascina qui foto o PDF. joju li archivia per data di acquisto. I casi dubbi restano in «Da classificare».') }}</p>
+      <button class="btn" @click="$refs.upload.click()" :disabled="working">{{ icon('upload',16) }} {{ tr('Choose files','Dateien auswählen','Choisir des fichiers','Scegli file') }}</button>
+      {% endif %}
+    </div>
+    <div x-show="loading && !rows.length" class="rc-blank">{{ tr('Loading…','Wird geladen…') }}</div>
+    <div x-show="rows.length">
+      <div class="rc-grid rc-head" aria-hidden="true"><span>{{ merchant }}</span><span>{{ tr('Purchase date','Kaufdatum','Date d’achat','Data acquisto') }}</span><span>{{ category }}</span><span>{{ total }}</span></div>
+      <template x-for="row in rows" :key="row.id">
+        <button class="rc-grid rc-row" @click="open(row)">
+          <span class="rc-party">
+            <span class="rc-kind"><span x-show="row.pdf">{{ icon('file-text',19) }}</span><span x-show="!row.pdf">{{ icon('image',19) }}</span></span>
+            <span><strong x-text="row.merchant || row.filename"></strong>
+              <small>{% if can('expenses') %}<span class="rc-linked" x-show="row.has_expense">{{ tr('Expense linked','Mit Ausgabe verknüpft','Dépense liée','Spesa collegata') }} · </span>{% endif %}<span x-text="row.merchant ? row.filename : row.pdf?'PDF':tr('Photo','Foto','Photo','Foto')"></span></small>
+            </span>
+          </span>
+          <span class="rc-when"><span x-text="row.day?formatDate(row.day):monthName(row.period)" x-show="row.day || row.period"></span><span class="rc-unfiled" x-show="!row.period">{{ unfiled }}</span></span>
+          <span class="rc-category" x-text="categories[row.category]"></span>
+          <strong class="rc-price" x-text="row.amount!=='' && row.currency?formatMoney(row.amount,row.currency):'—'"></strong>
+          {{ icon('chevron-right',16) }}
+        </button>
+      </template>
+    </div>
+    <div class="rc-pager" x-show="pages>1"><button class="btn" :disabled="page<=1" @click="refresh(page-1)">← {{ tr('Previous','Zurück','Précédent','Indietro') }}</button>
+      <span x-text="page+' / '+pages"></span><button class="btn" :disabled="page>=pages" @click="refresh(page+1)">{{ tr('Next','Weiter','Suivant','Avanti') }} →</button></div>
+  </section>
+  <footer class="rc-help">
+    {% if staff %}<span>{{ tr('Only your uploads are shown.','Du siehst nur deine eigenen Belege.','Seuls vos justificatifs sont visibles ici.','Qui vedi solo i tuoi giustificativi.') }}</span>{% endif %}
+    {% if public_demo %}
+    <span>{{ tr('Use the sample receipt. Create an account to upload your own.','Probiere den Beispielbeleg aus. Für eigene Belege brauchst du ein Konto.','Essayez le justificatif fourni. Créez un compte pour importer les vôtres.','Prova il giustificativo di esempio. Crea un account per caricare i tuoi.') }}</span>
+    {% elif writable %}
+    <div>{{ icon('scan-line',17) }}
+      <span x-text="cloud?'OpenAI':tr('Local OCR','Lokale Texterkennung','Lecture locale','Lettura locale')"></span>
+      <span>· PDF, JPG, HEIC, PNG, WebP · {{ max_mb }} MB</span>
+    </div>
+    {% if role=='owner' %}
+      <a class="text-btn" href="/receipt-inbox?lang={{ lang }}">{{ icon('mail',16) }}
+        {{ tr('Import by email','Per E-Mail importieren','Importer par e-mail','Importa via e-mail') }}
+      </a>
+    <details>
+      <summary>{{ tr('Recognition settings','Erkennung einstellen','Paramètres de lecture','Impostazioni lettura') }}</summary>
+      <p>{{ tr('Local recognition runs on the joju server. If enabled, joju sends images of the first three pages of each new receipt to OpenAI for extraction. Check results before booking.',
+      'Die lokale Erkennung läuft auf dem joju-Server. Wenn aktiviert, sendet joju Bilder der ersten drei Seiten jedes neuen Belegs an OpenAI. Vor dem Buchen prüfen.',
+      'La lecture locale se fait sur le serveur joju. Si l’option est activée, les images des trois premières pages sont envoyées à OpenAI. Vérifiez avant comptabilisation.',
+      'La lettura locale avviene sul server joju. Se attivata, invia le immagini delle prime tre pagine di ogni nuovo documento a OpenAI. Verifica prima di contabilizzare.') }}</p>
+      {% if ai_available or ai_active %}
+      <label><input type="checkbox" :checked="cloud" :disabled="working || saving" @change="toggleCloud($el)"> {{ tr('Use OpenAI for this company','OpenAI für diese Firma nutzen','Utiliser OpenAI pour cette entreprise','Usa OpenAI per questa azienda') }}</label>
+      {% else %}
+      <p>{{ tr('OpenAI is not configured on this server.','OpenAI ist auf diesem Server nicht eingerichtet.','OpenAI n’est pas configuré sur ce serveur.','OpenAI non è configurato sul server.') }}</p>
+      {% endif %}
+    </details>
+    {% endif %}
+    {% else %}<span>{{ tr('Read-only access · All years','Lesezugriff · Alle Jahre','Lecture seule · Toutes les années','Sola lettura · Tutti gli anni') }}</span>{% endif %}
+  </footer>
+  {% include 'receipts_dialogs.html' %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script id="receipt-settings" type="application/json">{{ dict(categories=categories,cloud=ai_active and ai_available,currency=profile.currency)|tojson }}</script>
+<script src="/static/receipts.js"></script>
+{% endblock %}

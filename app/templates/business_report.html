@@ -1,0 +1,117 @@
+{% set r = business %}
+{% set w = r.w %}
+<p class="rp-hint">{{ w.scope }}</p>
+{% if w.excluded in r.notes or w.forecast in r.notes %}
+  <p class="rp-hint rp-caution">{% if w.excluded in r.notes %}{{ w.excluded }} {% endif %}{% if w.forecast in r.notes %}{{ w.forecast }}{% endif %}</p>
+{% endif %}
+<section class="rp-block rp-business">
+  <dl class="rp-metrics">
+    {% for label, value in [(w.revenue, r.income.net), (w.cost, r.costs.net), (w.result, r.result)] %}
+    <div>
+      <dt>{{ label }}</dt>
+      <dd {% if loop.last and value < 0 %}class="rp-loss"{% endif %}><small>{{ currency }}</small> {{ money(value) }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+  <div class="rp-detail">
+    <section class="rp-chart">
+      <h2>{{ w.months }}</h2>
+      <div class="rp-scroll">
+        <table class="rp-totals">
+          <thead><tr><th>{{ w.month }}</th><th>{{ w.revenue }}</th><th>{{ w.cost }}</th><th>{{ w.result }}</th></tr></thead>
+          <tbody>
+            {% for m in r.months %}
+            <tr>
+              <td>{{ m.label }}</td><td>{{ money(m.income) }}</td><td>{{ money(m.costs) }}</td>
+              <td {% if m.result < 0 %}class="rp-loss"{% endif %}>{{ money(m.result) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="rp-payment">
+      <h2>{{ w.categories }}</h2>
+      {% for category, group in r.categories %}
+        <div class="rp-row"><span>{{ category }}</span><b>{{ money(group.net) }}</b></div>
+        <div class="rp-meter"><div style="width:{{ (group.net * 100 / r.costs.net)|round(2) if r.costs.net else 0 }}%"></div></div>
+      {% else %}
+        <p class="rp-hint">{{ tr('No expenses in this period.', 'Keine Ausgaben in diesem Zeitraum.', 'Aucune dépense sur cette période.', 'Nessuna spesa in questo periodo.') }}</p>
+      {% endfor %}
+    </section>
+  </div>
+  <details class="rp-basis">
+    <summary>{{ w.gross }} · {{ w.tax }} · {{ w.net }}</summary>
+    <div class="rp-scroll">
+      <table class="rp-totals">
+        <thead><tr><th>{{ w.amounts }}</th><th>{{ w.gross }}</th><th>{{ w.tax }}</th><th>{{ w.net }}</th></tr></thead>
+        <tbody>
+          {% for label, g in [(w.revenue, r.income), (w.cost, r.costs)] %}
+            <tr><td>{{ label }}</td><td>{{ money(g.gross) }}</td><td>{{ money(g.tax) }}</td><td>{{ money(g.net) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if r.taxes %}
+        <table class="rp-totals">
+          <thead><tr><th>{{ w.taxes }}</th><th>{{ w.rate }}</th><th>{{ w.tax }}</th></tr></thead>
+          <tbody>
+            {% for name, rate, value in r.taxes %}
+              <tr><td>{{ name }}</td><td>{{ rate }}%</td><td>{{ money(value) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </div>
+    <p>{% if w.included in r.notes %}{{ w.included }} {% endif %}{% if w.missing_vat in r.notes %}{{ w.missing_vat }} {% endif %}{{ w.notice }}</p>
+  </details>
+</section>
+<section class="rp-block rp-register rp-entries" id="entry-list">
+  <div class="rp-row"><h2>{{ w.entries }} · {{ currency }}</h2><small>{{ day(start) }} – {{ day(end) }}</small></div>
+  {% if rows %}
+    <table>
+      <thead>
+        <tr>
+          <th>{{ w.source }}</th><th>{{ w.description }}</th><th>{{ w.day }}</th><th>{{ w.category }}</th>
+          <th>{{ w.revenue }}</th><th>{{ w.cost }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in rows %}
+          <tr>
+            <td>{{ e.reference }}</td>
+            <td>{{ [e.description, e.party]|select|join(' · ') or e.category }}</td>
+            <td>{{ day(e.day) }}</td><td>{{ e.category }}</td>
+            <td><small>{{ w.revenue }}</small>{{ money(e.net) if e.income else '—' }}</td>
+            <td><small>{{ w.cost }}</small>{{ money(e.net) if not e.income else '—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if pages > 1 %}
+      <div class="rp-pages">
+        {% if page > 1 %}<a class="btn" href="{{ url_for('reports.statistics', view='business', start=start, end=end, currency=currency, workspace=session.organization_id, page=page-1) }}#entry-list">{{ icon('chevron-left',15) }} {{ tr('Previous','Zurück','Précédent','Indietro') }}</a>{% endif %}
+        <span>{{ page }} / {{ pages }}</span>
+        {% if page < pages %}<a class="btn" href="{{ url_for('reports.statistics', view='business', start=start, end=end, currency=currency, workspace=session.organization_id, page=page+1) }}#entry-list">{{ tr('Next','Weiter','Suivant','Avanti') }} {{ icon('chevron-right',15) }}</a>{% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="rp-no-entries">{{ tr('Try another currency or date range.', 'Andere Währung oder Zeitraum wählen.', 'Essayez une autre devise ou période.', 'Prova un’altra valuta o un altro periodo.') }}</p>
+  {% endif %}
+</section>
+<dialog aria-labelledby="rp-export-title" id="rp-dialog">
+  <form method="get" action="/statistics/business.pdf">
+    <header class="rp-row">
+      <h2 id="rp-export-title">{{ w.report }}</h2>
+      <button class="icon-btn" type="button" aria-label="{{ tr('Close','Schliessen','Fermer','Chiudi') }}">{{ icon('x') }}</button>
+    </header>
+    <p>{{ day(start) }} – {{ day(end) }} · {{ currency }}</p>
+    {% for key, value in [('start', start), ('end', end), ('currency', currency), ('workspace', session.organization_id)] %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    <div>{{ tr('The PDF summarises the period. Excel also includes every entry.', 'Das PDF fasst den Zeitraum zusammen. Excel enthält zusätzlich alle Positionen.', 'Le PDF résume la période. Excel comprend aussi toutes les écritures.', 'Il PDF riassume il periodo. Excel include anche tutti i movimenti.') }}</div>
+    <div class="rp-files">
+      <button class="btn" formaction="/statistics/business.xlsx">{{ icon('file-spreadsheet',16) }} Excel</button>
+      <button class="btn primary" formaction="/statistics/business.pdf">{{ icon('download',16) }} PDF</button>
+    </div>
+  </form>
+</dialog>

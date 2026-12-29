@@ -1,0 +1,42 @@
+<template x-if="dialog === 'reminder'">
+  <form class="mg-reminder-form" x-data="reminderForm(record.currency)" @submit.prevent="form.save()">
+    {{ ui.dialogHead('', "form.title + ' · ' + record.number") }}
+    <div class="mg-form mg-pad">
+      <div class="mg-between wide">
+        <strong x-text="record.customer?.name"></strong>
+        <span class="mg-caption">
+          {{ tr('Balance due','Offen','Solde dû','Saldo dovuto') }}
+          <strong x-text="formatMoney(form.balance, record.currency)"></strong>
+        </span>
+      </div>
+      <p class="mg-caption wide" x-show="record.billing?.reminder">{{ tr(
+        'Creating this reminder stops automatic reminders for this invoice.',
+        'Diese Mahnung beendet die automatischen Mahnungen für diese Rechnung.',
+        'Créer ce rappel arrête les rappels automatiques pour cette facture.',
+        'La creazione di questo sollecito interrompe i solleciti automatici per questa fattura.') }}</p>
+      <p class="mg-reminder-early wide" x-show="form.today <= form.previousDue">
+        {{ icon('clock-3') }}
+        <span>{{ tr('The customer still has until', 'Die Zahlungsfrist läuft noch bis zum', 'Le délai de paiement court encore jusqu’au', 'Il cliente ha ancora tempo fino al') }}
+          <strong x-text="formatDate(form.previousDue)"></strong>
+        </span>
+      </p>
+      {{ ui.field(tr('New due date', 'Neue Zahlungsfrist', 'Nouvelle échéance', 'Nuova scadenza'), 'due_date', 'date', none, 'required :min="form.today"') }}
+      <label class="mg-field">
+        <span>{{ tr('Optional fee','Optionale Gebühr','Frais facultatifs','Spese facoltative') }} (<span x-text="record.currency"></span>)</span>
+        <input x-model="form.fee" inputmode="decimal" maxlength="10" :pattern="pattern" :placeholder="formatAmount(0, record.currency)"
+               aria-describedby="fee-note">
+      </label>
+      <p id="fee-note" class="mg-caption wide">{{ tr('Only charge fees agreed with the customer.', 'Berechne nur mit dem Kunden vereinbarte Gebühren.', 'Ajoutez uniquement les frais convenus avec le client.', 'Aggiungi solo spese concordate con il cliente.') }}</p>
+      <label class="mg-field wide">
+        <span>{{ tr('Reminder text', 'Mahntext', 'Texte du rappel', 'Testo del sollecito') }}</span>
+        <textarea x-model="form.body" rows="6" maxlength="1600" required :lang="record.language"></textarea>
+      </label>
+      <div class="mg-between mg-reminder-total wide">
+        {{ tr('New balance due','Neu offen','Nouveau solde dû','Nuovo saldo dovuto') }}
+        <strong class="mg-amount" aria-live="polite" x-text="newBalance"></strong>
+      </div>
+      <p class="mg-caption wide">{{ tr('This creates a PDF. You choose when to send it.', 'Du erhältst ein PDF und versendest es selbst.', 'Vous obtenez un PDF à envoyer vous-même.', 'Ricevi un PDF da inviare quando vuoi.') }}</p>
+    </div>
+    {{ ui.dialogEnd(tr('Create reminder','Mahnung erstellen','Créer un rappel','Crea sollecito')) }}
+  </form>
+</template>

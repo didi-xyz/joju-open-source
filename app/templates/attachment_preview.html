@@ -1,0 +1,22 @@
+{# Use only the saved file metadata. Never send file data with a keystroke preview. #}
+<template x-for="file in {{ doc }}.attachments.filter(f => f.append_to_pdf)" :key="file.id">
+  <section class="attachment-pages" :data-file="file.id" :aria-label="file.name" tabindex="-1">
+    <template x-for="page in (file.page_count || 1)" :key="page">
+      <figure class="attachment-sheet">
+        <figcaption>
+          <span x-text="file.name" :title="file.name"></span>
+          <span x-text="page + ' / ' + (file.page_count || 1)"></span>
+        </figcaption>
+        <div class="attachment-image">
+          <img loading="lazy" decoding="async" width="210" height="297"
+               :alt="file.name + ' · ' + page"
+               @error="$el.hidden=true" @load="$el.hidden=false"
+               :src="'/api/invoices/' + {{ doc }}.id + '/attachments/' + file.id + '/preview/' + page + '?workspace=' + workspaceId">
+          <p role="status">{{ tr('Could not load this page.','Diese Seite konnte nicht geladen werden.','Impossible de charger cette page.','Impossibile caricare questa pagina.') }}
+            <a :href="file.url">{{ tr('Download attachment','Anhang herunterladen','Télécharger la pièce jointe','Scarica allegato') }}</a>
+          </p>
+        </div>
+      </figure>
+    </template>
+  </section>
+</template>

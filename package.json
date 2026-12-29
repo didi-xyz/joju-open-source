@@ -1,0 +1,22 @@
+{
+  "name": "joju-invoicing",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Swiss invoicing and business administration with Flask",
+  "scripts": {
+    "build": "node tools/assets.cjs && tailwindcss -i tools/tailwind.css -o app/static/styles.css --minify"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "@alpinejs/focus": "^3.17.6",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/source-serif-4": "^5.3.2",
+    "alpinejs": "^3.17.6",
+    "decimal.js": "^10.6.0",
+    "lucide": "^0.468.0",
+    "tailwindcss": "^3.4.19"
+  },
+  "private": true
+}

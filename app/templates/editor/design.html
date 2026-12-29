@@ -1,0 +1,71 @@
+<div class="design" x-show="tab==='design'">
+  <section class="field-block">
+    <h2>{{ tr('Template','Vorlage') }}</h2>
+    <div class="template-grid">
+      {% for style,name in [('swiss',tr('Swiss','Schweiz','Suisse','Svizzera')),('modern',tr('Modern','Modern')),('classic',tr('Classic','Klassisch'))] %}
+      <button class="template-card {{ style }}" @click="d.branding.template='{{ style }}'" :aria-pressed="d.branding.template==='{{ style }}'">
+        <div class="mini" :style="{'--accent':d.branding.accent}"><b></b><span></span><i></i><i></i><i></i><i></i></div>
+        <span>{{ name }}<span x-show="d.branding.template==='{{ style }}'">{{ icon('circle-check',17) }}</span></span>
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="field-block">
+    <h2>{{ tr('Accent color','Akzentfarbe') }}</h2>
+    <div class="swatches">
+      {% for color in brand_colors %}
+      <button style="background:{{ color }}" aria-label="{{ color }}" @click="d.branding.accent='{{ color }}'" :aria-pressed="d.branding.accent==='{{ color }}'"><span x-show="d.branding.accent==='{{ color }}'">{{ icon('check',16) }}</span></button>
+      {% endfor %}
+      <input type="color" aria-label="{{ tr('Custom color','Eigene Farbe') }}" x-model="d.branding.accent">
+      <input type="text" aria-label="{{ tr('Hex color','Hex-Farbe','Couleur hexadécimale','Colore esadecimale') }}" spellcheck="false" maxlength="7" :value="d.branding.accent"
+        @input="if(/^#?[0-9a-f]{6}$/i.test($el.value)) d.branding.accent='#'+$el.value.slice(-6).toLowerCase()" @blur="$el.value=d.branding.accent">
+    </div>
+    <div class="meta-fields">
+      <label class="field">{{ tr('Font','Schrift') }}<select x-model="d.branding.font"><option>Inter</option><option value="serif">Serif</option></select></label>
+      <label class="field">{{ tr('Size','Grösse') }}<select x-model.number="d.branding.font_size">{% for i in range(8,15) %}<option value="{{ i }}">{{ i }} pt</option>{% endfor %}</select></label>
+      <label class="field">{{ tr('Page size','Papier') }}<select x-model="d.branding.paper"><option>A4</option><option>Letter</option></select></label>
+    </div>
+  </section>
+  <section class="field-block">
+    <div class="section-title"><h2>Logo</h2>
+      <button class="text-btn" x-show="d.business.logo" :disabled="busy" @click="removeLogo()">{{ tr('Remove','Entfernen') }}</button>
+    </div>
+    <div class="file-row">
+      <div class="sender-brand" x-show="d.business.logo">
+        <img :src="d.business.logo||null" alt="" height="40">
+        <strong x-show="d.business.name" x-text="d.business.name"></strong>
+      </div>
+      {% if not public_demo %}
+      <label class="btn logo-input">{{ icon('image-plus',16) }} {{ tr('Upload logo','Logo hochladen','Importer un logo','Carica logo') }}
+        <input x-ref="logoPicker" aria-label="Logo" type="file" :disabled="busy" @change="logo($event.target)" accept="image/png,image/jpeg">
+      </label>
+      {% endif %}
+    </div>
+    <div class="pair-fields" x-show="d.business.logo">
+      <label class="field">{{ tr('Position','Position','Position','Posizione') }}
+        <select x-model="d.branding.logo_position">
+          <option value="left">{{ tr('Left','Links','À gauche','Sinistra') }}</option>
+          <option value="above">{{ tr('Left, extra spacing','Links mit Abstand','À gauche avec espace','A sinistra con spazio') }}</option>
+          <option value="right">{{ tr('Right','Rechts','À droite','Destra') }}</option>
+        </select>
+      </label>
+      <label class="field"><span>{{ tr('Logo width','Logobreite','Largeur du logo','Larghezza logo') }} · <span x-text="d.branding.logo_width"></span> mm</span>
+        <input type="range" min="10" max="55" x-model.number="d.branding.logo_width">
+      </label>
+    </div>
+  </section>
+  <section class="field-block">
+    <h2>{{ tr('Visible details','Sichtbare Details','Détails visibles','Dettagli visibili') }}</h2>
+    <label class="field">{{ tr('Footer','Fusszeile') }}<textarea x-model="d.branding.footer" maxlength="500" rows="2"></textarea></label>
+    <label class="check"><input type="checkbox" x-model="d.branding.show_description">{{ tr('Show item descriptions','Artikelbeschreibungen anzeigen') }}</label>
+    <label class="check"><input type="checkbox" x-model="d.branding.show_unit">{{ tr('Show units','Einheiten anzeigen','Afficher les unités','Mostra unità') }}</label>
+    <label class="check"><input type="checkbox" x-model="d.branding.show_tax">{{ tr('Show tax column','Steuerspalte anzeigen','Afficher la colonne TVA','Mostra colonna IVA') }}</label>
+    <label class="check"><input type="checkbox" x-model="d.branding.show_email">{{ tr('Show email addresses','E-Mail-Adressen anzeigen','Afficher les adresses e-mail','Mostra indirizzi e-mail') }}</label>
+    {% if not quote %}
+    <label class="check"><input type="checkbox" x-model="d.branding.show_payment">{{ tr('Show payment information','Zahlungsinformationen anzeigen') }}</label>
+    {% endif %}
+    {% if role=='owner' %}
+    <button class="btn" :disabled="busy" @click="saveBranding()">{{ icon('save',16) }} {{ tr('Save design and logo as defaults','Als Standarddesign speichern') }}</button>
+    {% endif %}
+  </section>
+</div>

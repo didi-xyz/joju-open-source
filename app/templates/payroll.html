@@ -1,0 +1,236 @@
+{% extends 'base.html' %}
+{% set employee_label = tr('Employee','Mitarbeiter','Employé','Dipendente') %}
+{% set add = tr('Add employee','Mitarbeiter erfassen','Ajouter un employé','Aggiungi dipendente') %}
+{% set employees_label = tr('Employees','Mitarbeiter','Employés','Dipendenti') %}
+{% set history = tr('History','Verlauf','Historique','Storico') %}
+{% set closed = tr('Issued','Erstellt','Établi','Emessa') %}
+{% set cancelled = tr('Voided','Storniert','Annulé','Annullata') %}
+{% set cancel = tr('Cancel','Abbrechen','Annuler','Annulla') %}
+{% set close = tr('Close','Schliessen','Fermer','Chiudi') %}
+{% set edit = tr('Edit employee','Mitarbeiter bearbeiten','Modifier l’employé','Modifica dipendente') %}
+{% set archive = tr('Archive','Archivieren','Archiver','Archivia') %}
+{% set restore = tr('Restore','Reaktivieren','Réactiver','Riattiva') %}
+{% set archived = tr('Archived','Archiviert','Archivés','Archiviati') %}
+{% set review = tr('Review','Prüfen','Vérifier','Verifica') %}
+{% set share = tr('Share','Teilen','Partager','Condividi') %}
+{% set gross = tr('Gross salary','Bruttolohn','Salaire brut','Salario lordo') %}
+{% set net = tr('Net salary','Nettolohn','Salaire net','Salario netto') %}
+{% set payout = tr('Amount payable','Auszahlung','Montant à verser','Importo da versare') %}
+{% set cost = tr('Employer cost','Arbeitgeberkosten','Coût employeur','Costo aziendale') %}
+{% set salary = tr('Monthly salary','Monatslohn','Salaire mensuel','Salario mensile') %}
+{% set hourly = tr('Hourly rate','Stundenlohn','Salaire horaire','Paga oraria') %}
+{% set worked = tr('Hours worked','Arbeitsstunden','Heures travaillées','Ore lavorate') %}
+{% set payslip = tr('Payslip','Abrechnung','Fiche','Cedolino') %}
+{% set create_pdf = tr('Create PDF','PDF erstellen','Créer le PDF','Crea PDF') %}
+{% set deductions = tr('Deductions','Abzüge','Retenues','Trattenute') %}
+{% set bonus = tr('One-off bonus','Einmaliger Bonus','Prime unique','Bonus una tantum') %}
+{% set extras_label = tr('Allowances & expenses','Zulagen & Spesen','Indemnités et frais','Indennità e spese') %}
+{% set allowances = tr('Family allowances','Familienzulagen','Allocations familiales','Assegni familiari') %}
+{% set reimbursement = tr('Expense reimbursement','Spesenvergütung','Remboursement de frais','Rimborso spese') %}
+{% set note = tr('Payslip note','Hinweis auf der Abrechnung','Note sur la fiche','Nota sulla busta paga') %}
+{% set reports = can('statistics') and can('expenses') %}
+{% set void = tr('Void payslip','Abrechnung stornieren','Annuler le décompte','Annulla busta paga') %}
+{% set delete_slip = tr('Delete payslip','Abrechnung löschen','Supprimer la fiche','Elimina busta paga') %}
+{% set period = tr('Payroll month','Lohnmonat','Mois de paie','Mese di paga') %}
+{% set retry = tr('Try again','Erneut versuchen','Réessayer','Riprova') %}
+{% set email = tr('Email address','E-Mail-Adresse','Adresse e-mail','Indirizzo email') %}
+
+{% macro name_tag(entry, extra) %}
+<span class="pr-avatar" aria-hidden="true" x-text="initials({{ entry }}.name)"></span>
+<span><b x-text="{{ entry }}.name"></b><small x-text="{{ extra }}"></small></span>
+{% endmacro %}
+{% macro downloads(slip) %}
+  <a class="btn small" :href="pdfUrl({{ slip }})" :aria-label="'PDF · ' + {{ slip }}.name + ' · ' + statementLabel({{ slip }})">
+    {{ icon('download',15) }}PDF
+  </a>
+  <button type="button" class="btn small" x-show="!{{ slip }}.voided" @click="openSharing({{ slip }})" :disabled="busy">
+    {{ icon('share-2',15) }}{{ share }}
+  </button>
+{% endmacro %}
+
+{% block title %}{{ tr('Payroll','Löhne','Salaires','Salari') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/payroll.css">{% endblock %}
+{% block workspace %}x-data="payroll('{{ month }}')" data-payroll{% endblock %}
+{% block actions %}
+  <button class="btn primary" @click="openEmployee()" x-cloak x-show="employees.length" :disabled="busy">{{ icon('plus',17) }}{{ add }}</button>
+{% endblock %}
+{% block content %}
+<div class="pr" x-cloak>
+  <div class="pr-error" role="alert" x-show="error" x-ref="error">
+    <span x-text="error"></span>
+    <button class="pr-link" @click="reload" :disabled="busy">{{ retry }}</button>
+  </div>
+  <p x-show="!ready && !error" role="status">{{ tr('Loading…','Wird geladen…') }}</p>
+  <section class="pr-card pr-empty" x-show="ready && !employees.length">
+    {{ icon('user-round-plus',26) }}
+    <h2>{{ tr('Add your first employee','Ersten Mitarbeiter erfassen','Ajoutez votre premier employé','Aggiungi il primo dipendente') }}</h2>
+    <p>{{ tr('Enter a name and monthly salary or hourly rate. Then choose a period and download the payslip.',
+      'Erfasse Name und Monats- oder Stundenlohn. Wähle danach den Zeitraum und lade die Abrechnung herunter.',
+      'Indiquez le nom et le salaire mensuel ou horaire. Choisissez ensuite la période et téléchargez la fiche.',
+      'Inserisci il nome e il salario mensile o orario. Scegli il periodo e scarica il cedolino.') }}</p>
+    <template x-if="ready && !employees.length">
+      <button class="btn primary" type="button" @click="openEmployee()" :disabled="busy">{{ icon('plus',16) }}{{ add }}</button>
+    </template>
+  </section>
+  <div x-show="ready && employees.length" :aria-busy="busy">
+    <div class="pr-tabs" role="group" aria-label="{{ self.title() }}">
+      {% for tab, glyph, label in [
+        ('generator','file-text',payslip),
+        ('employees','users-round',employees_label),
+        ('month','calendar-days',tr('Month','Monat','Mois','Mese')),
+        ('history','history',history)] %}
+      <button :aria-pressed="tab === '{{ tab }}'" type="button" @click="switchTab('{{ tab }}')" :disabled="busy">{{ icon(glyph,16) }}{{ label }}</button>
+      {% endfor %}
+    </div>
+
+    {% include 'payroll_generator.html' %}
+    <section class="pr-card" x-show="tab === 'month'">
+      <div class="pr-tools">
+        <div class="pr-month">
+          <button class="icon-btn" :disabled="busy || currentIndex <= 0" @click="changeMonth(periods[currentIndex-1])"
+                  aria-label="{{ tr('Previous month','Vormonat','Mois précédent','Mese precedente') }}">{{ icon('chevron-left',18) }}</button>
+          <select aria-label="{{ period }}" :disabled="busy" x-ref="month" @change="changeMonth($event.target.value)">
+            <template x-for="p in periods" :key="p">
+              <option :value="p" :selected="p === month" x-text="monthName(p)"></option>
+            </template>
+          </select>
+          <button class="icon-btn" :disabled="busy || currentIndex >= periods.length-1" @click="changeMonth(periods[currentIndex+1])"
+                  aria-label="{{ tr('Next month','Folgemonat','Mois suivant','Mese successivo') }}">{{ icon('chevron-right',18) }}</button>
+        </div>
+        <div class="pr-actions">
+          <span class="pr-caption" role="status" x-show="monthly.length">{{ closed }} · <b x-text="issued.length + ' / ' + monthly.length"></b></span>
+          <a class="btn" x-show="issued.length && issued.length <= 100" :href="scopedUrl('/payroll/export.zip?month=' + month)">{{ icon('download',16) }}{{ tr('Payslips ZIP','Abrechnungen ZIP','Fiches ZIP','Buste paga ZIP') }}</a>
+          <button class="btn primary" :disabled="busy" x-show="pending.length>1" @click="openReview(pending)">
+            {{ tr('Review payroll','Lohnlauf prüfen','Vérifier les salaires','Verifica salari') }}<span x-text="'(' + pending.length + ')'"></span>
+          </button>
+        </div>
+      </div>
+      <div class="pr-totals" x-show="issued.length">
+        {% for key,label in [('gross',gross),('payout',payout),('cost',cost)] %}
+        <div>
+          {% if key == 'cost' and reports %}
+          <a class="pr-link" :href="reportUrl" title="{{ tr('Monthly report','Monatsbericht','Rapport mensuel','Report mensile') }}">{{ label }} {{ icon('arrow-up-right',13) }}</a>
+          {% else %}<small>{{ label }}</small>{% endif %}
+          <strong x-text="total(issued, '{{ key }}')"></strong>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="pr-empty pr-caption" x-show="!monthly.length">{{ tr('No employees active this month.','In diesem Monat sind keine Mitarbeiter aktiv.','Aucun employé actif ce mois-ci.','Nessun dipendente attivo questo mese.') }}</p>
+      <div class="pr-table pr-payroll">
+        <template x-for="item in monthly" :key="item.employee.id">
+          <div class="pr-row">
+            <button class="pr-person" @click="showHistory(item.employee.id)" :disabled="busy" :title="'{{ history }}'">
+              {{ name_tag('(item.slip || item.employee)', "identity(item.slip || item.employee)") }}
+            </button>
+            <div class="pr-value">
+              <small x-text="item.slip ? '{{ payout }}' : item.employee.pay_type === 'hourly' ? '{{ hourly }}' : '{{ salary }}'"></small>
+              <strong x-text="formatMoney(item.slip ? item.slip.payout : item.employee.pay_type === 'hourly' ? item.employee.hourly_rate : item.employee.salary)"></strong>
+            </div>
+            <div class="pr-actions">
+              <template x-if="item.slip">
+                <div class="pr-actions">
+                  <span class="pr-status good">{{ icon('check',13) }}{{ closed }}</span>
+                  {{ downloads('item.slip') }}
+                </div>
+              </template>
+              <template x-if="!item.slip && item.employee.pay_type !== 'hourly'">
+                <button type="button" class="btn" @click="openReview([item.employee])" :disabled="busy">{{ review }} {{ icon('arrow-right',15) }}</button>
+              </template>
+              <template x-if="!item.slip && item.employee.pay_type === 'hourly'">
+                <button type="button" class="btn" @click="selectEmployee(item.employee)" :disabled="busy">{{ worked }} {{ icon('arrow-right',15) }}</button>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+      <footer class="pr-foot" x-show="issued.length">
+        <span class="pr-caption">{{ tr('Totals include issued payslips only.','Die Summen enthalten nur erstellte Abrechnungen.','Les totaux incluent uniquement les fiches établies.','I totali includono solo le buste paga emesse.') }}</span>
+        {% if reports %}<a class="pr-link" :href="reportUrl">{{ tr('Business report','Geschäftsbericht','Rapport d’activité','Rapporto aziendale') }} {{ icon('arrow-up-right',14) }}</a>{% endif %}
+      </footer>
+    </section>
+
+    <section class="pr-card" x-show="tab === 'employees'">
+      <div class="pr-tools pr-filter">
+        <input type="search" x-model="search" aria-label="{{ tr('Search employees','Mitarbeiter suchen','Rechercher un employé','Cerca un dipendente') }}"
+               placeholder="{{ tr('Name or employee number','Name oder Personalnummer','Nom ou matricule','Nome o matricola') }}">
+        <label class="pr-check" x-show="employees.some(e => e.archived)">
+          <input type="checkbox" x-model="showArchived">{{ tr('Show archived','Archivierte anzeigen','Afficher les archives','Mostra archiviati') }}
+        </label>
+      </div>
+      <p class="pr-empty pr-caption" x-show="!directory.length">{{ tr('No employees to display.','Keine Mitarbeiter gefunden.','Aucun employé à afficher.','Nessun dipendente da visualizzare.') }}</p>
+      <div class="pr-table">
+        <template x-for="staff in directory" :key="staff.id">
+          <div class="pr-row">
+            <button class="pr-person" @click="openEmployee(staff)" :disabled="busy" :title="'{{ edit }}'">
+              {{ name_tag('staff', 'identity(staff)') }}
+            </button>
+            <span x-show="staff.archived" class="pr-status">{{ archived }}</span>
+            <div class="pr-value">
+              <small x-text="staff.pay_type === 'hourly' ? '{{ hourly }}' : '{{ salary }}'"></small>
+              <strong x-text="formatMoney(staff.pay_type === 'hourly' ? staff.hourly_rate : staff.salary)"></strong>
+            </div>
+            <div class="pr-actions">
+              <button type="button" class="btn small" :disabled="busy" @click="selectEmployee(staff)">{{ icon('file-text',15) }}{{ payslip }}</button>
+              <button class="btn small" :disabled="busy" @click="showHistory(staff.id)">{{ icon('history',15) }}{{ history }}</button>
+              <button class="icon-btn" :aria-label="'{{ edit }} · ' + staff.name" :disabled="busy" @click="openEmployee(staff)">{{ icon('pencil',16) }}</button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <section class="pr-card" x-show="tab === 'history'">
+      <div class="pr-tools pr-filter">
+        <select x-ref="history" aria-label="{{ employee_label }}" :disabled="busy" @change="showHistory(Number($event.target.value))">
+          <template x-for="person in employees" :key="person.id">
+            <option :value="person.id" :selected="person.id === historyId" x-text="[person.name,person.number].filter(Boolean).join(' · ')"></option>
+          </template>
+        </select>
+        <div class="pr-actions pr-history-tools">
+          <button class="pr-link" aria-label="{{ edit }}" :disabled="busy" @click="openEmployee(employees.find(e=>e.id===historyId))">
+            {{ icon('pencil',14) }} <span class="pr-edit-label">{{ edit }}</span><span class="pr-edit-short">{{ tr('Edit','Bearbeiten','Modifier','Modifica') }}</span>
+          </button>
+          <button class="pr-link pr-delete" x-show="removable.length > 1" :disabled="busy" @click="openDelete()">
+            {{ icon('trash-2',15) }} {{ tr('Clear history','Verlauf leeren','Effacer l’historique','Cancella storico') }} (<span x-text="removable.length"></span>)
+          </button>
+        </div>
+      </div>
+      <p class="pr-empty pr-caption" x-show="!slips.length && !busy">{{ tr('No payslips issued yet.','Noch keine Abrechnungen erstellt.','Aucune fiche de salaire établie.','Nessuna busta paga emessa.') }}</p>
+      <div class="pr-table">
+        <template x-for="slip in slips" :key="(slip.generated?'pdf-':'booked-') + slip.id">
+          <div class="pr-row pr-history">
+            <div class="pr-title">
+              <b x-text="statementLabel(slip)"></b>
+              <small x-text="slip.name + ' · ' + formatDate(slip.created_at)"></small>
+              <small x-show="slip.voided" x-text="slip.reason"></small>
+            </div>
+            <template x-if="slip.voided"><span class="pr-status void">{{ cancelled }}</span></template>
+            <template x-if="slip.generated"><span class="pr-status">{{ tr('PDF only','Nur PDF','PDF seul','Solo PDF') }}</span></template>
+            <template x-if="!slip.generated && !slip.voided"><span class="pr-status good">{{ tr('Recorded','Verbucht','Comptabilisée','Registrato') }}</span></template>
+            <div class="pr-value"><small>{{ gross }}</small><strong x-text="formatMoney(slip.gross)"></strong></div>
+            <div class="pr-value"><small>{{ payout }}</small><strong x-text="formatMoney(slip.payout)"></strong></div>
+            <div class="pr-actions">
+              {{ downloads('slip') }}
+              <button x-show="slip.generated" type="button" class="btn small" :disabled="busy" @click="reuse(slip)">{{ icon('copy',14) }}{{ tr('Reuse','Übernehmen','Réutiliser','Riutilizza') }}</button>
+              <button x-show="!slip.generated && !slip.voided" class="btn small" :disabled="busy" title="{{ void }}"
+                      :aria-label="'{{ void }} · ' + monthName(slip.month)" @click="openVoid(slip)">
+                {{ icon('ban',15) }}{{ tr('Void','Stornieren','Annuler','Annulla') }}
+              </button>
+              <template x-if="slip.can_delete">
+                <button type="button" class="icon-btn pr-delete" :disabled="busy" title="{{ delete_slip }}"
+                        :aria-label="'{{ delete_slip }} · ' + statementLabel(slip)" @click="openDelete(slip)">{{ icon('trash-2',16) }}</button>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+  </div>
+  {% include 'payroll_dialogs.html' %}
+  {% include 'payroll_delete.html' %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="payroll-config">{{ {'rules':rules, 'defaults':initial_rules, 'monthly':request.args.get('month') is not none, 'direct':payroll_email|default(false)}|tojson }}</script>
+<script src="/static/payroll.js"></script>
+{% endblock %}

@@ -1,0 +1,270 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'settings' %}
+{% block workspace %}data-settings{% endblock %}
+{% block title %}{{ tr('Settings', 'Einstellungen') }}{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  <script src="/static/item-taxes.js"></script>
+{% endblock %}
+{% block body %}
+  {% macro document_numbers(quote=false) %}
+    {% set prefix = 'quote_prefix' if quote else 'prefix' %}
+    {% set number = 'quote_next_number' if quote else 'next_number' %}
+    <div class="mg-form mg-three mg-numbering">
+      {{ ui.field(tr('Quote prefix (optional)', 'Angebotspräfix (optional)', 'Préfixe des devis (facultatif)', 'Prefisso preventivi (facoltativo)') if quote else tr('Invoice prefix (optional)', 'Rechnungspräfix (optional)', 'Préfixe des factures (facultatif)', 'Prefisso fatture (facoltativo)'),
+                  prefix, max=24, base='record', extra='autocapitalize="characters" spellcheck="false"') }}
+      <label class="mg-field">
+        <span>{{ tr('Next quote number', 'Nächste Angebotsnummer', 'Prochain numéro de devis', 'Prossimo numero di preventivo') if quote else tr('Next invoice number', 'Nächste Rechnungsnummer', 'Prochain numéro de facture', 'Prossimo numero di fattura') }}</span>
+        <input type="number" x-model="record.{{ number }}" :min="initialNumbers.{{ number }}" :max="Math.max(999999999, initialNumbers.{{ number }})" required inputmode="numeric">
+      </label>
+      {{ ui.field(tr('Validity (days)', 'Gültigkeit (Tage)', 'Validité (jours)', 'Validità (giorni)') if quote else tr('Payment terms (days)', 'Zahlungsfrist (Tage)'),
+                  'quote_terms' if quote else 'terms', type='number', max=none,
+                  extra='min="0" max="3650" required inputmode="numeric"', base='record') }}
+      <div class="mg-caption wide" aria-live="polite">
+        {{ tr('Next quote', 'Nächstes Angebot', 'Prochain devis', 'Prossimo preventivo') if quote else tr('Next invoice', 'Nächste Rechnung', 'Prochaine facture', 'Prossima fattura') }}
+        <strong x-text="exampleNumber(record.{{ prefix }}, record.{{ number }})"></strong>
+        <span x-show="Number(record.{{ number }}) > initialNumbers.{{ number }}"> · {{ tr('Skipped numbers cannot be reused.', 'Übersprungene Nummern können nicht mehr verwendet werden.', 'Les numéros sautés ne pourront plus être utilisés.', 'I numeri saltati non potranno più essere utilizzati.') }}</span>
+      </div>
+    </div>
+  {% endmacro %}
+  <template x-if="record">
+    <div class="mg-stack mg-settings">
+      <nav class="mg-tabs" aria-label="{{ tr('Settings sections', 'Einstellungsbereiche') }}">
+        {% for key, label in [
+          ('business', tr('Business profile', 'Firmenprofil')), ('billing', tr('Invoicing', 'Rechnungen')),
+          ('quotes', tr('Quotes', 'Angebote')),
+          ('branding', tr('Branding', 'Gestaltung')), ('taxes', tr('Tax rates', 'Steuersätze'))] %}
+          <a href="#{{ key }}" :aria-current="tab === '{{ key }}' ? 'page' : null">{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% if role == 'owner' and not public_demo %}
+        <nav class="mg-admin-settings" aria-label="{{ tr('Administration','Verwaltung','Administration','Amministrazione') }}">
+          <a href="/settings/email">{{ icon('mail',15) }} {{ tr('Email','E-Mail','E-mail','E-mail') }}</a>
+          <a href="/settings/access">{{ icon('users',15) }} {{ tr('Team & access','Team & Zugriff','Équipe et accès','Team e accessi') }}</a>
+          <a href="/automations">{{ icon('workflow',15) }} {{ tr('Automations','Automatisierungen','Automatisations','Automazioni') }}</a>
+          <a href="/settings/api">{{ icon('key-round',15) }} {{ tr('API keys','API-Schlüssel','Clés API','Chiavi API') }}</a>
+          {% if account_enabled %}<a href="/account">{{ icon('user-round',15) }} {{ tr('Account & data','Konto & Daten','Compte et données','Account e dati') }}</a>{% endif %}
+        </nav>
+      {% endif %}
+      {% if role != 'owner' %}<p class="mg-notice">{{ tr('Only the account owner can change these settings.', 'Nur der Kontoinhaber kann diese Einstellungen ändern.') }}</p>{% endif %}
+      <form class="mg-stack" @submit.prevent="saveProfile()" @input="changed = true"
+            @invalid.capture="revealField($event)" x-show="tab !== 'taxes'">
+        <fieldset class="mg-stack" {% if role != 'owner' %}disabled{% else %}:disabled="busy"{% endif %}>
+          <section class="mg-card" x-show="tab === 'business'" data-tab="business">
+            <div class="mg-pad mg-stack">
+              <div class="mg-form mg-three">
+                <label class="mg-field">
+                  <span>{{ tr('Language', 'Sprache') }}</span>
+                  <select x-model="record.language">
+                    {% for key, name in languages.items() %}<option value="{{ key }}" lang="{{ key }}">{{ name }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label class="mg-field">
+                  <span>{{ tr('Currency', 'Währung') }}</span>
+                  <select x-model="record.currency">
+                    {% for code in currencies %}<option>{{ code }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label class="mg-field">
+                  <span>{{ tr('Date format', 'Datumsformat', 'Format de date', 'Formato data') }}</span>
+                  <select x-model="record.date_format">
+                    {% for key, label in date_formats.items() %}<option value="{{ key }}" x-text="formatDate(new Date().getFullYear()+'-12-31','{{ key }}')">{{ label }}</option>{% endfor %}
+                  </select>
+                </label>
+              </div>
+              <hr class="mg-rule">
+              {% if not public_demo %}
+              <div class="mg-line mg-upload">
+                <div class="mg-logo">
+                  <template x-if="record.logo"><img :src="record.logo" alt="{{ tr('Company logo', 'Firmenlogo') }}"></template>
+                  <span x-show="!record.logo">{{ icon('image') }}</span>
+                </div>
+                <div>
+                  <div class="mg-actions">
+                    <input hidden x-ref="upload" type="file" accept="image/png,image/jpeg" @change="uploadLogo($el)" aria-label="{{ tr('Company logo', 'Firmenlogo') }}">
+                    <button type="button" class="mg-btn mini" @click="$refs.upload.click()">{{ icon('upload') }} {{ tr('Upload logo', 'Logo hochladen') }}</button>
+                    <button type="button" class="mg-link mg-red" x-show="record.logo" @click="record.logo = ''; changed = true">{{ tr('Remove', 'Entfernen') }}</button>
+                  </div>
+                  <p class="mg-caption mg-space">{{ tr('PNG or JPG, up to 2 MB', 'PNG oder JPG, bis 2 MB') }}</p>
+                </div>
+              </div>
+              {% endif %}
+              <div class="mg-form">
+                {{ ui.field(tr('Company name', 'Firmenname'), 'name', extra='required autocomplete="organization"', base='record') }}
+                {{ ui.field(tr('Website', 'Website'), 'website', max=300, base='record',
+                            extra='inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false"') }}
+                {{ ui.field(tr('Email', 'E-Mail'), 'email', 'email', 254, extra='autocomplete="email"', base='record') }}
+                {{ ui.field(tr('Phone', 'Telefon'), 'phone', 'tel', 60, extra='autocomplete="tel"', base='record') }}
+                {{ ui.field(tr('Street and number', 'Strasse und Hausnummer'), 'address', 'textarea', 500,
+                            extra='autocomplete="street-address"', base='record', class='wide') }}
+                <div class="wide mg-address">
+                  {{ ui.field(tr('Postal code', 'PLZ'), 'postal_code', max=24, extra='autocomplete="postal-code"', base='record') }}
+                  {{ ui.field(tr('City', 'Ort'), 'city', max=140, extra='autocomplete="address-level2"', base='record') }}
+                  {% import 'country.html' as country with context %}
+                  {% set country_label = tr('Country','Land','Pays','Paese') %}
+                  <label class="mg-field"><span>{{ country_label }}</span>
+                    <select x-model="record.country" required autocomplete="country" aria-label="{{ country_label }}" @change="if($el.value!=='CH') record.branding.swiss_qr=false">
+                      {{ country.options() }}
+                    </select>
+                  </label>
+                </div>
+                {{ ui.field(tr('Registration number', 'Handelsregisternummer', 'N° du registre du commerce', 'N. di registro di commercio'),
+                            'registration', base='record', extra='spellcheck="false"') }}
+                {{ ui.field(tr('VAT / tax ID', 'MWST- oder Steuernummer', 'N° de TVA ou numéro fiscal', 'Partita IVA o codice fiscale'),
+                            'tax_id', max=100, base='record', extra='spellcheck="false"') }}
+              </div>
+            </div>
+          </section>
+          <section class="mg-card" x-show="tab === 'billing'" data-tab="billing">
+            <div class="mg-pad mg-stack">
+              {{ document_numbers() }}
+              <hr class="mg-rule">
+              <h2>{{ tr('Bank details', 'Bankverbindung') }}</h2>
+              <div class="mg-form">
+                {{ ui.field(tr('Bank name', 'Bankname'), 'bank', base='record', class='wide') }}
+                {{ ui.field('IBAN', 'iban', base='record') }}
+                {{ ui.field('BIC / SWIFT', 'bic', base='record') }}
+                <template x-if="/^(CH|LI)\d{2}3[01]\d{3}/i.test((record.iban || '').replace(/\s/g, ''))">
+                  <div class="wide mg-stack">
+                    {{ ui.field(tr('Statement IBAN','Kontoauszug-IBAN','IBAN du relevé','IBAN dell’estratto conto'), 'statement_iban', base='record') }}
+                    <small>{{ tr('For bank reconciliation, enter the regular IBAN linked to this QR-IBAN.',
+                      'Für den Bankabgleich gib die reguläre IBAN ein, die zu dieser QR-IBAN gehört.',
+                      'Pour le rapprochement, indiquez l’IBAN ordinaire lié à ce QR-IBAN.',
+                      'Per la riconciliazione inserisci l’IBAN ordinario associato a questo QR-IBAN.') }}</small>
+                  </div>
+                </template>
+                <template x-if="record.country === 'CH'">
+                  <div class="wide mg-stack">
+                    <label class="mg-line"><input type="checkbox" x-model="record.branding.swiss_qr"> {{ tr('Include a Swiss QR-bill', 'Schweizer QR-Rechnung hinzufügen') }}</label>
+                    <p class="mg-notice" x-show="record.branding.swiss_qr">
+                      {{ tr(
+                        'Use A4 and your full business address. Joju adds an RF reference for a standard CH/LI IBAN (CHF or EUR) or a QR reference for a QR-IBAN (CHF only).',
+                        'Verwende A4 und deine vollständige Firmenadresse. Joju ergänzt bei einer normalen CH/LI-IBAN eine RF-Referenz (CHF oder EUR), bei einer QR-IBAN eine QR-Referenz (nur CHF).',
+                        'Utilisez le format A4 et l’adresse complète de votre entreprise. Joju ajoute une référence RF pour un IBAN CH/LI classique (CHF ou EUR) ou une référence QR pour un QR-IBAN (CHF uniquement).',
+                        'Usa il formato A4 e l’indirizzo completo della tua azienda. Joju aggiunge un riferimento RF per un IBAN CH/LI ordinario (CHF o EUR) o un riferimento QR per un QR-IBAN (solo CHF).'
+                      ) }}
+                    </p>
+                  </div>
+                </template>
+              </div>
+              <details class="mg-more" open>
+                <summary>{{ tr('Payment instructions, notes and terms', 'Zahlungshinweise, Anmerkungen und Bedingungen') }} {{ icon('chevron-down') }}</summary>
+                <div class="mg-form">
+                  {{ ui.field(tr('Payment instructions', 'Zahlungshinweise'), 'payment_instructions', 'textarea', 5000, base='record', class='wide') }}
+                  {{ ui.field(tr('Notes', 'Anmerkungen'), 'notes', 'textarea', 10000, base='record', class='wide') }}
+                  {{ ui.field(tr('Terms and conditions', 'Geschäftsbedingungen'), 'conditions', 'textarea', 10000, base='record', class='wide') }}
+                </div>
+              </details>
+            </div>
+          </section>
+          <section class="mg-card" x-show="tab === 'quotes'" data-tab="quotes">
+            <div class="mg-pad mg-stack">
+              {{ document_numbers(quote=true) }}
+              <hr class="mg-rule">
+              {{ ui.field(tr('Quote notes', 'Hinweise zum Angebot', 'Notes du devis', 'Note del preventivo'), 'quote_notes', 'textarea', 10000, base='record') }}
+              {{ ui.field(tr('Quote terms and conditions', 'Angebotsbedingungen', 'Conditions du devis', 'Condizioni del preventivo'), 'quote_conditions', 'textarea', 10000, base='record') }}
+            </div>
+          </section>
+          <section class="mg-card" x-show="tab === 'branding'" data-tab="branding">
+            <div class="mg-pad mg-form">
+              <label class="mg-field">
+                <span>{{ tr('Template', 'Vorlage') }}</span>
+                <select x-model="record.branding.template">
+                  <option value="modern">{{ tr('Modern', 'Modern', 'Moderne', 'Moderno') }}</option>
+                  <option value="classic">{{ tr('Classic', 'Klassisch') }}</option>
+                  <option value="swiss">{{ tr('Swiss', 'Schweiz', 'Suisse', 'Svizzero') }}</option>
+                </select>
+              </label>
+              <label class="mg-field">
+                <span>{{ tr('Paper size', 'Papierformat') }}</span>
+                <select x-model="record.branding.paper">
+                  <option>A4</option><option value="Letter">US Letter</option>
+                </select>
+              </label>
+              <label class="mg-field">
+                <span>{{ tr('Font', 'Schriftart') }}</span>
+                <select x-model="record.branding.font">
+                  <option>Inter</option><option value="serif">{{ tr('Serif', 'Serifenschrift') }}</option>
+                </select>
+              </label>
+              {{ ui.field(tr('Font size (pt)', 'Schriftgrösse (pt)'), 'font_size', 'number', none, 'required min="8" max="14"', base='record.branding') }}
+              <label class="mg-field">
+                <span>{{ tr('Logo position', 'Logoposition', 'Position du logo', 'Posizione logo') }}</span>
+                <select x-model="record.branding.logo_position">
+                  <option value="left">{{ tr('Left', 'Links', 'À gauche', 'A sinistra') }}</option>
+                  <option value="above">{{ tr('Left, extra spacing', 'Links mit Abstand', 'À gauche avec espace', 'A sinistra con spazio') }}</option>
+                  <option value="right">{{ tr('Right', 'Rechts', 'À droite', 'A destra') }}</option>
+                </select>
+              </label>
+              {{ ui.field(tr('Logo width (mm)', 'Logobreite (mm)', 'Largeur du logo (mm)', 'Larghezza logo (mm)'), 'logo_width', 'number', none, 'required min="10" max="55"', base='record.branding') }}
+              <div class="mg-field wide">
+                <span>{{ tr('Accent color', 'Akzentfarbe') }}</span>
+                <div class="mg-actions">
+                  {% for hex in brand_colors %}
+                    <button type="button" class="mg-swatch" style="background:{{ hex }}" aria-label="{{ hex }}"
+                            :aria-pressed="record.branding.accent === '{{ hex }}'" @click="record.branding.accent = '{{ hex }}'; changed = true"></button>
+                  {% endfor %}
+                  <input type="color" aria-label="{{ tr('Choose color', 'Farbe auswählen') }}" x-model="record.branding.accent">
+                  <input type="text" class="mg-hex" aria-label="{{ tr('Hex color', 'Hex-Farbwert') }}" pattern="#[0-9a-fA-F]{6}" x-model="record.branding.accent" maxlength="7" required>
+                </div>
+              </div>
+              {{ ui.field(tr('Footer', 'Fusszeile'), 'footer', 'textarea', 500, base='record.branding', class='wide') }}
+              <details class="mg-more wide" open>
+                <summary>{{ tr('Visible fields', 'Sichtbare Felder', 'Champs visibles', 'Campi visibili') }} {{ icon('chevron-down') }}</summary>
+                <div class="mg-form">
+                  {% for key, label in [('show_description', tr('Description', 'Beschreibung')),
+                                        ('show_email', tr('Email', 'E-Mail')),
+                                        ('show_tax', tr('Tax', 'Steuer')),
+                                        ('show_unit', tr('Unit', 'Einheit')),
+                                        ('show_payment', tr('Payment details', 'Zahlungsdetails'))] %}
+                    <label class="mg-line"><input type="checkbox" x-model="record.branding.{{ key }}"> {{ label }}</label>
+                  {% endfor %}
+                </div>
+              </details>
+            </div>
+          </section>
+        </fieldset>
+        {% if role == 'owner' %}
+          <footer class="mg-save">
+            <span class="mg-caption" x-show="!changed">{{ tr('Changes apply to new documents.', 'Änderungen gelten für neue Dokumente.') }}</span>
+            <span class="mg-caption" x-show="changed">{{ tr('Unsaved changes', 'Ungespeicherte Änderungen') }}</span>
+            <button class="mg-btn primary" type="submit" :disabled="busy">{{ icon('check') }} {{ tr('Save settings', 'Speichern') }}</button>
+          </footer>
+        {% endif %}
+      </form>
+      <section x-show="tab === 'taxes'" class="mg-card">
+        <header class="mg-bar">
+          <div class="mg-between">
+            <h2>{{ tr('Tax rates', 'Steuersätze') }}</h2>
+            <span class="mg-caption" x-show="rates.length" aria-live="polite">
+              {{ tr('Combined rate', 'Gesamtsatz', 'Taux cumulé', 'Aliquota totale') }}
+              <strong x-text="percent(companyTax)"></strong>
+            </span>
+          </div>
+          <p class="mg-caption mg-space" x-show="!rates.length">{{ tr('Your first rate will apply to new items.', 'Der erste Steuersatz gilt für neue Artikel.', 'Le premier taux s’appliquera aux nouveaux articles.', 'La prima aliquota si applicherà ai nuovi articoli.') }}</p>
+          <p class="mg-caption mg-space" x-show="rates.length">{{ tr('Selected taxes apply together to new items. You can change them on each item.', 'Alle ausgewählten Steuern gelten zusammen für neue Artikel. Du kannst sie pro Artikel ändern.', 'Les taxes cochées s’additionnent pour les nouveaux articles. Vous pouvez les modifier par article.', 'Le imposte selezionate si sommano per i nuovi articoli. Puoi modificarle per ogni articolo.') }}</p>
+        </header>
+        <template x-for="tax in rates" :key="tax.id">
+          <div class="mg-row mg-tax-row">
+            <label class="mg-line mg-grow">
+              <input type="checkbox" :value="tax.id" :checked="tax.is_default"
+                     {% if role != 'owner' %}disabled{% else %}:disabled="busy" @change="chooseRate(tax.id, $el)"{% endif %}>
+              <strong class="mg-grow" x-text="tax.name"></strong>
+              <span x-text="percent(tax.rate)"></span>
+            </label>
+            {% if role == 'owner' %}
+              <button class="mg-btn icon quiet" :disabled="busy" :aria-label="tr('Remove ', 'Entfernen ') + tax.name + ' · ' + percent(tax.rate)" @click="removeRate(tax.id)">{{ icon('trash-2') }}</button>
+            {% endif %}
+          </div>
+        </template>
+        {% if role == 'owner' %}
+          <form class="mg-pad mg-add-rate" @submit.prevent="saveRate()">
+            {{ ui.field(tr('Rate name', 'Bezeichnung'), 'name', max=100, extra='required', base='rate') }}
+            {{ ui.field(tr('Rate (%)', 'Satz (%)'), 'rate', extra='required inputmode="decimal"', base='rate') }}
+            <button type="submit" class="mg-btn primary" :disabled="busy">{{ icon('plus') }} {{ tr('Add rate', 'Speichern') }}</button>
+          </form>
+        {% endif %}
+      </section>
+    </div>
+  </template>
+{% endblock %}

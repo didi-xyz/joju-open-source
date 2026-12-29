@@ -1,0 +1,97 @@
+<section class="field-block">
+  <div class="section-title">
+    <h2>{% if not guest %}<span class="step-no" aria-hidden="true">2</span>{% endif %}{{ tr('Line items','Positionen') }}</h2>
+    <span class="currency-code" x-text="d.currency"></span>
+  </div>
+  <div class="item-list">
+    <div class="row-grid row-head" x-show="d.items.length">
+      <span>{{ tr('Item','Artikel') }}</span><span>{{ tr('Qty','Menge') }}</span><span>{{ tr('Price','Preis') }}</span><span>{{ tr('Amount','Betrag') }}</span>
+    </div>
+    <template x-for="(line,i) in d.items" :key="line.uid">
+      <div class="line-entry" :data-line="line.uid">
+        <div class="row-grid">
+          {% if guest or not can('products') %}
+          <input class="line-name" x-model="line.name" placeholder="{{ tr('Item or service','Artikel oder Leistung','Article ou service','Articolo o servizio') }}" :aria-label="tr('Item name','Bezeichnung')+' '+(i+1)" autocomplete="off" maxlength="160">
+          {% else %}
+          <div class="picker" x-data="catalogPicker('products')" @click.outside="close()" @keydown.escape="close()" @focusout="if(!$el.contains($event.relatedTarget)) close()">
+            <input class="line-name" x-model="line.name" placeholder="{{ tr('Item name','Bezeichnung') }}" :aria-label="tr('Item name','Bezeichnung')+' '+(i+1)" autocomplete="off" maxlength="160" role="combobox" :aria-controls="'items-'+line.uid" :aria-expanded="opened"
+              @focus="open('')" @click="if(!opened) open('')" @input="line.product_id=null;open($event.target.value)" @keydown="key($event, r=>useProduct(line,r))">
+            <div class="results" x-show="opened" :id="'items-'+line.uid" role="listbox">
+              <template x-for="(record,idx) in records" :key="record.id">
+                <button role="option" :aria-selected="idx===active" @mousedown.prevent @click="useProduct(line,record);close()">
+                  <span class="person-meta"><strong x-text="record.name"></strong><small x-text="record.unit"></small></span>
+                  <span x-text="amount(record.price)"></span>
+                </button>
+              </template>
+              <button class="create-row" @mousedown.prevent @click="openModal('product',line);close()">{{ icon('plus',16) }}{{ tr('Create product or service','Neuen Artikel erstellen') }}</button>
+            </div>
+          </div>
+          {% endif %}
+          <label class="line-qty">
+            <span class="row-caption">{{ tr('Qty','Menge') }}</span>
+            <input :aria-label="tr('Quantity','Menge')+' '+(i+1)" inputmode="decimal" x-model="line.quantity" @input="line.quantity=numeric($event)" @focus="$el.select()">
+          </label>
+          <label class="line-price">
+            <span class="row-caption">{{ tr('Unit price','Einzelpreis') }}</span>
+            <input :aria-label="tr('Unit price','Einzelpreis')+' '+(i+1)" inputmode="decimal" x-model="line.price" @input="line.price=numeric($event)" @focus="$el.select()" @keydown.enter.prevent="addItem(i+1)">
+          </label>
+          <div class="line-amount">
+            <span class="row-caption">{{ tr('Amount','Betrag') }}</span>
+            <div><span x-text="amount(totals.lines[i])"></span><small x-show="Number(line.discount)>0" x-text="'−'+formatNumber(line.discount,0,4)+'%'" title="{{ tr('Discount','Rabatt') }}"></small></div>
+          </div>
+          <div class="line-actions">
+            <button class="icon-btn item-more" title="{{ tr('Tax, unit and discount','Steuer, Einheit und Rabatt','Taxe, unité et remise','Imposta, unità e sconto') }}" :class="{selected:rowOpen===line.uid}" :aria-expanded="rowOpen===line.uid" :aria-label="tr('Item options','Positionsoptionen')+' '+(i+1)" @click="rowOpen=rowOpen===line.uid?null:line.uid">{{ icon('sliders-horizontal',17) }}</button>
+            <button class="icon-btn remove" @click="remove(i)" title="{{ tr('Delete item','Position löschen') }}" :aria-label="tr('Delete item','Position löschen')+' '+(i+1)">{{ icon('trash-2',17) }}</button>
+          </div>
+        </div>
+        <div x-show="rowOpen===line.uid" class="row-extra">
+          <label class="field">{{ tr('Description','Beschreibung') }}<textarea rows="2" x-model="line.description" maxlength="20000"></textarea></label>
+          <div class="meta-fields">
+            <label class="field">{{ tr('Unit','Einheit') }}<input x-model="line.unit" maxlength="40"></label>
+            <label class="field">{{ tr('Tax %','Steuer %') }}<input inputmode="decimal" x-model="line.tax" @input="line.tax=numeric($event){% if not guest %};line.taxes=[]{% endif %}"></label>
+            <label class="field">{{ tr('Discount %','Rabatt %') }}<input inputmode="decimal" x-model="line.discount" @input="line.discount=numeric($event)"></label>
+          </div>
+          {% if not guest %}
+            {% import 'item_taxes.html' as taxes with context %}
+            <template x-if="rowOpen===line.uid">{{ taxes.choices('line') }}</template>
+          {% endif %}
+          <div class="row-tools">
+            {% if not guest and can('products') %}<button class="text-btn" @click="openModal('product',line)">{{ icon('bookmark-plus',15) }} {{ tr('Save to catalog','Im Katalog speichern') }}</button>{% endif %}
+            <button class="icon-btn" @click="move(i,-1)" :disabled="!i" title="{{ tr('Move up','Nach oben') }}" aria-label="{{ tr('Move up','Nach oben') }}">{{ icon('arrow-up',16) }}</button>
+            <button class="icon-btn" @click="move(i,1)" :disabled="i===d.items.length-1" title="{{ tr('Move down','Nach unten') }}" aria-label="{{ tr('Move down','Nach unten') }}">{{ icon('arrow-down',16) }}</button>
+            <button class="icon-btn" @click="copyItem(i)" title="{{ tr('Duplicate item','Position duplizieren') }}" aria-label="{{ tr('Duplicate item','Position duplizieren') }}">{{ icon('copy',16) }}</button>
+          </div>
+        </div>
+      </div>
+    </template>
+    <button class="add-item" @click="addItem()">{{ icon('plus',16) }} {{ tr('Add item','Position hinzufügen') }}</button>
+  </div>
+  <details class="advanced adjustments">
+    <summary>{{ icon('percent',16) }}{{ tr('Discount, shipping & tax','Rabatt, Versand & Steuer') }}{{ icon('chevron-down',16) }}</summary>
+    <div class="advanced-body">
+      <div class="pair-fields">
+        <label class="field">{{ tr('Discount','Rabatt') }}
+          <span class="discount"><input aria-label="{{ tr('Quote discount','Angebotsrabatt','Remise sur le devis','Sconto sul preventivo') if quote else tr('Invoice discount','Rechnungsrabatt') }}" inputmode="decimal" x-model="d.discount" @input="d.discount=numeric($event)" @focus="$el.select()">
+          <select x-model="d.discount_type" aria-label="{{ tr('Discount type','Rabattart') }}"><option value="percent">%</option><option value="fixed" x-text="d.currency"></option></select></span>
+        </label>
+        <label class="field">{{ tr('Shipping','Versand') }}<input x-model="d.shipping" inputmode="decimal" @input="d.shipping=numeric($event)" @focus="$el.select()"></label>
+      </div>
+      <label class="check"><input type="checkbox" x-model="d.tax_inclusive">{{ tr('Item prices include tax','Artikelpreise inkl. Steuer') }}</label>
+      <p class="hint">{{ tr('Set tax rates in each item’s options. Shipping is added after tax.','Steuersätze unter Positionsoptionen anpassen. Versand wird nach Steuern addiert.') }}</p>
+    </div>
+  </details>
+  <div class="sum-box">
+    <div x-show="d.items.length"><span>{{ tr('Subtotal','Zwischensumme') }}</span><strong x-text="amount(totals.subtotal)"></strong></div>
+    <div x-show="positive(totals.discount)"><span>{{ tr('Discount','Rabatt') }} <span x-show="d.discount_type==='percent'" x-text="formatNumber(d.discount,0,4)+'%'"></span></span><strong x-text="'−'+amount(totals.discount)"></strong></div>
+    <div x-show="positive(totals.shipping)"><span>{{ tr('Shipping','Versand') }}</span><strong x-text="amount(totals.shipping)"></strong></div>
+    <template x-for="tax in totals.taxes" :key="tax.rate+':'+(tax.name||'')">
+      <div>
+        <span x-text="tax.name
+          ? (d.tax_inclusive ? tr('Incl. ', 'Inkl. ', 'Dont ', 'Incl. ') : '') + itemTaxes.label(tax)
+          : (d.tax_inclusive ? tr('Tax included','Inkl. Steuer') : tr('Tax','Steuer'))+' ('+formatNumber(tax.rate,0,3)+'%)'"></span>
+        <strong x-text="amount(tax.amount)"></strong>
+      </div>
+    </template>
+    <div class="sum-total"><span>Total</span><strong x-text="formatMoney(totals.total,d.currency)"></strong></div>
+  </div>
+</section>

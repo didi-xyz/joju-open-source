@@ -1,0 +1,226 @@
+{% extends 'base.html' %}
+{% set periods = {
+  'month': tr('This month', 'Dieser Monat', 'Ce mois', 'Questo mese'),
+  'previous': tr('Last month', 'Letzter Monat', 'Mois dernier', 'Mese scorso'),
+  '90days': tr('Last 90 days', 'Letzte 90 Tage', '90 jours', 'Ultimi 90 giorni'),
+  'quarter': tr('This quarter', 'Dieses Quartal', 'Ce trimestre', 'Questo trimestre'),
+  'lastquarter': tr('Last quarter', 'Letztes Quartal', 'Trimestre dernier', 'Trimestre scorso'),
+  'year': tr('This year', 'Dieses Jahr', 'Cette année', 'Quest’anno'),
+  'lastyear': tr('Last year', 'Letztes Jahr', 'Année dernière', 'Anno scorso'),
+  'custom': tr('Custom dates', 'Eigener Zeitraum', 'Période libre', 'Periodo personalizzato')
+} %}
+{% set states = {
+  'paid': tr('Paid', 'Bezahlt', 'Payées', 'Pagate'),
+  'partial': tr('Partially paid', 'Teilbezahlt', 'Partiellement payées', 'Pagate in parte'),
+  'open': tr('Unpaid', 'Unbezahlt', 'Non payées', 'Non pagate'),
+  'overdue': tr('Overdue', 'Überfällig', 'En retard', 'Scadute')
+} %}
+{% set invoiced = tr('Invoiced', 'Fakturiert', 'Facturé', 'Fatturato') %}
+{% set received = tr('Received', 'Erhalten', 'Encaissé', 'Incassato') %}
+{% set balance = tr('Outstanding', 'Offen', 'À recevoir', 'Da incassare') %}
+{% set overdue_balance = tr('Of which overdue', 'Davon überfällig', 'Dont échu', 'Di cui scaduto') %}
+{% set filters = dict(states, outstanding=balance, received=received) %}
+{% set clear = tr('Show all invoices','Alle Rechnungen anzeigen','Voir toutes les factures','Mostra tutte le fatture') %}
+{% macro register_url(key='', n=none) -%}
+  {{ url_for('reports.statistics', start=start, end=end, currency=currency, workspace=session.organization_id, status=key or none, page=n) }}#invoice-list
+{%- endmacro %}
+{% set invoices = tr('Invoices', 'Rechnungen', 'Factures', 'Fatture') %}
+{% set date_label = tr('Issue date', 'Rechnungsdatum', 'Date d’émission', 'Data di emissione') %}
+{% set currency_label = tr('Currency', 'Währung', 'Devise', 'Valuta') %}
+{% set export = tr('Export', 'Export', 'Exporter', 'Esporta') %}
+{% set issued_count = counts.values()|sum %}
+{% set cancelled_count = cancelled.values()|sum %}
+{% block title %}{{ tr('Statistics','Statistik','Statistiques','Statistiche') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/reports.css">{% endblock %}
+{% block actions %}
+  <button class="btn primary" id="rp-export" aria-haspopup="dialog" disabled {% if business or issued_count or cancelled_count %}data-available{% endif %}>{{ icon('download',16) }} {{ export }}</button>
+{% endblock %}
+{% block content %}
+<div class="rp">
+  {% if business_visible %}
+  <nav class="rp-tabs" aria-label="{{ tr('Reports','Auswertungen','Rapports','Rapporti') }}">
+    <a href="{{ url_for('reports.statistics', start=start, end=end, currency=currency, workspace=session.organization_id) }}" {% if not business %}aria-current="page"{% endif %}>{{ invoices }}</a>
+    <a href="{{ url_for('reports.statistics', view='business', start=start, end=end, currency=currency, workspace=session.organization_id) }}" {% if business %}aria-current="page"{% endif %}>{{ tr('Income & expenses','Ertrag & Aufwand','Produits et charges','Ricavi e costi') }}</a>
+  </nav>
+  {% endif %}
+  <form class="rp-range" method="get" action="/statistics">
+    <label class="field">{{ tr('Period', 'Zeitraum', 'Période', 'Periodo') }}
+      <select id="rp-period">
+        {% for key, label in periods.items() %}
+          <option value="{{ key }}" {% if key == preset %}selected{% endif %}
+            {% if key in choices %}data-start="{{ choices[key][0] }}" data-end="{{ choices[key][1] }}"{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% for key, title, value in [('start',tr('From','Von','Du','Dal'),start), ('end',tr('To','Bis','Au','Al'),end)] %}
+    <label class="field">{{ title }}
+      <span class="day-input"><input type="date" name="{{ key }}" aria-label="{{ title }}" required value="{{ value }}">
+        <span aria-hidden="true"><span>{{ day(value) }}</span>{{ icon('calendar-days',15) }}</span>
+      </span>
+    </label>
+    {% endfor %}
+    <label class="field">{{ currency_label }}
+      <select name="currency">{% for code in codes %}<option {% if code == currency %}selected{% endif %}>{{ code }}</option>{% endfor %}</select>
+    </label>
+    <button class="btn">{{ tr('Apply', 'Anwenden', 'Appliquer', 'Applica') }}</button>
+    <input type="hidden" name="workspace" value="{{ session.organization_id }}">
+    {% if business %}<input type="hidden" name="view" value="business">{% endif %}
+    {% if focus %}<input type="hidden" name="status" value="{{ focus }}">{% endif %}
+  </form>
+  <p class="rp-hint rp-pending" hidden role="status">{{ tr('Apply your changes to update the report and export.',
+    'Änderungen anwenden, um Bericht und Export zu aktualisieren.',
+    'Appliquez les modifications pour actualiser le rapport et l’export.',
+    'Applica le modifiche per aggiornare il rapporto e l’esportazione.') }}</p>
+  {% if business %}
+    {% include 'business_report.html' %}
+  {% else %}
+  <p class="rp-hint">{{ tr('By issue date, including both dates. Payments and balances are current.',
+    'Nach Rechnungsdatum, inklusive beider Tage. Zahlungen und Salden sind aktuell.',
+    'Par date d’émission, dates incluses. Paiements et soldes à ce jour.',
+    'Per data di emissione, estremi inclusi. Pagamenti e saldi aggiornati a oggi.') }}</p>
+  {% if total.count %}
+  <section class="rp-block rp-overview">
+    <dl class="rp-metrics">
+      {% for key, label, value in [('',invoiced,total.total),('received',received,total.paid),('outstanding',balance,total.balance),('overdue',overdue_balance,breakdown.overdue.balance)] %}
+      <div>
+        <dt><a href="{{ register_url(key) }}" class="rp-metric-link" {% if focus == key %}aria-current="true"{% endif %}>{{ label }} {{ icon('arrow-down',14) }}</a></dt>
+        <dd><small>{{ currency }}</small> {{ money(value) }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% if total.credited %}
+      <p class="rp-hint">
+        {{ tr('Credit notes', 'Gutschriften', 'Avoirs', 'Note di credito') }} <strong>{{ currency }} {{ money(total.credited) }}</strong>
+        · {{ tr('Refunded', 'Zurückerstattet', 'Remboursé', 'Rimborsato') }} <strong>{{ currency }} {{ money(total.refunded) }}</strong>
+        · {{ tr('Refund due', 'Rückzahlung offen', 'À rembourser', 'Da rimborsare') }} <strong>{{ currency }} {{ money(total.refundable) }}</strong>
+      </p>
+    {% endif %}
+    <div class="rp-detail">
+      <section class="rp-chart">
+        <div class="rp-row">
+          <h2>{{ tr('Invoice activity','Rechnungsverlauf','Évolution des factures','Andamento delle fatture') }}</h2>
+          <div class="rp-legend"><span>{{ received }}</span><span>{{ balance }}</span></div>
+        </div>
+        <div class="rp-plot">
+          <div class="rp-axis"><span>{{ money(maximum) }}</span><span>{{ money(maximum / 2) }}</span><span>0</span></div>
+          <div class="rp-bars" style="--columns:{{ bars|length }}">
+            {% for bar in bars %}
+            {% set tip = day(bar.start) ~ (' – ' ~ day(bar.end) if bar.end != bar.start else '') %}
+            <button type="button" class="rp-bucket" aria-label="{{ tip }}, {{ invoiced }} {{ currency }} {{ money(bar['values'].total) }}, {{ received }} {{ money(bar['values'].paid) }}">
+              <span class="rp-bar" style="height:{{ bar.height }}%"><span style="height:{{ bar.collected }}%"></span></span>
+              <span class="rp-label">{{ bar.label }}</span>
+              <span class="rp-tip" aria-hidden="true">
+                <strong>{{ tip }}</strong>
+                <span>{{ invoiced }} <b>{{ money(bar['values'].total) }}</b></span>
+                <span>{{ received }} <b>{{ money(bar['values'].paid) }}</b></span>
+                <span>{{ balance }} <b>{{ money(bar['values'].balance) }}</b></span>
+              </span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      <section class="rp-payment">
+        <div class="rp-row"><h2>{{ tr('Payment status','Zahlungsstatus','État des paiements','Stato dei pagamenti') }}</h2><strong>{{ total.count }}</strong></div>
+        <ul>
+          {% for key, label in states.items() if key != 'overdue' %}
+          <li><a class="rp-row rp-choice" href="{{ register_url(key) }}" {% if focus == key %}aria-current="true"{% endif %}>
+            <span class="rp-status {{ key }}">{{ label }}</span><span>{{ breakdown[key].count }} {{ icon('chevron-right',14) }}</span>
+          </a></li>
+          {% endfor %}
+        </ul>
+        <a class="rp-row rp-choice rp-late" href="{{ register_url('overdue') }}" {% if focus == 'overdue' %}aria-current="true"{% endif %}>
+          <span class="rp-status overdue">{{ states.overdue }}</span>
+          <span>{{ breakdown.overdue.count }} {{ icon('chevron-right',14) }}</span>
+        </a>
+        <p class="rp-note">{{ tr('Already counted under unpaid or partially paid.', 'Bereits bei «Unbezahlt» oder «Teilbezahlt» erfasst.',
+          'Déjà comptées parmi les factures non payées ou partiellement payées.', 'Già incluse tra le fatture non pagate o pagate in parte.') }}</p>
+        <div class="rp-row">{{ tr('Collected','Eingegangen','Encaissé','Incassato') }}<strong>{{ collected|round|int }}%</strong></div>
+        <div class="rp-meter"><div style="width:{{ collected }}%"></div></div>
+      </section>
+    </div>
+  </section>
+  <section class="rp-block rp-register" id="invoice-list">
+    <div class="rp-row">
+      <h2>{{ invoices }} · {{ currency }}{% if focus %} · {{ filters[focus] }} ({{ counts[currency] }}){% endif %}</h2>
+      {% if focus %}<a class="text-btn" href="{{ register_url() }}">{{ clear }}</a>{% endif %}
+      <small>{{ day(start) }} – {{ day(end) }}</small>
+    </div>
+    {% if rows %}
+    {% set show_received = focus in ('received', 'paid') %}
+    <table>
+      <thead><tr>
+        <th>{{ tr('Invoice', 'Rechnung', 'Facture', 'Fattura') }}</th>
+        <th>{{ tr('Customer', 'Kunde', 'Client', 'Cliente') }}</th>
+        <th>{{ date_label }}</th><th>{{ tr('Status','Status','Statut','Stato') }}</th>
+        <th>{{ invoiced }}</th><th>{{ received if show_received else balance }}</th>
+      </tr></thead>
+      <tbody>
+        {% for row in rows %}
+        {% set fields = status_fields(row, today) %}
+        {% set key = 'overdue' if fields.is_overdue else fields.payment_state %}
+        <tr>
+          <td>{% if can('invoices') %}<a href="/invoices/{{ row.id }}">{{ row.number }}</a>{% else %}{{ row.number }}{% endif %}</td>
+          <td>{{ row.customer.name }}</td>
+          <td>{{ day(row.issue_date) }}</td>
+          <td><span class="rp-status {{ key }}">{{ states[key] }}{% if fields.is_overdue and fields.payment_state == 'partial' %} · {{ states.partial }}{% endif %}</span></td>
+          <td><small>{{ invoiced }}</small>{{ money(row.total_due) }}</td>
+          <td><small>{{ received if show_received else balance }}</small>{{ money(row.received if show_received else row.balance) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="rp-no-entries">{{ tr('No invoices match this status.', 'Keine Rechnungen mit diesem Status.', 'Aucune facture avec ce statut.', 'Nessuna fattura con questo stato.') }}</p>
+    {% endif %}
+    {% if pages > 1 %}
+    <div class="rp-pages">
+      {% if page > 1 %}<a class="btn" href="{{ register_url(focus,page-1) }}">{{ icon('chevron-left',15) }} {{ tr('Previous','Zurück','Précédent','Indietro') }}</a>{% endif %}
+      <span>{{ page }} / {{ pages }}</span>
+      {% if page < pages %}<a class="btn" href="{{ register_url(focus,page+1) }}">{{ tr('Next','Weiter','Suivant','Avanti') }} {{ icon('chevron-right',15) }}</a>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="rp-block rp-empty" id="invoice-list">
+    {{ icon('chart-no-axes-column',32) }}
+    <h2>{{ tr('No issued invoices in','Keine ausgestellten Rechnungen in','Aucune facture émise en','Nessuna fattura emessa in') }} {{ currency }}</h2>
+    <p>{{ tr('Try another currency or date range.', 'Andere Währung oder Zeitraum wählen.', 'Essayez une autre devise ou période.', 'Prova un’altra valuta o un altro periodo.') }}</p>
+    {% if focus %}<a class="text-btn" href="{{ register_url() }}">{{ clear }}</a>{% endif %}
+  </section>
+  {% endif %}
+  <dialog aria-labelledby="rp-export-title" id="rp-dialog">
+    <form method="get" action="/statistics/export.zip">
+      <header class="rp-row"><h2 id="rp-export-title">{{ tr('Export invoices', 'Rechnungen exportieren', 'Exporter les factures', 'Esporta fatture') }}</h2>
+        <button class="icon-btn" type="button" aria-label="{{ tr('Close','Schliessen','Fermer','Chiudi') }}">{{ icon('x') }}</button>
+      </header>
+      <p>{{ date_label }} · {{ day(start) }} – {{ day(end) }}{% if focus %} · {{ filters[focus] }}{% endif %}</p>
+      <input type="hidden" name="start" value="{{ start }}">
+      <input type="hidden" name="end" value="{{ end }}">
+      <input type="hidden" name="workspace" value="{{ session.organization_id }}">
+      {% if focus %}<input type="hidden" name="status" value="{{ focus }}">{% endif %}
+      <label class="field">{{ currency_label }}
+        <select name="currency">
+          <option value="all" data-count="{{ issued_count }}" data-cancelled="{{ cancelled_count }}">{{ tr('All currencies','Alle Währungen','Toutes les devises','Tutte le valute') }}</option>
+          {% for code in codes if code == currency or counts[code] or cancelled[code] %}
+          <option value="{{ code }}" data-count="{{ counts[code] }}" data-cancelled="{{ cancelled[code] }}" {% if code == currency %}selected{% endif %}>{{ code }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if cancelled_count %}
+      <label class="rp-checkbox"><input type="checkbox" name="cancelled" value="1"> {{ tr('Include cancelled invoices', 'Stornierte Rechnungen einschliessen', 'Inclure les factures annulées', 'Includi fatture annullate') }}</label>
+      {% endif %}
+      <div class="rp-row"><span>{{ invoices }}</span><output>{{ counts[currency] }}</output></div>
+      <div class="rp-files">
+        <button class="btn" formaction="/statistics/export.csv">{{ icon('file-spreadsheet',16) }} CSV</button>
+        <button class="btn primary" formaction="/statistics/export.zip">{{ icon('download',16) }} {{ tr('Download PDFs', 'PDFs herunterladen', 'Télécharger les PDF', 'Scarica PDF') }} (ZIP)</button>
+      </div>
+      {% if can('receipts') %}<a class="text-btn" href="{{ url_for('receipts.receipts', start=start, end=end, workspace=session.organization_id) }}">
+        {{ tr('Export receipts for these dates', 'Belege für diesen Zeitraum exportieren', 'Exporter les justificatifs de la période', 'Esporta giustificativi per questo periodo') }} →
+      </a>{% endif %}
+    </form>
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/reports.js"></script>{% endblock %}

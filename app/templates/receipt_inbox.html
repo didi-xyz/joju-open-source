@@ -1,0 +1,122 @@
+{% import 'brand.html' as brand with context %}
+{% import 'public.html' as public with context %}
+{% set title = tr('Receipts by email','Belege per E-Mail','Justificatifs par e-mail','Giustificativi via e-mail') %}
+{% set addresses = tr('Mailbox','Postfach','Boîte de réception','Casella di posta') %}
+{% set importer = tr('Importer','Importprogramm','Importation','Importazione') %}
+{% set review = tr('Review','Prüfung','Vérification','Verifica') %}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{ brand.head(title, page_description=tr(
+    'Connect a dedicated mailbox to Joju. Import receipt photos and PDFs, check the extracted information and record expenses.',
+    'Verbinde ein eigenes Postfach mit Joju. Importiere Belegfotos und PDFs, prüfe die erkannten Daten und erfasse Ausgaben.',
+    'Reliez une boîte mail dédiée à Joju. Importez les photos et PDF, vérifiez les données extraites et saisissez les dépenses.',
+    'Collega una casella dedicata a Joju. Importa foto e PDF, verifica i dati estratti e registra le spese.')) }}
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/public.css">
+  <link rel="stylesheet" href="/static/api_docs.css">
+</head>
+<body class="public-page">
+{{ public.header('/receipt-inbox') }}
+<main class="api-docs" id="main">
+  <nav class="api-index" aria-label="{{ title }}">
+    <strong>{{ icon('mail',18) }} {{ title }}</strong>
+    <a href="#address">{{ addresses }}</a>
+    <a href="#import">{{ importer }}</a>
+    <a href="#review">{{ review }}</a>
+    <a href="/api-docs?lang={{ lang }}">{{ tr('API documentation','API-Dokumentation','Documentation API','Documentazione API') }}</a>
+  </nav>
+  <article>
+    <section id="address">
+      <h1>{{ title }}<span>.</span></h1>
+      <p class="api-lead">{{ tr(
+        'Forward receipts to a separate mailbox at your email provider. A small program on your computer or server sends new attachments to Joju for review.',
+        'Leite Belege an ein separates Postfach bei deinem E-Mail-Anbieter weiter. Ein kleines Programm auf deinem Computer oder Server übermittelt neue Anhänge zur Prüfung an Joju.',
+        'Transférez vos justificatifs vers une boîte dédiée chez votre fournisseur de messagerie. Un programme sur votre ordinateur ou serveur envoie les nouvelles pièces jointes à Joju pour vérification.',
+        'Inoltra i giustificativi a una casella dedicata del tuo provider. Un programma sul computer o sul server invia i nuovi allegati a Joju per la verifica.'
+      ) }}</p>
+      <p>{{ tr(
+        'Use one IMAP mailbox per company. Restrict delivery to trusted senders at your provider. Keep personal mail separate. Joju receives only the attachments. The mailbox login stays with your program.',
+        'Verwende ein IMAP-Postfach pro Firma. Erlaube beim Anbieter nur vertrauenswürdige Absender. Halte private Post getrennt. Joju erhält nur die Anhänge. Die Zugangsdaten bleiben bei deinem Programm.',
+        'Utilisez une boîte IMAP par entreprise. Limitez les expéditeurs chez votre fournisseur et gardez vos messages privés à part. Joju reçoit uniquement les pièces jointes. Le programme conserve vos identifiants localement.',
+        'Usa una casella IMAP per azienda. Limita i mittenti presso il provider e tieni separata la posta privata. Joju riceve solo gli allegati. Le credenziali restano nel programma.'
+      ) }}</p>
+    </section>
+    <section id="import">
+      <h2>{{ importer }}</h2>
+      <p>{{ tr(
+        'Run with Python 3.11 or later. Keep these variables in the private environment of your scheduled task.',
+        'Nutze Python ab 3.11. Hinterlege die folgenden Variablen in der geschützten Umgebung des geplanten Tasks.',
+        'Utilisez Python 3.11 ou supérieur. Conservez ces variables dans l’environnement privé de votre tâche planifiée.',
+        'Usa Python 3.11 o successivo. Salva queste variabili nell’ambiente privato dell’attività pianificata.'
+      ) }}</p>
+      <div class="api-resources">
+        <a class="schema-link" href="/static/api/receipt_inbox.py" download="receipt_inbox.py">{{ icon('download',17) }} receipt_inbox.py</a>
+      </div>
+      <dl class="api-fields">
+        <div><dt><code>JOJU_IMAP_HOST</code><br><code>JOJU_IMAP_USER</code></dt><dd>{{ tr(
+          'IMAP server and username. Use TLS on port 993.',
+          'IMAP-Server und Benutzername. Nutze TLS auf Port 993.',
+          'Serveur IMAP et identifiant. Utilisez TLS sur le port 993.',
+          'Server IMAP e nome utente. Usa TLS sulla porta 993.'
+        ) }}</dd></div>
+        <div><dt><code>JOJU_IMAP_PASSWORD</code><br><code>JOJU_IMAP_TOKEN</code></dt><dd>{{ tr(
+          'Set only one. Use a mailbox app password or a fresh OAuth access token supplied by your scheduler.',
+          'Setze nur eine Variable. Verwende ein App-Passwort oder ein aktuelles OAuth-Zugriffstoken aus der Aufgabenplanung.',
+          'Utilisez une seule variable. Indiquez un mot de passe d’application ou un jeton OAuth actualisé par votre planificateur.',
+          'Imposta una sola variabile. Usa una password per app o un token OAuth aggiornato dalla tua attività pianificata.'
+        ) }}</dd></div>
+        <div><dt><code>JOJU_API_KEY</code></dt><dd>{{ tr(
+          'Create a key for receipt uploads in the correct company.',
+          'Erstelle in der richtigen Firma einen Schlüssel für Beleg-Uploads.',
+          'Créez une clé pour l’import de justificatifs dans la bonne entreprise.',
+          'Crea una chiave per il caricamento dei giustificativi nell’azienda corretta.'
+        ) }} <a href="/settings/api">{{ tr('API keys','API-Schlüssel','Clés API','Chiavi API') }}</a></dd></div>
+      </dl>
+      <ol>
+        <li><code>python receipt_inbox.py --start</code><br>{{ tr(
+          'Run once. Existing mail is skipped. Now forward a test receipt as an attachment.',
+          'Einmal ausführen. Vorhandene Nachrichten werden übersprungen. Leite nun einen Testbeleg als Anhang weiter.',
+          'Exécutez cette commande une seule fois. Les anciens messages sont ignorés. Transférez ensuite un justificatif test en pièce jointe.',
+          'Esegui una volta. I messaggi esistenti vengono ignorati. Ora inoltra un giustificativo di prova come allegato.'
+        ) }}</li>
+        <li><code>python receipt_inbox.py --check</code><br>{{ tr(
+          'Check the number of eligible attachments without uploading them.',
+          'Prüfe die Anzahl passender Anhänge ohne Upload.',
+          'Vérifiez le nombre de pièces jointes admissibles sans les envoyer.',
+          'Controlla quanti allegati sono idonei senza caricarli.'
+        ) }}</li>
+        <li><code>python receipt_inbox.py --run</code><br>{{ tr(
+          'Import up to 20 new emails per run. Schedule this command every 15 minutes with the same local user. Monitor failures and messages marked for review.',
+          'Importiere bis zu 20 neue E-Mails pro Durchlauf. Plane diesen Befehl alle 15 Minuten mit demselben lokalen Konto. Prüfe Fehler und markierte Nachrichten.',
+          'Importez jusqu’à 20 nouveaux messages par exécution. Planifiez la commande toutes les 15 minutes avec le même compte local. Surveillez les échecs et les messages à vérifier.',
+          'Importa fino a 20 nuovi messaggi per esecuzione. Pianifica il comando ogni 15 minuti con lo stesso utente locale. Controlla gli errori e i messaggi da verificare.'
+        ) }}</li>
+      </ol>
+    </section>
+    <section id="review">
+      <h2>{{ review }}</h2>
+      <p>{{ tr(
+        'Attach one receipt per PDF, JPEG, PNG, HEIC or WebP file. Each message can contain up to 10 files of up to 12 MB each, with a 20 MB limit for the entire encoded message. Inline images are skipped. Identical files are stored once per company.',
+        'Pro PDF, JPEG, PNG, HEIC oder WebP einen Beleg anhängen. Maximal 10 Dateien à 12 MB und insgesamt 20 MB pro kodierter Nachricht. Eingebettete Bilder werden übersprungen. Identische Dateien werden pro Firma einmal gespeichert.',
+        'Joignez un justificatif par fichier PDF, JPEG, PNG, HEIC ou WebP. Limite de 10 fichiers de 12 Mo chacun et de 20 Mo par message encodé. Les images intégrées sont ignorées. Chaque fichier identique est conservé une fois par entreprise.',
+        'Allega un giustificativo per file PDF, JPEG, PNG, HEIC o WebP. Massimo 10 file da 12 MB ciascuno e 20 MB per messaggio codificato. Le immagini incorporate vengono ignorate. I duplicati vengono salvati una sola volta per azienda.'
+      ) }}</p>
+      <p>{{ tr(
+        'Joju reads imports on its own server. Review the supplier, date, amount and tax before recording an expense. Imported receipts never create an expense automatically.',
+        'Joju liest Importe auf dem eigenen Server. Prüfe Anbieter, Datum, Betrag und Steuer, bevor du eine Ausgabe erfasst. Importe erzeugen keine automatischen Ausgaben.',
+        'Joju lit les fichiers sur son propre serveur. Vérifiez le fournisseur, la date, le montant et la taxe avant de saisir une dépense. Aucune dépense n’est créée automatiquement.',
+        'Joju legge i file sul proprio server. Verifica fornitore, data, importo e imposta prima di registrare una spesa. Le importazioni non creano spese automatiche.'
+      ) }}</p>
+      <p><a href="/receipts">{{ tr('Review receipts','Belege prüfen','Vérifier les justificatifs','Verifica giustificativi') }} →</a></p>
+    </section>
+  </article>
+</main>
+{{ public.footer() }}
+<script src="/static/vendor/lucide.js"></script>
+<script src="/static/public.js"></script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<section id="response">
+  <h2>{{ sections.response }}</h2>
+  <p>{{ tr(
+    'A new invoice returns 201 Created. The Location header gives its relative URL. The JSON includes the dates, customer, items and totals. This shortened example uses sample identifiers.',
+    'Eine neue Rechnung liefert 201 Created. Der Location-Header enthält die relative URL. Das JSON enthält Daten, Kunde, Positionen und Beträge. Das gekürzte Beispiel zeigt fiktive Kennungen.',
+    'Une nouvelle facture renvoie 201 Created. L’en-tête Location contient son URL relative. Le JSON inclut les dates, le client, les articles et les totaux. Voici un extrait avec des identifiants fictifs.',
+    'Una nuova fattura restituisce 201 Created. L’intestazione Location indica il suo URL relativo. Il JSON contiene date, cliente, articoli e totali. L’esempio abbreviato usa identificativi fittizi.'
+  ) }}</p>
+  <pre class="api-output" tabindex="0"><code>{
+  "id": 42,
+  "number": "0042",
+  "state": "draft",
+  "status": "draft",
+  "currency": "CHF",
+  "totals": {
+    "subtotal": "240.00",
+    "tax": "19.44",
+    "total": "259.44"
+  },
+  "pdf_url": "/api/v1/invoices/42/pdf",
+  "reminders_url": "/api/v1/invoices/42/reminders"
+}</code></pre>
+  <p>{{ tr(
+    'Use the original key for all requests. The invoice PDF may contain bank details and appended pages. Separate email attachments are excluded.',
+    'Verwende immer den ursprünglichen Schlüssel. Das Rechnungs-PDF kann Bankdaten und angehängte Seiten enthalten. Separate E-Mail-Anhänge sind ausgeschlossen.',
+    'Utilisez toujours la clé d’origine. La facture PDF peut contenir des coordonnées bancaires et des pages ajoutées. Les pièces jointes séparées sont exclues.',
+    'Usa sempre la chiave originale. La fattura PDF può contenere dati bancari e pagine aggiunte. Gli allegati separati sono esclusi.'
+  ) }}</p>
+</section>
+<section id="fields">
+  <h2>{{ sections.fields }}</h2>
+  <p>{{ tr(
+    'Send application/json. Supply a customer and at least one item. Use decimal strings such as "120.50" and ISO dates. Joju sets the invoice number, sender and totals. Unknown fields and catalog IDs are rejected.',
+    'Sende application/json mit einem Kunden und mindestens einer Position. Verwende Dezimalzahlen als Text wie "120.50" und ISO-Daten. Joju setzt Rechnungsnummer, Absender und Beträge. Unbekannte Felder und Katalog-IDs werden abgelehnt.',
+    'Envoyez du JSON avec le type application/json, un client et au moins un article. Utilisez des chaînes décimales comme "120.50" et des dates ISO. Joju définit le numéro, l’émetteur et les totaux. Les champs inconnus et identifiants du catalogue sont refusés.',
+    'Invia application/json con un cliente e almeno un articolo. Usa stringhe decimali come "120.50" e date ISO. Joju determina numero, mittente e totali. I campi sconosciuti e gli ID del catalogo vengono rifiutati.'
+  ) }}</p>
+  <dl class="api-fields">
+    {{ row('customer',
+      'Required object. Include name. Optional fields are contact, email, phone, address, postal_code, city, country (two letters) and tax_id.',
+      'Pflichtobjekt mit name. Optional sind contact, email, phone, address, postal_code, city, country (zwei Buchstaben) und tax_id.',
+      'Objet requis avec name. Les champs facultatifs sont contact, email, phone, address, postal_code, city, country (deux lettres) et tax_id.',
+      'Oggetto obbligatorio con name. Sono facoltativi contact, email, phone, address, postal_code, city, country (due lettere) e tax_id.') }}
+    {{ row('items',
+      'Array of 1–1,000 items. Each needs name and price. Add description, unit, quantity, tax or discount as needed.',
+      'Liste mit 1 bis 1 000 Positionen. Jeweils name und price angeben. Optional sind description, unit, quantity, tax und discount.',
+      'Tableau de 1 à 1 000 articles avec name et price. Ajoutez description, unit, quantity, tax ou discount selon vos besoins.',
+      'Elenco da 1 a 1.000 articoli con name e price. Aggiungi description, unit, quantity, tax o discount se necessario.') }}
+    {{ row('quantity, price',
+      'Up to four decimal places. Quantity must be positive and defaults to 1. Price may be zero.',
+      'Bis zu vier Nachkommastellen. Die Menge muss positiv sein und ist standardmässig 1. Preis ab 0.',
+      'Jusqu’à quatre décimales. La quantité est positive et vaut 1 par défaut. Le prix peut être nul.',
+      'Fino a quattro decimali. La quantità deve essere positiva e vale 1 per impostazione predefinita. Il prezzo può essere zero.') }}
+    {{ row('tax, discount',
+      'Percentages from 0 to 100 with up to three decimal places. Omit both tax and taxes to use the company defaults. Send tax as "0" for no tax.',
+      'Prozentwerte von 0 bis 100 mit bis zu drei Nachkommastellen. Ohne tax und taxes gelten die Standardsteuern der Firma. Sende tax als "0" für eine steuerfreie Position.',
+      'Pourcentages de 0 à 100 avec trois décimales au maximum. Omettez tax et taxes pour appliquer les taux par défaut. Indiquez "0" dans tax pour un article sans taxe.',
+      'Percentuali da 0 a 100 con massimo tre decimali. Ometti tax e taxes per usare le aliquote predefinite. Invia "0" in tax per un articolo senza imposta.') }}
+    {{ row('items[].taxes',
+      'Select up to 10 taxes per item. Each needs a name and rate. The combined rate cannot exceed 100%. Each applies to the same discounted amount. A nonempty list overrides tax.',
+      'Bis zu 10 Steuern pro Position mit name und rate, insgesamt höchstens 100 %. Alle gelten für denselben Betrag nach Rabatt. Eine gefüllte Liste hat Vorrang vor tax.',
+      'Jusqu’à 10 taxes par article avec name et rate, pour un total maximal de 100 %. Toutes s’appliquent au même montant après remise. Une liste non vide remplace tax.',
+      'Fino a 10 imposte per articolo con name e rate, per un totale massimo del 100%. Si applicano allo stesso importo scontato. Un elenco non vuoto sostituisce tax.') }}
+    {{ row('tax_inclusive',
+      'Set true if prices already include tax. Defaults to false.',
+      'Setze true für Preise inklusive Steuer. Standardwert ist false.',
+      'Utilisez true si les prix incluent la TVA. La valeur par défaut est false.',
+      'Usa true se i prezzi includono le imposte. Il valore predefinito è false.') }}
+    {{ row('discount_type, discount',
+      'Invoice discount. Use percent or fixed with a value in the invoice currency for fixed discounts. Defaults to 0%.',
+      'Rechnungsrabatt mit percent oder fixed. Gib feste Beträge in der Rechnungswährung an. Standardwert 0 %.',
+      'Remise sur la facture avec percent ou fixed. Indiquez une remise fixe dans la devise de la facture. Par défaut 0 %.',
+      'Sconto sulla fattura con percent o fixed. Per lo sconto fisso usa la valuta della fattura. Valore iniziale 0%.') }}
+    {{ row('shipping',
+      'Final delivery charge, outside the taxable subtotal.',
+      'Versandkosten als Endbetrag ausserhalb der steuerpflichtigen Zwischensumme.',
+      'Frais de livraison ajoutés après le calcul de la taxe.',
+      'Spese di spedizione aggiunte dopo il calcolo delle imposte.') }}
+    <div><dt><code>currency</code></dt><dd>{{ tr('Defaults to the company currency.','Standard ist die Firmenwährung.','Par défaut, la devise de l’entreprise.','Il valore predefinito è la valuta aziendale.') }} {{ currencies|join(' · ') }}</dd></div>
+    {{ row('issue_date, due_date, terms',
+      'YYYY-MM-DD. The issue date defaults to today in Europe/Zurich. Terms range from 0 to 3,650 days and default to company settings. A supplied due date must agree with any explicit terms.',
+      'YYYY-MM-DD. Das Rechnungsdatum ist standardmässig heute in Europe/Zurich. Die Frist beträgt 0 bis 3 650 Tage gemäss Firmenprofil. Angegebenes Fälligkeitsdatum und Frist müssen übereinstimmen.',
+      'YYYY-MM-DD. La date d’émission par défaut est aujourd’hui en Europe/Zurich. Le délai de 0 à 3 650 jours provient du profil de l’entreprise. Si vous indiquez aussi une échéance, elle doit correspondre au délai.',
+      'YYYY-MM-DD. La data di emissione predefinita è oggi in Europe/Zurich. I termini vanno da 0 a 3.650 giorni e seguono le impostazioni aziendali. Se indicata insieme ai termini, la scadenza deve coincidere.') }}
+    <div><dt><code>language</code></dt><dd>{{ languages|join(' · ') }}</dd></div>
+    <div><dt><code>date_format</code></dt><dd>{{ date_formats|join(' · ') }}</dd></div>
+    {{ row('title, reference, notes, conditions',
+      'Optional text on the invoice.', 'Optionale Texte auf der Rechnung.', 'Textes facultatifs de la facture.', 'Testi facoltativi della fattura.') }}
+    {{ row('issue',
+      'Defaults to false. With issuance enabled on the key, true finalizes the invoice immediately. No email is sent.',
+      'Standardwert false. Mit berechtigtem Schlüssel stellt true die Rechnung sofort aus. Es wird keine E-Mail gesendet.',
+      'La valeur par défaut est false. Avec une clé autorisée, true émet la facture immédiatement. Aucun e-mail n’est envoyé.',
+      'Il valore predefinito è false. Con una chiave autorizzata, true emette subito la fattura. Nessuna e-mail viene inviata.') }}
+  </dl>
+  <h3>{{ tr('Two taxes on one item','Zwei Steuern auf einer Position','Deux taxes sur un article','Due imposte su un articolo') }}</h3>
+  <pre class="api-output" tabindex="0"><code>{
+  "name": "Design",
+  "price": "100.00",
+  "taxes": [
+    {"name": "Sales tax", "rate": "5"},
+    {"name": "City tax", "rate": "2.5"}
+  ]
+}</code></pre>
+  <p>{{ tr(
+    'This example totals 107.50 before shipping. The response lists each amount in totals.taxes. The item’s tax field shows the combined rate of 7.5%.',
+    'Im Beispiel beträgt das Total vor Versand 107.50. Die einzelnen Steuerbeträge stehen in totals.taxes. Das Feld tax der Position zeigt den Gesamtsatz von 7,5 %.',
+    'Dans cet exemple, le total hors livraison est de 107,50. Le détail figure dans totals.taxes. Le champ tax de l’article indique le taux cumulé de 7,5 %.',
+    'In questo esempio il totale prima della spedizione è 107,50. I singoli importi figurano in totals.taxes. Il campo tax dell’articolo indica il tasso complessivo del 7,5%.'
+  ) }}</p>
+  <aside class="api-qr">
+    {{ icon('qr-code',21) }}
+    <div><h3>{{ tr('Swiss QR-bills','Schweizer QR-Rechnungen','QR-factures suisses','QR-fatture svizzere') }}</h3>
+    <p>{{ tr(
+      'The customer address is optional. Joju leaves the payer blank and returns the RF reference (standard IBAN, CHF or EUR) or QR reference (QR-IBAN, CHF only) in payment_reference.value.',
+      'Die Kundenadresse ist optional. Joju lässt das Feld «Zahlbar durch» leer und liefert die RF-Referenz (normale IBAN, CHF oder EUR) oder die QR-Referenz (QR-IBAN, nur CHF) in payment_reference.value.',
+      'L’adresse du client est facultative. Joju laisse le champ « Payable par » vide et renvoie la référence RF (IBAN classique, CHF ou EUR) ou QR (QR-IBAN, CHF uniquement) dans payment_reference.value.',
+      'L’indirizzo del cliente è facoltativo. Joju lascia vuoto il campo «Pagabile da» e restituisce il riferimento RF (IBAN ordinario, CHF o EUR) o QR (QR-IBAN, solo CHF) in payment_reference.value.'
+    ) }}</p></div>
+  </aside>
+</section>
+<section id="reminders">
+  <h2>{{ sections.reminders }}</h2>
+  <p>{{ tr(
+    'Use the key that created the invoice. Read reminders_url first. A key with issuing rights can create the next reminder for an issued invoice with an open balance. Joju keeps the invoice number and sends no email.',
+    'Verwende den Schlüssel, mit dem du die Rechnung erstellt hast. Rufe zuerst reminders_url ab. Mit dem Recht zur Ausstellung kannst du die nächste Mahnung für eine ausgestellte, offene Rechnung erstellen. Die Rechnungsnummer bleibt gleich. Joju versendet keine E-Mail.',
+    'Utilisez la clé d’origine et consultez d’abord reminders_url. Une clé autorisée à émettre des factures peut créer le prochain rappel pour une facture émise avec un solde ouvert. Le numéro reste inchangé. Joju n’envoie aucun e-mail.',
+    'Usa la chiave originale e consulta prima reminders_url. Una chiave autorizzata a emettere fatture può creare il sollecito successivo per una fattura emessa con saldo aperto. Il numero resta invariato. Joju non invia e-mail.'
+  ) }}</p>
+  <pre class="api-output" tabindex="0"><code>POST /api/v1/invoices/42/reminders
+Authorization: Bearer &lt;API_KEY&gt;
+Content-Type: application/json
+Idempotency-Key: invoice-42-reminder-1
+
+{"level": 1, "fee": "0.00"}</code></pre>
+  <dl class="api-fields">
+    {{ row('level', 'Required. Use next_level from GET. Stages run from 1 to 3. A null value means no further reminder is available.',
+      'Pflichtfeld. Übernimm next_level aus GET. Die Stufen reichen von 1 bis 3. Bei null ist keine weitere Mahnung möglich.',
+      'Obligatoire. Reprenez next_level de GET. Les niveaux vont de 1 à 3. La valeur null exclut tout autre rappel.',
+      'Obbligatorio. Usa next_level da GET. I livelli vanno da 1 a 3. Con null non sono disponibili altri solleciti.') }}
+    {{ row('fee', 'Optional decimal string in invoice currency. Defaults to zero. Enter only the new fee. Previous charges carry forward.',
+      'Optionaler Dezimalwert als Text in Rechnungswährung. Standardwert 0. Gib nur die neue Gebühr ein. Bisherige Gebühren werden übernommen.',
+      'Montant décimal facultatif sous forme de texte dans la devise de la facture. Zéro par défaut. Ajoutez uniquement les nouveaux frais.',
+      'Importo decimale facoltativo come testo nella valuta della fattura. Predefinito a zero. Inserisci solo le nuove spese.') }}
+    {{ row('body · due_date', 'Optional text up to 1,600 characters and a deadline from today (YYYY-MM-DD). Omit either field to use its value from defaults.',
+      'Optionaler Text mit bis zu 1600 Zeichen und Zahlungsfrist ab heute (JJJJ-MM-TT). Fehlende Werte kommen aus defaults.',
+      'Texte de 1 600 caractères maximum et échéance à partir d’aujourd’hui (AAAA-MM-JJ). Les champs omis reprennent les valeurs de defaults.',
+      'Testo fino a 1600 caratteri e scadenza a partire da oggi (AAAA-MM-GG). I campi omessi usano i valori di defaults.') }}
+    {{ row('version', 'Pass the version returned by GET to detect a payment or another change before saving. A conflict returns 409.',
+      'Mit der Version aus GET erkennst du zwischenzeitliche Änderungen wie eine Zahlung. Bei einem Konflikt erhältst du 409.',
+      'Indiquez la version de GET pour détecter tout changement, par exemple un paiement. Un conflit renvoie 409.',
+      'Invia la versione di GET per rilevare modifiche come un pagamento. Un conflitto restituisce 409.') }}
+  </dl>
+  <p>{{ tr(
+    'Use a new Idempotency-Key for each stage. The response contains the saved balance and pdf_url. An identical retry returns the same letter with 200. Invoice totals separate invoice_total and reminder_fees. The balance includes fees less payments.',
+    'Nutze pro Stufe einen neuen Idempotency-Key. Die Antwort enthält den damaligen Saldo und pdf_url. Eine identische Wiederholung liefert dieselbe Mahnung mit 200. Die Rechnung weist invoice_total und reminder_fees getrennt aus. Der Saldo berücksichtigt Gebühren und Zahlungen.',
+    'Utilisez un nouvel Idempotency-Key par niveau. La réponse inclut le solde à cette date et pdf_url. Une requête identique renvoie le même rappel avec 200. La facture distingue invoice_total et reminder_fees. Le solde tient compte des frais et paiements.',
+    'Usa un nuovo Idempotency-Key per ogni livello. La risposta include il saldo alla data del sollecito e pdf_url. Una richiesta identica restituisce lo stesso sollecito con 200. La fattura distingue invoice_total e reminder_fees. Il saldo include spese e pagamenti.'
+  ) }}</p>
+</section>
+{% include 'bank_reference.html' %}
+{% include 'business_reference.html' %}
+<section id="errors">
+  <h2>{{ sections.errors }}</h2>
+  <p>{{ tr(
+    'Invoice and reminder POST requests require an Idempotency-Key. Use a stable order ID of 1–128 characters from this set.',
+    'POST-Anfragen für Rechnungen und Mahnungen benötigen einen Idempotency-Key. Verwende eine feste Bestell-ID mit 1 bis 128 Zeichen aus dieser Menge.',
+    'Pour les factures et les rappels, les requêtes POST exigent un Idempotency-Key. Utilisez un identifiant de commande stable de 1 à 128 caractères de cet ensemble.',
+    'Le richieste POST per fatture e solleciti richiedono un Idempotency-Key. Usa un ID ordine stabile da 1 a 128 caratteri di questo insieme.'
+  ) }} <code>A–Z a–z 0–9 _ . : -</code></p>
+  <p>{{ tr(
+    'After a timeout or temporary server error, retry with increasing delays. Keep the same API key, order ID and JSON values. Reordering object fields is fine. A replay returns 200 with the current invoice. Changing the API key can create a duplicate.',
+    'Wiederhole die Anfrage nach einem Timeout oder vorübergehenden Serverfehler mit zunehmenden Wartezeiten. Verwende denselben API-Schlüssel, dieselbe Bestell-ID und dieselben JSON-Werte. Die Feldreihenfolge ist egal. Die Wiederholung liefert 200 mit der aktuellen Rechnung. Ein Schlüsselwechsel kann Duplikate erzeugen.',
+    'Après une expiration ou une erreur temporaire, espacez progressivement les tentatives. Conservez la clé API, l’identifiant et les valeurs JSON. L’ordre des champs peut changer. La répétition renvoie 200 avec la facture actuelle. Changer de clé peut créer un doublon.',
+    'Dopo un timeout o un errore temporaneo, riprova a intervalli crescenti. Mantieni chiave API, ID ordine e valori JSON. L’ordine dei campi può cambiare. Il nuovo tentativo restituisce 200 con la fattura corrente. Cambiare chiave può creare duplicati.'
+  ) }}</p>
+  <dl class="api-fields api-errors">
+    {{ row('400 · 415','Send valid JSON with Content-Type application/json.','Sende gültiges JSON mit Content-Type application/json.','Envoyez du JSON valide avec Content-Type application/json.','Invia JSON valido con Content-Type application/json.') }}
+    {{ row('401','Check the bearer key, revocation and administrator access.','Prüfe Schlüssel, Widerruf und Administratorrechte.','Vérifiez la clé, sa révocation et les droits d’administration.','Controlla la chiave, la revoca e i diritti di amministratore.') }}
+    {{ row('403','Create a draft or use a key allowed to issue invoices.','Erstelle einen Entwurf oder nutze einen Schlüssel mit Ausstellungsrecht.','Créez un brouillon ou utilisez une clé autorisée à émettre.','Crea una bozza o usa una chiave abilitata all’emissione.') }}
+    {{ row('404','Check the ID and use the key that created the invoice.','Prüfe die ID und verwende den ursprünglichen Schlüssel.','Vérifiez l’identifiant et utilisez la clé d’origine.','Verifica l’ID e usa la chiave originale.') }}
+    {{ row('409','The same order ID was used with different data. Check the original request.','Dieselbe Bestell-ID wurde mit anderen Daten verwendet. Prüfe die erste Anfrage.','Cet identifiant correspond à des données différentes. Vérifiez la première requête.','Lo stesso ID ordine è stato usato con dati diversi. Controlla la richiesta originale.') }}
+    {{ row('413','Keep the body below 6 MiB.','Halte den Inhalt unter 6 MiB.','Limitez le corps à moins de 6 Mio.','Mantieni il corpo sotto 6 MiB.') }}
+    {{ row('422','Read the error field and correct the data or Idempotency-Key.','Lies das Feld error und korrigiere die Daten oder den Idempotency-Key.','Lisez le champ error et corrigez les données ou l’Idempotency-Key.','Leggi il campo error e correggi i dati o l’Idempotency-Key.') }}
+    {{ row('429','Wait before retrying. Per IP per minute, allow 60 creations, 120 reads and 30 PDF downloads.','Warte vor dem nächsten Versuch. Pro IP und Minute gelten 60 Erstellungen, 120 Abrufe und 30 PDF-Downloads.','Patientez avant de réessayer. Par IP et par minute, comptez 60 créations, 120 lectures et 30 téléchargements PDF.','Attendi prima di riprovare. Per IP al minuto sono consentite 60 creazioni, 120 letture e 30 download PDF.') }}
+  </dl>
+</section>

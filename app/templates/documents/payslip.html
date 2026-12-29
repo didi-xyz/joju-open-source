@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }} · {{ period }}</title>
+  <style>
+    {{ fonts|safe }}
+    @page {
+      size:A4; margin:18mm 18mm 20mm;
+      @top-left {content:string(employee); font:500 8pt Inter; color:#536d69}
+      @bottom-left {
+        content:"{{ tr('Confidential','Vertraulich','Confidentiel','Riservato') }}    /    {{ period }}{% if revision %}    /    v{{ revision }}{% endif %}";
+        font:500 8pt Inter; color:#536d69;
+      }
+      @bottom-right {content:counter(page) "  /  " counter(pages); font:500 8pt Inter; color:#536d69}
+    }
+    @page:first {@top-left {content:none}}
+    body {margin:0; color:#153b36; font:400 10pt/1.46 Inter,sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+    header {padding:6mm 0 6mm; border-top:1pt solid #183f37; break-after:avoid}
+    header span {float:right; font-size:13pt; line-height:29pt; text-transform:capitalize; color:#086353; font-weight:600}
+    h1 {font-size:21pt; letter-spacing:-.7pt; margin:0}
+    section {padding:3mm 0 10mm; display:flex; gap:8mm; break-inside:avoid}
+    section div {width:48%; white-space:pre-line; font-size:10pt}
+    section div:last-child {text-align:right}
+    section img {max-width:45mm; max-height:13mm; margin-bottom:2mm}
+    .employee {string-set:employee content()}
+    .identity {margin:2mm 0 0}
+    b {font-weight:600}
+    small {display:block; color:#506e69; font-weight:500; margin-bottom:1.3mm}
+    table {width:100%; border-spacing:0; table-layout:fixed; text-align:right; font-size:10pt}
+    tr {break-inside:avoid}
+    th,td {padding:1.8mm 2.5mm; border-bottom:.5pt solid #e5ecea}
+    th:first-child,td:first-child {text-align:left}
+    col:nth-child(1) {width:37%}
+    col:nth-child(2) {width:20%}
+    col:nth-child(3) {width:14%}
+    col:nth-child(4) {width:29%}
+    th {font-size:8pt; color:#506e69; font-weight:500}
+    td:not(:first-child) {white-space:nowrap}
+    .sum td {font-weight:600; background:#eff6f3; border:0}
+    .deduct td:last-child {color:#495c59}
+    .payout td {font-size:12pt; font-weight:700; border:0; border-top:1pt solid #153b36; padding:3.4mm 2.5mm}
+    .payout td:last-child {text-decoration:underline}
+    .compact {break-inside:avoid}
+    .earnings tr:last-child,.payout {break-before:avoid}
+    .note {margin:3mm 0 0; padding:3mm 2.5mm 0; border-top:.5pt solid #e5ecea;
+           font-size:9.5pt; color:#415653; white-space:pre-line; orphans:3; widows:3}
+    .void {position:fixed; top:95mm; left:0; width:100%; color:#b33127; opacity:.37; transform:rotate(-26deg);
+           font-size:39pt; text-align:center; font-weight:700; text-transform:uppercase; z-index:2}
+  </style>
+</head>
+<body>
+  {% if voided %}<div class="void">{{ tr('Voided','Storniert','Annulé','Annullato') }}</div>
+  {% elif draft %}<div class="void">{{ tr('Draft','Entwurf','Brouillon','Bozza') }}</div>{% endif %}
+  <section>
+    <div><small>{{ tr('Employee','Mitarbeiter','Employé','Dipendente') }}{% if person.number %} · {{ person.number }}{% endif %}</small><b class="employee">{{ person.name }}</b>{% if person.job %}
+{{ person.job }}{% endif %}
+{{ address(person.address) }}{% if person.ahv_number %}<small class="identity">{{ tr('OASI no.','AHV-Nr.','N° AVS','N. AVS') }} · {{ person.ahv_number }}</small>{% endif %}</div>
+    <div>{% if logo %}<img src="{{ logo }}" alt=""><br>{% else %}<small>{{ tr('Employer','Arbeitgeber','Employeur','Datore di lavoro') }}</small>{% endif %}<b>{{ company.name }}</b>
+{{ address(company.address) }}
+{{ company.postal_code }} {{ company.city }}</div>
+  </section>
+  <header><span>{{ period }}</span><h1>{{ title }}</h1></header>
+  {% macro item(line, deduction=false) -%}
+    <tr{% if deduction %} class="deduct"{% endif %}>
+      {% if line.hours %}
+      <td>{{ description(line) }}</td>
+      <td colspan="2">{{ hours(line.hours) }} h × CHF {{ amount(line.hourly_rate) }}</td>
+      {% elif line.base or line.rate %}
+      <td>{{ description(line) }}</td>
+      <td>{{ amount(line.base) if line.base else '' }}</td>
+      <td>{% if line.code=='thirteenth' %}1/12{% elif line.rate %}{{ rate(line.rate) }} %{% endif %}</td>
+      {% else %}
+      <td colspan="3">{{ description(line) }}</td>
+      {% endif %}
+      <td>{% if deduction %}−{% endif %}{{ amount(line.amount) }}</td>
+    </tr>
+  {%- endmacro %}
+  <table>
+    <colgroup><col><col><col><col></colgroup>
+    <thead><tr>
+      <th>{{ tr('Description','Bezeichnung','Libellé','Descrizione') }}</th>
+      <th>{{ tr('Basis','Basis','Base','Base') }}</th>
+      <th>{{ tr('Rate','Satz','Taux','Aliquota') }}</th><th>CHF</th>
+    </tr></thead>
+    <tbody class="earnings{% if pay.earnings|length <= 6 %} compact{% endif %}">
+      {% for line in pay.earnings if pay.earnings|length>1 or line.code not in ('salary', 'period_salary') %}
+      {{ item(line) }}
+      {% endfor %}
+      <tr class="sum"><td colspan="3">{{ tr('Gross salary','Bruttolohn','Salaire brut','Salario lordo') }}</td><td>{{ amount(pay.gross) }}</td></tr>
+    </tbody>
+    {% if pay.deductions %}
+    <tbody>{% for line in pay.deductions %}{{ item(line, true) }}{% endfor %}</tbody>
+    {% endif %}
+    <tbody{% if pay.expenses|length <= 6 %} class="compact"{% endif %}>
+      {% if pay.deductions %}<tr class="sum"><td colspan="3">{{ tr('Total deductions','Total Abzüge','Total des retenues','Totale trattenute') }}</td><td>−{{ amount(pay.deducted) }}</td></tr>{% endif %}
+      {% if pay.reimbursement != '0.00' %}
+      <tr><td colspan="3">{{ tr('Net salary','Nettolohn','Salaire net','Salario netto') }}</td><td>{{ amount(pay.net) }}</td></tr>
+      {% for line in pay.expenses %}
+      {{ item(line) }}
+      {% else %}
+      <tr><td colspan="3">{{ tr('Expense reimbursement','Spesenvergütung','Remboursement de frais','Rimborso spese') }}</td><td>{{ amount(pay.reimbursement) }}</td></tr>
+      {% endfor %}
+      {% endif %}
+      <tr class="payout"><td colspan="3">{{ tr('Amount payable','Auszahlung','Montant à verser','Importo da versare') if pay.reimbursement != '0.00' else tr('Net salary','Nettolohn','Salaire net','Salario netto') }}</td><td>CHF {{ amount(pay.payout) }}</td></tr>
+    </tbody>
+  </table>
+  {% if pay.note %}<p class="note">{{ pay.note }}</p>{% endif %}
+</body>
+</html>

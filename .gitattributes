@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.zip binary
+*.ico binary
+app/static/vendor/* -text whitespace=cr-at-eol
+app/static/styles.css -text

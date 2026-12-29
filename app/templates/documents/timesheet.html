@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <style>
+    {{ styles|safe }}
+    @page {
+      size: {{ 'Letter' if paper=='Letter' else 'A4' }};
+      margin: 22mm 20mm;
+      @bottom-right { content: counter(page) " / " counter(pages); color: #526764; font: 9pt Inter; }
+    }
+    body { font: 10pt/1.5 Inter, sans-serif; margin: 0; color: #19332d }
+    h1 { font-size: 24pt; letter-spacing: -.7pt; margin: 0 0 2mm }
+    h2 { font-size: 14pt; margin: 8mm 0 1mm; overflow-wrap: anywhere }
+    header { padding-bottom: 5mm; border-bottom: 1pt solid #244a43 }
+    p { color: #45615b; margin: 0; overflow-wrap: anywhere }
+    table { width: 100%; margin-top: 7mm; border-collapse: collapse; table-layout: fixed }
+    th, td { padding: 3mm; border-bottom: .6pt solid #d7e2dd; text-align: left; overflow-wrap: anywhere }
+    .date { width: 25% }
+    .employee { width: 36% }
+    th { background: #edf5f2; color: #244a43 }
+    tr { break-inside: avoid }
+    tr > :last-child { text-align: right; font-variant-numeric: tabular-nums }
+    .total { font-size: 12pt; font-weight: 700 }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ tr('Timesheet','Stundenrapport','Relevé des heures','Rapporto ore') }}</h1>
+    <p>{{ company }} · {{ number }}</p>
+  </header>
+  <h2>{{ project }}</h2>
+  <p>{{ rows[0][0] }}{% if rows[0][0] != rows[-1][0] %} – {{ rows[-1][0] }}{% endif %}</p>
+  <table>
+    <thead><tr>
+      <th class="date">{{ tr('Date','Datum','Date','Data') }}</th>
+      {% if include_employees %}<th class="employee">{{ tr('Employee','Mitarbeiter','Collaborateur','Collaboratore') }}</th>{% endif %}
+      <th>{{ tr('Billable time','Verrechenbare Zeit','Temps facturable','Tempo fatturabile') }} (h:mm:ss)</th>
+    </tr></thead>
+    <tbody>
+      {% for day, employee, duration in rows %}
+      <tr><td>{{ day }}</td>{% if include_employees %}<td>{{ employee }}</td>{% endif %}<td>{{ duration }}</td></tr>
+      {% endfor %}
+      <tr class="total"><td colspan="{{ 2 if include_employees else 1 }}">{{ tr('Total','Total','Total','Totale') }}</td><td>{{ total }}</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{% set areas = {
+  'invoices': tr('Invoices','Rechnungen','Factures','Fatture'),
+  'assistant': tr('Automations & AI assistants','Automationen & KI-Assistenten','Automatisations et assistants IA','Automazioni e assistenti IA'),
+  'receipt_upload': tr('Upload receipts only','Nur Belege hochladen','Dépôt de justificatifs uniquement','Solo caricamento giustificativi'),
+  'bank': tr('Bank reconciliation only','Nur Bankabgleich','Rapprochement bancaire uniquement','Solo riconciliazione bancaria'),
+  'expenses': tr('Expenses','Ausgaben','Dépenses','Spese'),
+  'reports': tr('Business reports','Auswertungen','Rapports de gestion','Report aziendali'),
+  'payroll': tr('Payslip PDFs','Lohnabrechnungen als PDF','Fiches de salaire PDF','Conteggi salariali PDF'),
+  'custom': tr('Custom access','Eigene Berechtigungen','Accès personnalisé','Accesso personalizzato'),
+  'workspace': tr('Full workspace access','Vollzugriff auf die Firma','Accès complet à l’entreprise','Accesso completo all’azienda')
+} %}
+{% set grants = {
+  'invoices': areas.invoices,
+  'quotes': tr('Quotes','Angebote','Devis','Preventivi'),
+  'customers': tr('Customers','Kunden','Clients','Clienti'),
+  'products': tr('Products & services','Produkte & Leistungen','Produits et services','Prodotti e servizi'),
+  'projects': tr('Projects & time','Projekte & Zeit','Projets et temps','Progetti e ore'),
+  'payments': tr('Payments','Zahlungen','Paiements','Pagamenti'),
+  'expenses': areas.expenses,
+  'receipts': tr('Receipts','Belege','Justificatifs','Giustificativi'),
+  'invoice_drafts': tr('Invoice drafts','Rechnungsentwürfe','Brouillons de facture','Bozze di fatture'),
+  'quote_drafts': tr('Quote drafts','Angebotsentwürfe','Brouillons de devis','Bozze di preventivi'),
+  'reminder_drafts': tr('Payment reminders','Mahnungen','Rappels de paiement','Solleciti di pagamento'),
+  'payment_drafts': tr('Record a payment','Zahlung erfassen','Enregistrer un paiement','Registra pagamento'),
+  'customer_drafts': tr('New customers','Neue Kunden','Nouveaux clients','Nuovi clienti'),
+  'product_drafts': tr('New products','Neue Produkte','Nouveaux articles','Nuovi prodotti')
+} %}

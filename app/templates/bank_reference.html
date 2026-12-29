@@ -1,0 +1,95 @@
+<section id="bank-imports">
+  <h2>{{ sections['bank-imports'] }}</h2>
+  <p>{{ tr(
+    'Create a dedicated key with “Bank reconciliation only”. It can record and reverse payments across the selected company. Invoice keys cannot use these routes.',
+    'Erstelle einen eigenen Schlüssel mit «Nur Bankabgleich». Damit kannst du für die gewählte Firma Zahlungen buchen und stornieren. Rechnungsschlüssel haben hier keinen Zugriff.',
+    'Créez une clé dédiée avec « Rapprochement bancaire uniquement ». Elle permet d’enregistrer et d’annuler des paiements pour toute l’entreprise choisie. Les clés de facturation ne donnent pas accès à ces opérations.',
+    'Crea una chiave dedicata con «Solo riconciliazione bancaria». Può registrare e stornare pagamenti per tutta l’azienda selezionata. Le chiavi di fatturazione non consentono queste operazioni.'
+  ) }}</p>
+  <div class="api-routes">
+    {% for verb, path, label in [
+      ('POST','/api/v1/bank-imports/preview',tr('Preview matches','Zuordnung prüfen','Vérifier les correspondances','Verifica abbinamenti')),
+      ('POST','/api/v1/bank-imports/confirm',tr('Record selected payments','Auswahl verbuchen','Comptabiliser la sélection','Registra la selezione')),
+      ('GET','/api/v1/bank-imports',tr('Import history','Importverlauf','Historique des imports','Cronologia importazioni')),
+      ('GET','/api/v1/bank-imports/{id}',tr('Import details and rows','Importdetails und Buchungen','Détail et lignes de l’import','Dettagli e movimenti'))
+    ] %}
+      <div><b class="api-{{ verb|lower }}">{{ verb }}</b><code>{{ path }}</code><span>{{ label }}</span></div>
+    {% endfor %}
+  </div>
+  <h3>{{ tr('Preview a statement','Kontoauszug prüfen','Vérifier un relevé','Verifica un estratto conto') }}</h3>
+  <p>{{ tr(
+    'Both POST requests use multipart/form-data. Upload one CAMT.053 or CAMT.054 XML file in file, up to 5 MiB and 2,000 transactions. Use one configured account and one currency. For QR-IBANs, save the linked regular IBAN in Settings → Invoicing → Statement IBAN.',
+    'Sende beide POST-Anfragen als multipart/form-data. Das Feld file enthält eine CAMT.053- oder CAMT.054-XML-Datei mit maximal 5 MiB und 2’000 Transaktionen. Verwende ein hinterlegtes Konto und eine Währung. Bei einer QR-IBAN erfasse die verknüpfte normale IBAN unter Einstellungen → Rechnungen → Kontoauszug-IBAN.',
+    'Pour les deux requêtes POST, utilisez multipart/form-data. Le champ file contient un seul fichier XML CAMT.053 ou CAMT.054 de 5 Mio et 2 000 opérations au maximum. Utilisez un compte configuré et une seule devise. Pour un QR-IBAN, indiquez l’IBAN ordinaire associé dans Paramètres → Facturation → IBAN du relevé.',
+    'Per entrambe le richieste POST usa multipart/form-data. Il campo file contiene un solo XML CAMT.053 o CAMT.054 di massimo 5 MiB e 2.000 movimenti. Usa un conto configurato e una sola valuta. Per un QR-IBAN inserisci l’IBAN ordinario collegato in Impostazioni → Fatturazione → IBAN dell’estratto conto.'
+  ) }}</p>
+  <p>
+    <a href="/static/api/camt-example.xml" download>{{ tr('Download sample XML','Beispiel-XML herunterladen','Télécharger l’exemple XML','Scarica XML di esempio') }}</a>
+    · {{ tr(
+      'Use only in an isolated test company with IBAN CH93 0076 2011 6238 5295 7. This Bash example previews a fictitious CHF 100 payment for invoice 0001. Never post sample data to a live account.',
+      'Nur in einer separaten Testfirma mit IBAN CH93 0076 2011 6238 5295 7 verwenden. Dieses Bash-Beispiel zeigt eine fiktive Zahlung über CHF 100 für Rechnung 0001. Buche Testdaten nie in einer echten Firma.',
+      'Utilisez uniquement une entreprise de test distincte avec l’IBAN CH93 0076 2011 6238 5295 7. Cet exemple Bash affiche un paiement fictif de 100 CHF pour la facture 0001. Ne comptabilisez jamais ces données dans une entreprise réelle.',
+      'Usa solo un’azienda di prova separata con IBAN CH93 0076 2011 6238 5295 7. Questo esempio Bash mostra un pagamento fittizio di CHF 100 per la fattura 0001. Non registrare mai questi dati in un’azienda reale.'
+    ) }}
+  </p>
+  <pre class="api-output" tabindex="0"><code>(
+  set +x
+  read -rsp 'Joju API key: ' key
+  printf '\n'
+  printf 'Authorization: Bearer %s\n' "$key" |
+    curl --disable --silent --show-error --header @- \
+      --form 'file=@camt-example.xml;type=application/xml' \
+      --form-string 'choices={}' \
+      {{ public_origin }}/api/v1/bank-imports/preview
+)</code></pre>
+  <p>{{ tr(
+    'The preview returns rows, eligible invoices and a token. Joju checks booked credits against structured QR (QRR) and ISO (SCOR) references. Review each selected row, including partial payments and reversals. Check possible duplicates against your own records.',
+    'Die Vorschau liefert rows, passende Rechnungen in invoices und einen token. Joju gleicht gebuchte Gutschriften über QR-Referenzen (QRR) und ISO-Referenzen (SCOR) ab. Prüfe alle ausgewählten Zeilen, auch Teilzahlungen und Stornierungen. Vergleiche mögliche Duplikate mit deinen Buchungen.',
+    'L’aperçu renvoie rows, les factures éligibles dans invoices et un token. Joju rapproche les crédits comptabilisés à partir des références QR (QRR) et ISO (SCOR). Vérifiez chaque ligne sélectionnée, y compris les paiements partiels et les annulations. Comparez les doublons possibles à vos écritures.',
+    'L’anteprima restituisce rows, le fatture disponibili in invoices e un token. Joju abbina gli accrediti contabilizzati usando i riferimenti QR (QRR) e ISO (SCOR). Verifica le righe selezionate, inclusi pagamenti parziali e storni. Confronta i possibili duplicati con le tue registrazioni.'
+  ) }}</p>
+  <dl class="api-fields">
+    {{ row('choices',
+      'Optional JSON object keyed by row index, starting at 0. Omit a row to keep its default. Preview again after changing any choice.',
+      'Optionales JSON-Objekt mit dem Zeilenindex ab 0 als Schlüssel. Ohne Eintrag gilt die Vorauswahl. Rufe nach jeder Änderung die Vorschau erneut ab.',
+      'Objet JSON facultatif indexé par ligne à partir de 0. Une ligne omise garde sa sélection par défaut. Redemandez un aperçu après toute modification.',
+      'Oggetto JSON facoltativo con indice di riga da 0. Le righe omesse mantengono la selezione predefinita. Richiedi una nuova anteprima dopo ogni modifica.') }}
+    {{ row('{"0":42,"1":false,"2":true}',
+      'Assign row 0 to open invoice ID 42 in the same currency. Skip row 1. Accept the suggested overpayment on row 2. Only the outstanding amount is applied. Handle excess separately.',
+      'Ordne Zeile 0 der offenen Rechnung mit ID 42 in derselben Währung zu. Überspringe Zeile 1. Akzeptiere die vorgeschlagene Überzahlung in Zeile 2. Joju verbucht nur den offenen Betrag. Kläre den Überschuss separat.',
+      'Affectez la ligne 0 à la facture ouverte d’ID 42 dans la même devise. Ignorez la ligne 1. Acceptez le trop-perçu proposé à la ligne 2. Seul le solde dû est imputé. Traitez l’excédent séparément.',
+      'Assegna la riga 0 alla fattura aperta con ID 42 nella stessa valuta. Salta la riga 1. Accetta il pagamento in eccesso proposto alla riga 2. Joju registra solo il saldo dovuto. Gestisci a parte l’eccedenza.') }}
+    {{ row('duplicate · reversal',
+      'Confirmed transactions cannot post twice. Only full reversals linked to an imported credit can be recorded. Never confirm a row you cannot verify.',
+      'Bestätigte Buchungen sind vor Doppelimport geschützt. Nur vollständige Stornierungen mit Bezug zu einer importierten Gutschrift sind möglich. Bestätige nur geprüfte Zeilen.',
+      'Les opérations confirmées sont protégées contre les doublons. Seules les annulations intégrales liées à un crédit importé sont possibles. Confirmez uniquement les lignes vérifiées.',
+      'I movimenti confermati sono protetti dai duplicati. Sono ammessi solo storni integrali collegati a un accredito importato. Conferma solo le righe verificate.') }}
+  </dl>
+  <h3>{{ tr('Confirm and verify','Bestätigen und prüfen','Confirmer et vérifier','Conferma e verifica') }}</h3>
+  <p>{{ tr(
+    'Within 15 minutes, POST to confirm with the same key, identical file bytes and choices, plus the returned token as a form field. Joju posts all selected rows together. The first confirmation returns 201 and an import ID. Repeating it with the same valid token returns 200 and the saved result.',
+    'Sende innert 15 Minuten einen POST an confirm. Verwende denselben Schlüssel, die unveränderte Datei und dieselben choices. Ergänze den erhaltenen token als Formularfeld. Joju verbucht die Auswahl gemeinsam. Die erste Bestätigung liefert 201 und die Import-ID. Eine Wiederholung mit demselben gültigen Token liefert 200 und das gespeicherte Ergebnis.',
+    'Dans les 15 minutes, envoyez un POST à confirm avec la même clé, le fichier identique, les mêmes choices et le token reçu comme champ de formulaire. Joju comptabilise la sélection en une seule opération. La première confirmation renvoie 201 et l’ID d’import. Un nouvel envoi avec le même jeton valide renvoie 200 et le résultat enregistré.',
+    'Entro 15 minuti invia un POST a confirm con la stessa chiave, il file invariato, le stesse choices e il token ricevuto come campo del modulo. Joju registra la selezione in un’unica operazione. La prima conferma restituisce 201 e l’ID di importazione. Una ripetizione con lo stesso token valido restituisce 200 e il risultato salvato.'
+  ) }}</p>
+  <details>
+    <summary>{{ tr('History and errors','Verlauf und Fehler','Historique et erreurs','Cronologia ed errori') }}</summary>
+    <dl class="api-fields">
+      {{ row('?before={id}',
+        'History lists up to 50 confirmed imports, newest first. Pass the last ID to fetch older imports. The detail view excludes the XML, payer names and bank notes.',
+        'Der Verlauf liefert bis zu 50 bestätigte Importe, neueste zuerst. Übergib die letzte ID für ältere Einträge. Die Detailansicht enthält weder XML noch Zahlernamen oder Bankmitteilungen.',
+        'L’historique liste jusqu’à 50 imports confirmés, du plus récent au plus ancien. Indiquez le dernier ID pour remonter dans le temps. Le détail exclut le XML, les noms des payeurs et les notes bancaires.',
+        'La cronologia elenca fino a 50 importazioni confermate, dalla più recente. Passa l’ultimo ID per le precedenti. Il dettaglio esclude il file XML, i nomi dei pagatori e le note bancarie.') }}
+      {{ row('403 · 409',
+        '403 requires a reconciliation key. For 409, check history and request a fresh preview. The token may have expired or balances may have changed.',
+        'Bei 403 prüfe den Schlüssel für den Bankabgleich. Bei 409 prüfe den Verlauf und lade die Vorschau neu. Der Token kann abgelaufen oder der Saldo verändert sein.',
+        '403 exige une clé de rapprochement. Pour 409, vérifiez l’historique et demandez un nouvel aperçu. Le jeton peut avoir expiré ou le solde changé.',
+        '403 richiede una chiave di riconciliazione. Per 409 controlla la cronologia e richiedi una nuova anteprima. Il token può essere scaduto o il saldo cambiato.') }}
+      {{ row('413 · 422 · 429',
+        '413 exceeds the import limits. For 422, check the IBAN, currency, batch details and selection. For 429, wait before retrying.',
+        '413 bedeutet ein zu grosser Import. Prüfe bei 422 IBAN, Währung, Sammelbuchungen und Auswahl. Warte bei 429 vor dem nächsten Versuch.',
+        '413 signale un import trop volumineux. Pour 422, vérifiez l’IBAN, la devise, les lots et la sélection. Pour 429, attendez avant de réessayer.',
+        '413 indica un’importazione troppo grande. Per 422 controlla IBAN, valuta, lotti e selezione. Per 429 attendi prima di riprovare.') }}
+    </dl>
+  </details>
+</section>

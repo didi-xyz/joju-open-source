@@ -1,0 +1,45 @@
+<dialog class="mg-dialog" x-ref="statement" aria-labelledby="statement-title">
+  <form method="get" action="{{ url_for('documents.customer_statement', customer_id=customer_id) }}">
+    <input type="hidden" name="workspace" value="{{ session.organization_id }}">
+    <header class="mg-between mg-bar">
+      <h2 id="statement-title">{{ tr('Open invoices','Offene Rechnungen','Factures ouvertes','Fatture aperte') }}</h2>
+      <button type="button" class="mg-btn icon quiet" @click="$refs.statement.close()" aria-label="{{ tr('Close','Schliessen') }}">{{ icon('x') }}</button>
+    </header>
+    <div class="mg-pad mg-stack compact">
+      <strong x-text="record.name"></strong>
+      <label class="mg-field">
+        <span>{{ tr('Include','Umfang','Inclure','Includi') }}</span>
+        <select x-model="statementScope" name="scope">
+          <option value="all">{{ tr('All unpaid invoices','Alle offenen Rechnungen','Toutes les factures impayées','Tutte le fatture aperte') }}</option>
+          <option value="overdue">{{ tr('Overdue only','Nur überfällige Rechnungen','Factures échues uniquement','Solo fatture scadute') }}</option>
+        </select>
+      </label>
+      <div class="mg-form">
+        <label class="mg-field">
+          <span>{{ tr('Currency','Währung') }}</span>
+          <select x-model="statementCurrency" name="currency" required>
+            <template x-for="code in statementCurrencies" :key="code"><option :value="code" x-text="code"></option></template>
+          </select>
+        </label>
+        <label class="mg-field">
+          <span>{{ tr('PDF language','PDF-Sprache','Langue du PDF','Lingua del PDF') }}</span>
+          <select name="lang">
+            {% for key, name in languages.items() %}<option value="{{ key }}" lang="{{ key }}" {% if key == lang %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="mg-between mg-notice" aria-live="polite">
+        <span>{{ tr('Invoices','Rechnungen') }} · <span x-text="statementItems.length"></span></span>
+        <strong x-text="statementCurrency && formatMoney(statementBalance, statementCurrency)"></strong>
+      </div>
+      <p class="mg-caption">{{ tr('Includes archived invoices. Invoices in the trash are excluded.',
+        'Rechnungen im Archiv sind enthalten, Rechnungen im Papierkorb nicht.',
+        'Les factures archivées sont incluses. Celles de la corbeille sont exclues.',
+        'Include le fatture archiviate ed esclude quelle nel cestino.') }}</p>
+    </div>
+    <footer class="mg-actions mg-bar">
+      <button type="button" class="mg-btn" @click="$refs.statement.close()">{{ tr('Cancel','Abbrechen') }}</button>
+      <button type="submit" class="mg-btn primary" :disabled="!statementItems.length">{{ icon('download') }} {{ tr('Download PDF','PDF herunterladen') }}</button>
+    </footer>
+  </form>
+</dialog>

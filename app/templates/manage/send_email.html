@@ -1,0 +1,144 @@
+{% from 'mail_status.html' import document_status with context %}
+{% macro addresses(field) %}
+  <div class="mg-address-list" x-show="addresses(form.{{ field }}).length > 1">
+    <template x-for="(address, index) in addresses(form.{{ field }}).slice(0, 11)" :key="index">
+      <button type="button" :disabled="busy || form.submitted"
+              :aria-label="'{{ tr('Remove','Entfernen','Supprimer','Rimuovi') }} ' + address"
+              @click="removeAddress('{{ field }}',index)">
+        <span x-text="address"></span><span aria-hidden="true">×</span>
+      </button>
+    </template>
+  </div>
+{% endmacro %}
+<template x-if="dialog === 'send-email'">
+  <form class="mg-send-email" @input="form.edited=true" @submit.prevent="deliverEmail()">
+    {{ ui.dialogHead(tr('Send email','E-Mail senden','Envoyer par e-mail','Invia e-mail')) }}
+    <div class="mg-stack mg-pad compact">
+      <div class="mg-sender-line">
+        <div class="mg-mail-addresses" x-show="form.senders.length === 1">
+          <span class="mg-caption">{{ tr('From','Von','De','Da') }}</span><span x-text="form.sender"></span>
+        </div>
+        <label class="mg-field" x-show="form.senders.length > 1">
+          {{ tr('From','Von','De','Da') }}
+          <select x-model="form.sender" :disabled="busy || form.submitted">
+            <template x-for="address in form.senders" :key="address">
+              <option :value="address" :selected="address===form.sender" x-text="address"></option>
+            </template>
+          </select>
+        </label>
+        {% if role == 'owner' %}
+        <a class="mg-link" x-show="form.senders.length === 1" href="{{ url_for('mailbox.settings',workspace=session.get('organization_id')) }}" target="_blank" rel="noopener">
+          {{ icon('plus',14) }}{{ tr('Add sender','Absender hinzufügen','Ajouter un expéditeur','Aggiungi mittente') }}
+        </a>
+        {% endif %}
+      </div>
+      <label class="mg-field">
+        {{ tr('To','An','À','A') }}
+        <input type="email" x-model="form.recipient" name="recipient" multiple maxlength="2820" @input="checkSigningLink($event)" required placeholder="name@example.ch"
+               :readonly="busy || form.submitted" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"
+               :aria-describedby="!form.recipient.trim() ? 'recipient-hint' : null"
+               @keydown.enter.prevent="$el.form.querySelector('[name=subject]').focus()">
+      </label>
+      {{ addresses('recipient') }}
+      <p class="mg-caption">{{ tr('Separate addresses with commas or semicolons. Up to 11 people in total.',
+        'Adressen mit Komma oder Semikolon trennen. Insgesamt bis zu 11 Personen.',
+        'Séparez les adresses par une virgule ou un point-virgule. 11 personnes maximum.',
+        'Separa gli indirizzi con virgole o punti e virgola. Massimo 11 persone.') }}</p>
+      <div class="mg-between mg-recipient-note" x-show="form.recipient.trim() !== form.savedRecipient || !form.savedRecipient">
+        <span id="recipient-hint" class="mg-caption" x-show="!form.recipient.trim()">{{ tr(
+          'Enter an address for this email only.', 'Gib eine Adresse für diese E-Mail ein. Sie wird nicht beim Kunden gespeichert.',
+          'Saisissez une adresse pour cet envoi uniquement.', 'Inserisci un indirizzo solo per questo invio.') }}</span>
+        <span class="mg-caption" x-show="form.recipient.trim()">{{ tr('Only for this email.',
+          'Nur für diese E-Mail.', 'Pour cet envoi uniquement.', 'Solo per questo invio.') }}</span>
+        <button type="button" class="mg-link" x-show="form.savedRecipient" :disabled="busy || form.submitted"
+                @click="form.recipient = form.savedRecipient">{{ tr('Use saved address','Gespeicherte Adresse verwenden','Utiliser l’adresse enregistrée','Usa indirizzo salvato') }}</button>
+      </div>
+      <details class="mg-mail-edit" @input="checkSigningLink($event)">
+        <summary class="mg-link">
+          {{ tr('Cc / Bcc','Cc / Bcc','Cc / Cci','Cc / Ccn') }}
+          <span class="mg-caption" x-show="form.cc || form.bcc" x-text="form.cc || form.bcc ? addresses(form.cc).length + addresses(form.bcc).length : ''"></span>
+          {{ icon('chevron-down',14) }}
+        </summary>
+        <div class="mg-stack compact">
+          <label class="mg-field">Cc
+            <input type="email" name="cc" multiple x-model="form.cc" maxlength="2570" @invalid="$el.closest('details').open=true"
+                   :readonly="busy || form.submitted" autocomplete="off" autocapitalize="none" spellcheck="false">
+          </label>
+          {{ addresses('cc') }}
+          <label class="mg-field">{{ tr('Bcc','Bcc','Cci','Ccn') }}
+            <input type="email" name="bcc" multiple x-model="form.bcc" maxlength="2570" @invalid="$el.closest('details').open=true"
+                   :readonly="busy || form.submitted" autocomplete="off" autocapitalize="none" spellcheck="false">
+          </label>
+          {{ addresses('bcc') }}
+        </div>
+      </details>
+      <p class="mg-caption" x-show="form.document.kind === 'quote' && hasCopies()">{{ tr(
+        'With multiple recipients the quote is sent as a PDF without a signing link.',
+        'Bei mehreren Empfängern wird das Angebot als PDF ohne Signaturlink versendet.',
+        'Avec plusieurs destinataires, le devis est envoyé en PDF sans lien de signature.',
+        'Con più destinatari il preventivo viene inviato in PDF senza link per la firma.') }}</p>
+      <template x-if="form.previous">
+        <div class="mg-mail-entry mg-mail-previous" :class="'mg-mail-' + form.previous.status">
+          <div class="mg-mail-stamp">
+            <strong x-text='({{ dict(document_status, accepted=tr("Last sent","Zuletzt gesendet","Dernier envoi","Ultimo invio"))|tojson }})[form.previous.status]'></strong>
+            <time class="mg-caption" x-text="mailTime(form.previous.at)"></time>
+          </div>
+          <div class="mg-mail-addresses">
+            <span class="mg-caption">{{ tr('To','An','À','A') }}</span>
+            <span x-text="[form.previous.recipient, ...(form.previous.additional_to || [])].join(', ')"></span>
+            <template x-for="field in ['cc','bcc'].filter(key => form.previous[key].length)">
+              <span class="mg-mail-copies"><span class="mg-caption" x-text="field==='cc' ? 'Cc' : '{{ tr('Bcc','Bcc','Cci','Ccn') }}'"></span><span x-text="form.previous[field].join(', ')"></span></span>
+            </template>
+            <span class="mg-caption">{{ tr('From','Von','De','Da') }}</span><span x-text="form.previous.sender"></span>
+          </div>
+        </div>
+      </template>
+      <label class="mg-field">{{ tr('Subject','Betreff','Objet','Oggetto') }}
+        <input name="subject" x-model="form.subject" maxlength="240" required @keydown.enter.prevent="$el.form.querySelector('textarea').focus()">
+      </label>
+      <label class="mg-field">{{ tr('Message','Nachricht','Message','Messaggio') }}
+        <textarea x-model="form.body" maxlength="6000" rows="7" required></textarea>
+      </label>
+      <a class="mg-line mg-mail-attachment" :href="form.reminder ? form.reminder.pdf_url + '?for_share=1' : '/invoices/' + form.document.id + '/pdf?inline=1'" target="_blank" rel="noopener">
+        {{ icon('paperclip',16) }} <span x-text="(form.reminder?.title || form.document.title) + ' ' + form.document.number + ' · PDF'"></span>
+        {{ icon('arrow-up-right',14) }}
+      </a>
+      <template x-for="file in form.reminder ? [] : form.document.attachments.filter(f => !f.append_to_pdf)">
+        <span class="mg-caption" x-text="file.name"></span>
+      </template>
+      <label class="mg-line mg-mail-access" x-show="!form.reminder"><input type="checkbox" x-model="form.link"
+        :disabled="form.document.kind === 'quote' && hasCopies()">
+        <span x-show="form.document.quote_stage === 'awaiting'">{{ tr('Include a private link to review and sign','Privaten Link zur Prüfung und Unterschrift einfügen','Inclure le lien de consultation et de signature','Includi link per leggere e firmare') }}</span>
+        <span x-show="form.document.quote_stage !== 'awaiting'">{{ tr('Include a private viewing link','Privaten Link zum Ansehen einfügen','Inclure un lien de consultation privé','Includi link privato di lettura') }}</span>
+      </label>
+      <p class="mg-caption" x-show="form.link">{{ tr('Anyone with the link can open it for 30 days. Opens are recorded.','Jeder mit dem Link hat 30 Tage Zugriff. Aufrufe werden erfasst.','Toute personne ayant le lien peut l’ouvrir pendant 30 jours. Les consultations sont enregistrées.','Chi ha il link può aprirlo per 30 giorni. Le visite vengono registrate.') }}</p>
+      <p class="mg-caption" x-show="form.link && form.document.quote_stage === 'awaiting'">
+        {{ tr('Send only to the intended signer. The quote can be accepted until it expires.',
+          'Sende nur an die vorgesehene Person. Das Angebot kann bis zum Ablauf angenommen werden.',
+          'Envoyez le lien uniquement au signataire prévu. Le devis peut être accepté jusqu’à son expiration.',
+          'Invia il link solo al firmatario previsto. Il preventivo può essere accettato fino alla scadenza.') }}
+        <span x-show="form.savedRecipient && form.recipient.trim() !== form.savedRecipient">
+          {{ tr('Email required to sign','E-Mail für die Unterschrift','E-mail requis pour signer','E-mail richiesta per firmare') }}
+          <strong x-text="form.savedRecipient"></strong>
+        </span>
+      </p>
+      <div class="mg-between mg-mail-more">
+        <button class="mg-link" type="button" :disabled="busy" @click="switchSharing('mail')">
+          {{ icon('share-2',15) }}{{ tr('Other sharing options','Weitere Optionen zum Teilen','Autres options de partage','Altre opzioni di condivisione') }}
+        </button>
+        {% if role == 'owner' %}
+          <a class="mg-link" href="{{ url_for('mailbox.settings',workspace=session.get('organization_id'),_anchor='templates') }}" target="_blank" rel="noopener">
+            {{ tr('Email templates','E-Mail-Vorlagen','Modèles d’e-mail','Modelli e-mail') }}{{ icon('arrow-up-right',14) }}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    <footer class="mg-actions mg-bar">
+      <p role="alert" x-show="dialogError" x-text="dialogError" class="mg-notice bad"></p>
+      <button type="button" class="mg-btn" @click="closeDialog()" :disabled="busy">{{ tr('Cancel', 'Abbrechen') }}</button>
+      <button type="submit" class="mg-btn primary" :disabled="busy || form.submitted || !form.recipient.trim()">
+        <span x-show="!busy">{{ tr('Send now','Jetzt senden','Envoyer','Invia ora') }}</span><span x-show="busy">{{ tr('Please wait…', 'Bitte warten…') }}</span>
+      </button>
+    </footer>
+  </form>
+</template>

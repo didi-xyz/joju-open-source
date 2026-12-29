@@ -1,0 +1,47 @@
+<section id="workflow">
+  <h2>{{ sections.workflow }}</h2>
+  <p>{{ tr(
+    'Each script opens its own sandbox. It finds Alpine AG and Design, adds two units to a draft, issues the invoice and checks the PDF. It then previews and simulates email, records a separate test payment and closes the session.',
+    'Jedes Skript startet eine eigene Sandbox. Es sucht Alpine AG und Design, fügt dem Entwurf zwei Einheiten hinzu, stellt die Rechnung aus und prüft das PDF. Danach simuliert es den Versand mit Vorschau, bucht eine separate Testzahlung und schliesst die Sitzung.',
+    'Chaque script ouvre son bac à sable, recherche Alpine AG et Design, ajoute deux unités au brouillon, émet la facture et vérifie le PDF. Il prévisualise et simule l’envoi, enregistre un paiement fictif distinct puis ferme la session.',
+    'Ogni script apre una sandbox, cerca Alpine AG e Design, aggiunge due unità alla bozza, emette la fattura e verifica il PDF. Mostra l’anteprima, simula l’invio, registra un pagamento di prova separato e chiude la sessione.') }}</p>
+  {{ samples([
+    ('flow-curl','cURL','Bash · curl 7.55+ · Python 3 · bash invoice.sh'),
+    ('flow-python','Python','Python 3.10+ · python -m pip install requests · python invoice.py'),
+    ('flow-ps','PowerShell','Windows PowerShell 5.1+ · PowerShell 7 · .\\invoice.ps1'),
+    ('flow-js','JavaScript','Node.js 20+ · node invoice.mjs'),
+    ('flow-php','PHP','PHP 8+ · ext-curl · php invoice.php'),
+    ('flow-csharp','C#',tr('.NET 8+ · Replace Program.cs in a console project · dotnet run',
+      '.NET 8+ · Program.cs im Konsolenprojekt ersetzen · dotnet run',
+      '.NET 8+ · Remplacez Program.cs dans un projet console · dotnet run',
+      '.NET 8+ · Sostituisci Program.cs nel progetto console · dotnet run'))
+    ], downloads={'flow-curl':'invoice.sh','flow-python':'invoice.py','flow-ps':'invoice.ps1',
+                   'flow-js':'invoice.mjs','flow-php':'invoice.php','flow-csharp':'invoice.cs'}) }}
+  <p>{{ tr('Expected output','Erwartete Ausgabe','Résultat attendu','Risultato atteso') }} · <code>Sandbox: accepted, paid</code></p>
+  <p>{{ tr('In production, record payment only after confirmation from the bank or payment provider. Email acceptance says nothing about payment.',
+    'Buche echte Zahlungen erst nach Bestätigung durch die Bank oder den Zahlungsanbieter. Der E-Mail-Versand bestätigt keinen Zahlungseingang.',
+    'En production, attendez la confirmation de la banque ou du prestataire pour enregistrer le paiement. L’acceptation de l’e-mail ne prouve aucun règlement.',
+    'In produzione registra il pagamento solo dopo la conferma della banca o del gestore. L’accettazione dell’e-mail non conferma il pagamento.') }}</p>
+</section>
+<section id="postman">
+  <h2>Postman</h2>
+  {% for mode, label, guide in [
+    ('sandbox',sections.sandbox,tr(
+      'Import both files. Select the sandbox environment and run the full collection in order. The temporary token stays in the runner. No API key required.',
+      'Importiere beide Dateien, wähle die Sandbox-Umgebung und führe die Sammlung der Reihe nach aus. Das temporäre Token bleibt im Runner. Kein API-Schlüssel nötig.',
+      'Importez les deux fichiers, choisissez l’environnement de test et lancez la collection dans l’ordre. Le jeton reste dans le lanceur. Aucune clé API requise.',
+      'Importa entrambi i file, scegli l’ambiente di prova ed esegui tutta la raccolta in ordine. Il token resta nel runner. Non serve una chiave API.')),
+    ('production',tr('Production · GET only','Produktion · nur GET','Production · GET uniquement','Produzione · solo GET'),tr(
+      'Set api_key locally in the production environment. Use a Workspace key with read permissions. Run individual requests for the data you need. Keep keys and responses private.',
+      'Setze api_key lokal in der Produktionsumgebung. Verwende einen Firmenschlüssel mit Leserechten. Rufe nur benötigte Daten einzeln ab. Halte Schlüssel und Antworten privat.',
+      'Renseignez api_key localement dans l’environnement de production. Utilisez une clé entreprise avec droits de lecture. Lancez chaque requête utile séparément. Gardez la clé et les réponses privées.',
+      'Imposta api_key localmente in produzione. Usa una chiave aziendale con permessi di lettura. Esegui solo le richieste necessarie. Mantieni privati chiave e risposte.'))
+  ] %}
+  <div class="api-postman">
+    <h3>{{ label }}</h3><p>{{ guide }}</p>
+    {% for kind, caption in [('collection',tr('Collection','Sammlung','Collection','Raccolta')),('environment',tr('Environment','Umgebung','Environnement','Ambiente'))] %}
+      <a class="schema-link" download href="/static/api/postman/joju-{{ mode }}.postman_{{ kind }}.json" aria-label="{{ label }} · {{ caption }}">{{ icon('download',15) }}{{ caption }}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>

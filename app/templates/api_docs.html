@@ -1,0 +1,244 @@
+{% import 'brand.html' as brand with context -%}
+{% import 'public.html' as public with context -%}
+{% set title = tr('Invoice API & integrations','Rechnungs-API & Integrationen','API de facturation et intégrations','API di fatturazione e integrazioni') %}
+{% set description = tr(
+  'Create and email invoices, quotes and payment reminders. Reconcile bank payments, track expenses and export reports and payslips.',
+  'Erstelle und versende Rechnungen, Angebote und Mahnungen per E-Mail. Gleiche Bankzahlungen ab, erfasse Ausgaben und exportiere Berichte und Lohnabrechnungen.',
+  'Créez et envoyez vos factures, devis et rappels par e-mail. Rapprochez les paiements bancaires, saisissez les dépenses et exportez les rapports et fiches de salaire.',
+  'Crea e invia fatture, preventivi e solleciti via e-mail. Riconcilia i pagamenti bancari, registra le spese ed esporta report e conteggi salariali.'
+) %}
+{% set sections = {
+  'overview': tr('Overview','Überblick','Présentation','Panoramica'),
+  'getting-started': tr('Getting started','Erste Schritte','Premiers pas','Primi passi'),
+  'reference': tr('API reference','API-Referenz','Référence API','Riferimento API'),
+  'sandbox': tr('Sandbox','Sandbox','Bac à sable','Sandbox'),
+  'workflow': tr('Invoice to payment','Rechnung bis Zahlung','De la facture au paiement','Dalla fattura al pagamento'),
+  'postman': 'Postman',
+  'access': tr('API keys','API-Schlüssel','Clés API','Chiavi API'),
+  'oauth': 'OAuth 2.0',
+  'sync': tr('Catalog & pagination','Katalog & Seiten','Catalogue et pagination','Catalogo e paginazione'),
+  'recovery': tr('Retries & rate limits','Fehler & Anfragelimits','Erreurs et limites','Errori e limiti'),
+  'webhooks': 'Webhooks',
+  'send-invoice': tr('Send an invoice','Rechnung senden','Envoyer une facture','Inviare una fattura'),
+  'credits': tr('Credits & refunds','Gutschriften & Erstattungen','Avoirs et remboursements','Note di credito e rimborsi'),
+  'automations': tr('AI agents & MCP','KI-Agenten & MCP','Agents IA et MCP','Agenti IA e MCP'),
+  'connectors': tr('Connectors','Konnektoren','Connecteurs','Connettori'),
+  'example': tr('Draft to PDF','Vom Entwurf zum PDF','Du brouillon au PDF','Dalla bozza al PDF'),
+  'response': tr('Response','Antwort','Réponse','Risposta'),
+  'fields': tr('Request fields','Anfragefelder','Champs de la requête','Campi della richiesta'),
+  'reminders': tr('Payment reminders','Mahnungen','Rappels de paiement','Solleciti di pagamento'),
+  'bank-imports': tr('Bank reconciliation','Bankabgleich','Rapprochement bancaire','Riconciliazione bancaria'),
+  'filing': tr('Archive & restore','Archiv & Papierkorb','Archivage et corbeille','Archivio e cestino'),
+  'expenses': tr('Expenses & reports','Ausgaben & Berichte','Dépenses et rapports','Spese e report'),
+  'payroll': tr('Payslip PDF','Lohnabrechnung','Fiche de salaire','Conteggio salariale'),
+  'errors': tr('Invoice errors and retries','Rechnungen · Fehler und Wiederholungen','Factures · erreurs et nouvelles tentatives','Fatture · errori e nuovi tentativi'),
+  'changelog': tr('API changelog','API-Änderungen','Évolutions de l’API','Novità API')
+} %}
+{% macro instructions(en, de, fr, it) -%}
+  {%- for fragment in tr(en, de, fr, it).split("`") -%}
+    {%- if loop.index is even -%}<code>{{ fragment }}</code>{%- else -%}{{ fragment }}{%- endif -%}
+  {%- endfor -%}
+{%- endmacro %}
+{% macro row(field, en, de, fr, it) %}
+  <div><dt><code>{{ field }}</code></dt><dd>{{ tr(en,de,fr,it) }}</dd></div>
+{% endmacro %}
+{% macro samples(tabs, delivery=false, downloads=none) %}
+  <div class="api-code" data-copied="{{ tr('Copied','Kopiert','Copié','Copiato') }}" data-select="{{ tr('Text selected','Text ausgewählt','Texte sélectionné','Testo selezionato') }}">
+    <div class="api-codebar" hidden>
+      <div role="group" aria-label="{{ tr('Terminal','Terminal','Terminal','Terminale') }}">
+        {% for key, label, caption in tabs %}
+          <button type="button" data-shell="{{ key }}" aria-controls="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+      <button type="button" {{ 'data-copy-delivery' if delivery else 'data-copy-flow' if downloads else 'data-copy' }}>{{ icon('copy',15) }} <span aria-live="polite">{{ tr('Copy','Kopieren','Copier','Copia') }}</span></button>
+    </div>
+    {% for key, label, caption in tabs %}
+      <div id="{{ key }}" class="api-snippet">
+        <h3>{{ caption }}
+          {% if downloads %}<a download href="/static/api/flows/{{ downloads[key] }}">{{ icon('download',14) }}{{ downloads[key] }}</a>{% endif %}
+        </h3>
+        <pre tabindex="0"><code>{{ examples[key] }}</code></pre>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{ brand.head(title, page_description=description) }}
+  <link rel="service-desc" type="application/json" href="{{ public_origin }}/openapi.json">
+  <link rel="service-desc" type="application/json" href="{{ public_origin }}/api-docs/workspace.json">
+  <link rel="help" type="text/markdown" href="{{ public_origin }}/api-docs/agents.md" hreflang="en">
+  <link rel="help" type="text/markdown" href="{{ public_origin }}/api-docs/invoices.md" hreflang="en">
+  <link rel="help" type="text/markdown" href="{{ public_origin }}/api-docs/delivery.md" hreflang="en">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/public.css">
+  <link rel="stylesheet" href="/static/api_docs.css">
+</head>
+<body class="public-page">
+{{ public.header('/api-docs') }}
+<main class="api-docs" id="main">
+  <nav class="api-index" aria-label="{{ title }}">
+    {% set groups = {
+      'overview': tr('Get started','Einstieg','Premiers pas','Primi passi'),
+      'access': tr('Integration guides','Integrationen','Intégrations','Integrazioni'),
+      'example': tr('Invoice guide','Rechnungen','Facturation','Fatturazione')
+    } %}
+    {% for anchor, label in sections.items() %}
+      {% if anchor in groups %}<strong>{{ groups[anchor] }}</strong>{% endif %}
+      <a href="#{{ anchor }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <article>
+    <section id="overview">
+      <div class="api-format"><b>API v1</b> {{ tr('Developer portal','Entwicklerportal','Portail développeur','Portale sviluppatori') }}</div>
+      <h1>{{ title }}<span>.</span></h1>
+      <p class="api-lead">{{ tr(
+        'Create invoices, reconcile payments or connect an AI assistant. Test with sample data before connecting your company.',
+        'Erstelle Rechnungen, gleiche Zahlungen ab oder verbinde einen KI-Assistenten. Teste mit Beispieldaten, bevor du deine Firma verbindest.',
+        'Créez des factures, rapprochez des paiements ou connectez un assistant IA. Testez avec des données fictives avant de connecter votre entreprise.',
+        'Crea fatture, riconcilia pagamenti o collega un assistente IA. Prova con dati di esempio prima di collegare la tua azienda.'
+      ) }}</p>
+      <div class="api-start">
+        <a href="#sandbox">{{ icon('play',16) }} {{ tr('Try the sandbox','Sandbox testen','Essayer le bac à sable','Prova la sandbox') }}</a>
+        <a href="#getting-started">{{ icon('book-open',16) }} {{ sections['getting-started'] }}</a>
+        <a href="#send-invoice">{{ icon('send',16) }} {{ sections['send-invoice'] }}</a>
+        <a href="/settings/api">{{ icon('key-round',16) }} {{ sections.access }}</a>
+      </div>
+    </section>
+    {% include 'api_getting_started.html' %}
+    {% include 'api_explorer.html' %}
+    {% include 'api_sandbox.html' %}
+    {% include 'api_workflow.html' %}
+    <section id="access">
+      <h2>{{ sections.access }}</h2>
+      {% include 'api_access.html' %}
+      <ol>
+        <li>{{ tr(
+          'Sign in as the owner or an administrator and select your company.',
+          'Melde dich als Inhaber oder Administrator an und wähle deine Firma.',
+          'Connectez-vous en tant que propriétaire ou administrateur et sélectionnez votre entreprise.',
+          'Accedi come titolare o amministratore e scegli la tua azienda.'
+        ) }}</li>
+        <li><a href="/settings/api">{{ tr('Settings → API keys','Einstellungen → API-Schlüssel','Paramètres → Clés API','Impostazioni → Chiavi API') }}</a>
+          {{ tr(
+            '→ Create key. Choose a purpose and limit the key to the operations shown in the reference. Use a separate key per integration.',
+            '→ Schlüssel erstellen. Wähle den Zweck und beschränke den Zugriff auf die benötigten Operationen aus der Referenz. Jede Integration erhält einen eigenen Schlüssel.',
+            '→ Créer une clé. Choisissez un usage et limitez la clé aux opérations nécessaires dans la référence. Utilisez une clé par intégration.',
+            '→ Crea chiave. Scegli un ambito e limita la chiave alle operazioni necessarie nel riferimento API. Usa una chiave per integrazione.'
+          ) }}
+        </li>
+        <li>{{ tr(
+          'Save the key immediately in your server’s secret manager. It is shown once. Keep it out of browser code, URLs, source files and logs.',
+          'Speichere den Schlüssel sofort im Secret Manager deines Servers. Er wird nur einmal angezeigt. Halte ihn aus Browsercode, URLs, Quelldateien und Protokollen fern.',
+          'Enregistrez aussitôt la clé dans le gestionnaire de secrets du serveur. Elle ne s’affiche qu’une fois. Gardez-la hors du navigateur, des URL, des fichiers sources et des journaux.',
+          'Salva subito la chiave nel gestore di segreti del server. Viene mostrata una sola volta. Tienila fuori dal browser, dagli URL, dal codice e dai log.'
+        ) }}</li>
+      </ol>
+      <p>{{ tr('Send this header with every request.','Sende diesen Header bei jeder Anfrage.','Envoyez cet en-tête à chaque requête.','Invia questa intestazione a ogni richiesta.') }}</p>
+      <code class="api-header">Authorization: Bearer &lt;API_KEY&gt;</code>
+      <section id="workspace">
+        <h3>{{ tr('Custom access','Eigene Berechtigungen','Accès personnalisé','Accesso personalizzato') }}</h3>
+        <p>{{ tr(
+          'For the workspace API, choose Custom access. Select only the operations you need and set an expiry. Each permission covers one method and path. Reading a document, editing it and sending email are separate actions.',
+          'Wähle für die Firmen-API «Eigene Berechtigungen». Wähle nur die benötigten Aktionen und ein Ablaufdatum. Jedes Recht gilt für eine Methode und einen Pfad. Lesen, Bearbeiten und E-Mail-Versand sind getrennte Rechte.',
+          'Pour l’API entreprise, choisissez un accès personnalisé. Sélectionnez les opérations nécessaires et fixez une date d’expiration. Chaque autorisation correspond à une méthode et un chemin. Lecture, modification et envoi sont des droits distincts.',
+          'Per l’API aziendale scegli un accesso personalizzato. Seleziona le operazioni necessarie e una scadenza. Ogni permesso copre un metodo e un percorso. Lettura, modifica e invio sono permessi separati.'
+        ) }}</p>
+        <p>{{ tr(
+          'Administrators can create a separate expiring workspace key for trusted server integrations. This includes payroll, bank details, edits, deletions and direct email. Actions run without a review step.',
+          'Administratoren können für vertrauenswürdige Server einen befristeten Firmenschlüssel erstellen. Er umfasst Löhne, Bankdaten, Änderungen, Löschungen und E-Mail-Versand ohne Prüfung.',
+          'Les administrateurs peuvent créer une clé temporaire pour un serveur de confiance. Salaires, coordonnées bancaires, modifications, suppressions et e-mails sont accessibles sans validation.',
+          'Gli amministratori possono creare una chiave a scadenza per server fidati. Include salari, dati bancari, modifiche, eliminazioni e invii e-mail senza conferma.') }}</p>
+        <a class="schema-link" href="/api-docs/workspace.json">{{ icon('file-json',17) }} Workspace · OpenAPI 3.1</a>
+        <code class="api-header">GET /api/workspace/v1/invoices?kind=quote</code>
+        <details>
+          <summary>{{ tr('Payslip history','Lohnabrechnungen','Historique des fiches de salaire','Storico delle buste paga') }}</summary>
+          <code class="api-header">GET /api/workspace/v1/payroll/employees/{employee_id}/history</code>
+          <p>{{ tr(
+            'To delete eligible copies, send DELETE to the same URL with a slips array. Copy id, generated and created_at exactly from rows with can_delete set to true. Void recorded salaries first.',
+            'Sende DELETE an dieselbe URL mit einer Liste slips. Übernimm id, generated und created_at aus Zeilen mit can_delete gleich true. Storniere verbuchte Lohnabrechnungen zuerst.',
+            'Envoyez DELETE à la même URL avec un tableau slips. Copiez id, generated et created_at des lignes où can_delete vaut true. Annulez d’abord les salaires comptabilisés.',
+            'Invia DELETE allo stesso URL con un elenco slips. Copia id, generated e created_at dalle righe con can_delete uguale a true. Storna prima i salari registrati.') }}</p>
+        </details>
+        <code class="api-header">POST /api/workspace/v1/invoices/{id}/payments</code>
+        <p>{{ tr(
+          'Include the amount, current version and a unique Idempotency-Key header. If the connection drops, retry with the same API key, header and JSON to avoid a duplicate payment.',
+          'Sende Betrag, aktuelle Version und einen eindeutigen Idempotency-Key im Header. Wiederhole die Anfrage bei Verbindungsabbruch mit demselben API-Schlüssel, Header und JSON, um Doppelbuchungen zu vermeiden.',
+          'Indiquez le montant, la version actuelle et un en-tête Idempotency-Key unique. En cas de coupure, réessayez avec la même clé API, le même en-tête et le même JSON pour éviter un double paiement.',
+          'Indica importo, versione corrente e un valore univoco per l’intestazione Idempotency-Key. Se la connessione cade, riprova con la stessa chiave API, intestazione e JSON per evitare una doppia registrazione.') }}</p>
+      </section>
+      <details>
+        <summary>{{ tr('Who can see the invoices?','Wer sieht die Rechnungen?','Qui peut consulter les factures ?','Chi può vedere le fatture?') }}</summary>
+        <p>{{ tr(
+          'Invoice keys can read only their own invoices and PDFs. A reconciliation key can view open balances and import history, record payments and reverse them across the company. Each key stays with its company when you switch workspaces.',
+          'Rechnungsschlüssel lesen nur die damit erstellten Rechnungen und PDFs. Ein Schlüssel für den Bankabgleich kann firmenweit offene Beträge und Importe einsehen sowie Zahlungen buchen und stornieren. Jeder Schlüssel bleibt an seine Firma gebunden.',
+          'Une clé de facturation accède uniquement aux factures et PDF créés avec elle. Une clé de rapprochement permet de consulter les soldes ouverts et les imports, puis de comptabiliser ou d’annuler des paiements pour toute l’entreprise. Chaque clé reste liée à son entreprise.',
+          'Le chiavi di fatturazione leggono solo le fatture e i PDF creati con la stessa chiave. Una chiave di riconciliazione può consultare saldi aperti e importazioni, registrare e stornare pagamenti per l’intera azienda. Ogni chiave resta associata alla sua azienda.'
+        ) }}</p>
+        <p>{{ tr(
+          'Revoking a key or removing its creator’s administrator access stops future requests. A new invoice key cannot retrieve earlier invoices. They remain in the workspace.',
+          'Ein Widerruf oder der Entzug der Administratorrechte sperrt den Schlüssel. Frühere Rechnungen bleiben im Arbeitsbereich. Ein neuer Rechnungsschlüssel kann sie nicht abrufen.',
+          'La révocation de la clé ou le retrait des droits d’administration de son créateur bloque les requêtes suivantes. Les factures antérieures restent dans votre espace et sont inaccessibles à une nouvelle clé de facturation.',
+          'La revoca della chiave o dei diritti di amministratore del creatore blocca le richieste successive. Le fatture precedenti restano nella tua area e sono inaccessibili a una nuova chiave di fatturazione.'
+        ) }}</p>
+      </details>
+    </section>
+    {% include 'enterprise_api.html' %}
+    {% include 'api_reliability.html' %}
+    {% include 'api_webhooks.html' %}
+    {% include 'api_delivery.html' %}
+    {% include 'api_credits.html' %}
+    {% include 'assistant_guide.html' %}
+    {% include 'api_connectors.html' %}
+    <section id="example">
+      <h2>{{ sections.example }}</h2>
+      <details><summary>{{ tr('Invoice endpoints','Rechnungsendpunkte','Points d’accès des factures','Endpoint di fatturazione') }}</summary>
+      <div class="api-routes">
+        {% for verb, path, label in [
+          ('POST', '', tr('Create a draft or issue an invoice','Entwurf erstellen oder Rechnung ausstellen','Créer un brouillon ou émettre une facture','Crea una bozza o emetti una fattura')),
+          ('GET','/{id}', tr('Read the current invoice','Aktuelle Rechnung lesen','Consulter la facture à jour','Leggi la fattura aggiornata')),
+          ('GET','/{id}/pdf',tr('Download PDF','PDF herunterladen','Télécharger le PDF','Scarica il PDF')),
+          ('GET','/{id}/reminders',tr('History and next step','Verlauf und nächste Stufe','Historique et prochaine étape','Cronologia e fase successiva')),
+          ('POST','/{id}/reminders',tr('Create reminder','Mahnung erstellen','Créer un rappel','Crea sollecito')),
+          ('GET','/{id}/reminders/{reminder_id}/pdf',tr('Reminder PDF','Mahnungs-PDF','PDF du rappel','PDF del sollecito'))
+        ] %}
+        <div>
+          <b class="api-{{ verb|lower }}">{{ verb }}</b>
+          <code>/api/v1/invoices{% for segment in path.split('/')[1:] %}/<wbr>{{ segment }}{% endfor %}</code>
+          <span>{{ label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      </details>
+      <a class="schema-link" href="/api-docs/invoices.md" type="text/markdown" hreflang="en">{{ icon('file-code',17) }} {{ tr(
+        'Draft to PDF · Markdown', 'Vom Entwurf zum PDF · Markdown, EN',
+        'Du brouillon au PDF · Markdown, EN', 'Dalla bozza al PDF · Markdown, EN'
+      ) }}</a>
+      <p>{{ tr(
+        'Run the whole example in an empty folder. Enter your scoped invoice key at the hidden prompt. This creates a real draft in your company, reads it back and saves its PDF.',
+        'Führe das ganze Beispiel in einem leeren Ordner aus. Gib deinen Rechnungsschlüssel bei der verdeckten Abfrage ein. Das Beispiel erstellt einen echten Entwurf in deiner Firma, liest ihn aus und speichert das PDF.',
+        'Exécutez tout l’exemple dans un dossier vide. Saisissez votre clé de facturation à l’invite masquée. Cet exemple crée un vrai brouillon dans votre entreprise, le relit et enregistre le PDF.',
+        'Esegui l’intero esempio in una cartella vuota. Digita la chiave di fatturazione alla richiesta con input nascosto. L’esempio crea una vera bozza nella tua azienda, la rilegge e salva il PDF.'
+      ) }}</p>
+      {{ samples([('curl','curl','Bash · curl · Python 3'), ('powershell','PowerShell','Windows PowerShell 5.1+ · PowerShell 7')]) }}
+      <p>{{ tr(
+        'Both examples use the same order ID. For a different order, change Idempotency-Key.',
+        'Beide Beispiele verwenden dieselbe Bestellnummer. Ändere den Idempotency-Key für eine neue Bestellung.',
+        'Les deux exemples utilisent la même commande. Pour une autre commande, changez Idempotency-Key.',
+        'I due esempi usano lo stesso ordine. Per un altro ordine cambia Idempotency-Key.'
+      ) }}</p>
+    </section>
+    {% include 'api_reference.html' %}
+    {% include 'api_changelog.html' %}
+  </article>
+</main>
+{{ public.footer() }}
+<script src="/static/vendor/lucide.js"></script>
+<script src="/static/api_docs.js"></script>
+<script src="/static/api_explorer.js"></script>
+</body>
+</html>

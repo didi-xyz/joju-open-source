@@ -1,0 +1,77 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'invoices' %}
+{% set quotes = kind == 'quote' %}
+{% set create = tr('New quote', 'Neues Angebot') if quotes else tr('New invoice', 'Neue Rechnung') %}
+{% set path = '/quotes/new' if quotes else '/invoices/new' %}
+{% block title %}{{ tr('Quotes', 'Angebote') if quotes else tr('Invoices', 'Rechnungen') }}{% endblock %}
+{% block actions %}
+  {% if not quotes and role == 'owner' %}
+    <a class="btn" href="/automations#schedule">{{ icon('repeat-2') }} {{ tr('Recurring','Wiederkehrend','Récurrentes','Ricorrenti') }}</a>
+  {% endif %}
+  {% if not quotes and can('statistics') %}
+    {% set stats = tr('Statistics & export', 'Statistik & Export', 'Statistiques et export', 'Statistiche ed esportazione') %}
+    <a class="btn" href="/statistics" aria-label="{{ stats }}" title="{{ stats }}">{{ icon('chart-no-axes-combined') }}<span class="hidden sm:inline">{{ stats }}</span></a>
+  {% endif %}
+  {% if quotes and role != 'viewer' %}<a class="btn primary" href="{{ path }}">{{ icon('plus') }} {{ create }}</a>{% endif %}
+{% endblock %}
+{% block body %}
+  {% if not quotes %}{{ ui.metrics(linked=true) }}{% endif %}
+  <section class="mg-card" x-ref="list">
+    <div class="mg-folders" role="group" aria-label="{{ tr('Folder','Ordner','Dossier','Cartella') }}">
+      {% for value, label in [
+        ('active', tr('Active','Aktiv','Actifs','Attivi')),
+        ('archived', tr('Archive','Archiv','Archives','Archivio')),
+        ('trash', tr('Trash','Papierkorb','Corbeille','Cestino'))] + ([] if quotes else [
+        ('all', tr('All','Alle','Tous','Tutti'))]) %}
+      <button type="button" @click="openFolder('{{ value }}')" :disabled="busy"
+              :aria-pressed="filing === '{{ value }}'">{{ label }}</button>
+      {% endfor %}
+    </div>
+    <div class="mg-between mg-bar mg-filters">
+      {{ ui.search(tr('Search quotes', 'Angebote suchen') if quotes else tr('Search invoices', 'Rechnungen suchen')) }}
+      <div class="mg-actions">
+        <select x-model="status" aria-label="{{ tr('Filter by status', 'Nach Status filtern') }}">
+          <option value="">{{ tr('All statuses', 'Alle Status') }}</option>
+          {% if not quotes %}
+            <option value="outstanding">{{ tr('Open balance','Offener Betrag','Solde ouvert','Saldo aperto') }}</option>
+            <option value="open">{{ tr('Unpaid','Unbezahlt','Impayée','Non pagata') }}</option>
+            <option value="received">{{ tr('Payment received','Zahlung erhalten','Paiement reçu','Pagamento ricevuto') }}</option>
+          {% else %}
+            <optgroup label="{{ tr('Quote progress','Angebotsverlauf','Suivi du devis','Stato del preventivo') }}">
+              <template x-for="(label,key) in quoteStages" :key="key">
+                <option :value="key" x-text="label"></option>
+              </template>
+            </optgroup>
+          {% endif %}
+          <template x-for="(label,key) in statuses" :key="key">
+            <option :value="key" :disabled="config.kind === 'quote' && ['paid','partial','overdue'].includes(key)"
+                    x-show="config.kind === 'invoice' || !['paid','partial','overdue'].includes(key)" x-text="label"></option>
+          </template>
+        </select>
+        <select x-model="currency" aria-label="{{ tr('Filter by currency', 'Nach Währung filtern') }}" x-show="currencies.length > 1">
+          <option value="">{{ tr('All currencies', 'Alle Währungen') }}</option>
+          <template x-for="code in currencies" :key="code"><option :value="code" x-text="code"></option></template>
+        </select>
+        {{ ui.sort([
+          ('', tr('Recently updated', 'Zuletzt geändert')),
+          ('number:desc', tr('Number ↓', 'Nummer ↓')),
+          ('number:asc', tr('Number ↑', 'Nummer ↑')),
+          ('customer:asc', tr('Customer A–Z', 'Kunde A–Z')),
+          ('issue_date:desc', tr('Newest first', 'Neueste zuerst')),
+          ('issue_date:asc', tr('Oldest first', 'Älteste zuerst')),
+          ('due_date:asc', tr('Due first', 'Zuerst fällig')),
+          ('total:desc', tr('Highest total', 'Höchster Betrag')),
+          ('total:asc', tr('Lowest total', 'Niedrigster Betrag'))
+        ] + ([] if quotes else [('balance:desc', tr('Highest balance', 'Höchster Saldo'))])) }}
+      </div>
+    </div>
+    {{ ui.invoiceTable(quotes=quotes) }}
+    {{ ui.empty('file-text', tr('No invoices yet','Noch keine Rechnungen','Aucune facture','Nessuna fattura'), condition="!rows.length && filing === 'all'", filter=false) }}
+    {% call ui.empty('file-text', tr('No active quotes', 'Keine aktiven Angebote', 'Aucun devis actif', 'Nessun preventivo attivo') if quotes else tr('No active invoices', 'Keine aktiven Rechnungen', 'Aucune facture active', 'Nessuna fattura attiva'), condition="!filtered.length && (filing === 'active' || rows.length)") %}
+      <a class="mg-btn primary" href="{{ path }}">{{ icon('plus') }} {{ create }}</a>
+    {% endcall %}
+    {{ ui.empty('archive', tr('Archive is empty','Das Archiv ist leer','Les archives sont vides','L’archivio è vuoto'), condition="!rows.length && filing === 'archived'", filter=false) }}
+    {{ ui.empty('trash-2', tr('Trash is empty','Der Papierkorb ist leer','La corbeille est vide','Il cestino è vuoto'), condition="!rows.length && filing === 'trash'", filter=false) }}
+    {{ ui.pagination() }}
+  </section>
+{% endblock %}

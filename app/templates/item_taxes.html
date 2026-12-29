@@ -1,0 +1,31 @@
+{% macro choices(item) %}
+  <section class="item-taxes" x-data="itemTaxes.picker({{ item }})" x-show="taxChoices.length">
+    <div class="item-tax-head">
+      <span>{{ tr('Select taxes or enter a rate above', 'Steuern wählen oder oben Satz eingeben', 'Choisir les taxes ou saisir un taux ci-dessus', 'Scegli le imposte o inserisci un’aliquota sopra') }}</span>
+      <button type="button" x-show="{{ item }}.taxes?.length" @click="clearTaxes()">
+        {{ tr('Clear all', 'Alle entfernen', 'Tout effacer', 'Rimuovi tutte') }}
+      </button>
+    </div>
+    <div class="item-tax-choices" role="group" aria-label="{{ tr('Tax rates', 'Steuersätze', 'Taux de taxe', 'Aliquote') }}">
+      <template x-for="choice in taxChoices" :key="choice.id">
+        <label>
+          <input type="checkbox" :checked="choice.checked" :disabled="choice.disabled"
+                 @change="toggleTax(choice, $event.target.checked)">
+          <span x-text="choice.label"></span>
+        </label>
+      </template>
+    </div>
+    <p role="status" x-show="taxChoices.some(choice => choice.disabled)">
+      {{ tr('Up to 10 taxes with a combined rate of 100% or less.', 'Maximal 10 Steuern und insgesamt höchstens 100 %.', 'Jusqu’à 10 taxes, pour un taux total maximal de 100 %.', 'Fino a 10 imposte, per un’aliquota complessiva massima del 100%.') }}
+    </p>
+  </section>
+{% endmacro %}
+
+{% macro product_defaults(defaults) %}
+  <label class="item-tax-default">
+    <input type="checkbox" :checked="form.inherit_tax"
+           @change="itemTaxes.apply(form, $event.target.checked ? {{ defaults }} : [], $event.target.checked)">
+    {{ tr('Use company rates', 'Firmensätze verwenden', 'Taux par défaut', 'Aliquote predefinite') }}
+  </label>
+  {{ choices('form') }}
+{% endmacro %}

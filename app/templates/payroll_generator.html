@@ -1,0 +1,137 @@
+{% from 'payroll_fields.html' import amount, pay_fields, rules_editor, extra_fields, payslip_note, expense_lines with context %}
+{% set dates = tr('Custom dates','Eigener Zeitraum','Dates libres','Date personalizzate') %}
+{% set back_month = tr('Whole month','Ganzer Monat','Mois entier','Mese intero') %}
+<form class="pr-generator" x-show="tab==='generator' && sheet.employee_id"
+      @submit.prevent="downloadStatement" autocomplete="off" @invalid.capture="$event.target.closest('details')?.setAttribute('open','')">
+  <fieldset class="pr-card pr-editor" :disabled="busy">
+    <div>
+      <div class="pr-between">
+        <label for="sheet-person">{{ employee_label }}</label>
+        <button type="button" class="pr-link" @click="openEmployee(currentEmployee)">{{ icon('pencil',14) }} {{ edit }}</button>
+      </div>
+      <select id="sheet-person" x-ref="sheetPerson" @change="selectEmployee(employees.find(p=>p.id===Number($el.value)), {start:sheet.start,end:sheet.end})">
+        <template x-for="staff in employees" :key="staff.id">
+          <option :value="staff.id" :selected="sheet.employee_id===staff.id"
+                  x-text="[staff.name, staff.number, staff.archived && '{{ archived }}'].filter(Boolean).join(' · ')"></option>
+        </template>
+      </select>
+    </div>
+    <div>
+      <div class="pr-between">
+        <span>{{ tr('Period','Zeitraum','Période','Periodo') }}</span>
+        <button type="button" class="pr-link" @click="togglePeriod()" x-text="customPeriod ? '{{ back_month }}' : '{{ dates }}'"></button>
+      </div>
+      <div class="pr-period" x-show="!customPeriod">
+        <button type="button" class="icon-btn" @click="offsetMonth(-1)" aria-label="{{ tr('Previous month','Vormonat','Mois précédent','Mese precedente') }}">{{ icon('chevron-left',18) }}</button>
+        <select aria-label="{{ tr('Month','Monat','Mois','Mese') }}" x-ref="genMonth" @change="chooseMonth($el.value, sheet.start.slice(0,4))">
+          {% for i in range(1,13) %}<option value="{{ '%02d'|format(i) }}" x-text="monthLabels[{{ i-1 }}]"></option>{% endfor %}
+        </select>
+        <input type="number" min="1000" max="9999" inputmode="numeric" x-ref="genYear" :disabled="customPeriod"
+               aria-label="{{ tr('Year','Jahr','Année','Anno') }}" @change="chooseMonth(sheet.start.slice(5,7),$el.value)">
+        <button type="button" class="icon-btn" @click="offsetMonth(1)" aria-label="{{ tr('Next month','Folgemonat','Mois suivant','Mese successivo') }}">{{ icon('chevron-right',18) }}</button>
+      </div>
+      <div class="pr-grid" x-show="customPeriod">
+        {% for key, title in [('start',tr('From','Von','Du','Dal')),('end',tr('To','Bis','Au','Al'))] %}
+        <label class="field">{{ title }}
+          <input type="date" min="1000-01-01" max="9999-12-31" x-model="sheet.{{ key }}" :disabled="!customPeriod" required>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <template x-if="sheet.pay_type==='hourly'">
+      <div class="pr-hours">
+        <label class="field">{{ worked }}
+          <input type="text" inputmode="decimal" x-model="sheet.hours" maxlength="8" placeholder="0" required>
+        </label>
+        <div><small>{{ hourly }}</small><strong x-text="rateLabel"></strong></div>
+      </div>
+    </template>
+    <details class="pr-more pr-adjust" x-ref="extras">
+      <summary>{{ icon('sliders-horizontal',16) }} {{ tr('Adjust this payslip','Abrechnung anpassen','Modifier cette fiche','Modifica questa busta paga') }} {{ icon('chevron-down',16) }}</summary>
+      <div class="pr-stack">
+        {{ pay_fields('sheet') }}
+        <div class="pr-grid">
+          {{ amount('bonus',bonus,'sheet') }}
+          {{ extra_fields('sheet') }}
+        </div>
+        <div class="pr-rule-block">
+          <div class="pr-between"><h2>{{ deductions }}</h2></div>
+          {{ rules_editor('sheet') }}
+          <small>{{ tr('Custom percentages use gross pay. Check rates and amounts for this period.',
+            'Eigene Prozentsätze gelten auf dem Bruttolohn. Prüfe Sätze und Beträge für den Zeitraum.',
+            'Les taux personnalisés s’appliquent au salaire brut. Vérifiez les taux et montants de la période.',
+            'Le percentuali personalizzate si applicano al lordo. Verifica aliquote e importi del periodo.') }}</small>
+        </div>
+      </div>
+    </details>
+    {{ payslip_note('sheet') }}
+    <div class="pr-remember" x-show="changedDefaults">
+      <small>{{ tr('Save pay, allowances, expenses and deductions for next time. Hours worked, bonus and note apply once.',
+        'Lohn, Zulagen, Spesen und Abzüge für später speichern. Stunden, Bonus und Hinweis gelten nur einmal.',
+        'Enregistrez le salaire, les indemnités, les frais et les retenues. Heures, prime et note restent ponctuelles.',
+        'Salva paga, indennità, spese e trattenute per il futuro. Ore, bonus e nota valgono una volta sola.') }}</small>
+      <div class="pr-between">
+        <button type="button" class="pr-link pr-save-defaults" @click="rememberPay">
+          {{ icon('save',15) }}{{ tr('Save as employee defaults','Als Vorgaben speichern','Enregistrer pour cet employé','Salva per il dipendente') }}
+        </button>
+        <button type="button" class="pr-link" @click="resetDefaults">
+          {{ icon('rotate-ccw',14) }}{{ tr('Reset','Zurücksetzen','Réinitialiser','Ripristina') }}
+        </button>
+      </div>
+    </div>
+  </fieldset>
+  <aside class="pr-card pr-output" :aria-busy="calculating">
+    <div class="pr-preview-heading">
+      <div><span class="pr-caption">{{ company }}</span><h2 x-text="currentEmployee?.name"></h2></div>
+      <span class="pr-caption" x-text="dateLabel(sheet)"></span>
+    </div>
+    <template x-if="result">
+      <div class="pr-breakdown pr-totals-preview">
+        <div class="pr-breakdown pr-figures">
+        {% for key in ('earnings','deductions') %}
+        <template x-for="(line,i) in result.{{ key }}" :key="i">
+          <div class="pr-money" {% if key=='earnings' %}x-show="result.earnings.length>1 || line.code==='hourly'"{% endif %}>
+            <span x-text="line.label"></span>
+            <span class="pr-basis" x-text="line.hours ? formatNumber(line.hours,0,2)+' h × '+formatAmount(line.hourly_rate) : line.code==='thirteenth' ? '1/12' : line.rate ? formatNumber(line.rate,2,3)+' %' : ''"></span>
+            <strong x-text="{{ "'−' + " if key == 'deductions' else '' }}formatAmount(line.amount)"></strong>
+          </div>
+        </template>
+        {% if key=='earnings' %}<div class="pr-money pr-subtotal"><b>{{ gross }}</b><strong x-text="formatMoney(result.gross)"></strong></div>{% endif %}
+        {% endfor %}
+        <template x-if="Number(result.reimbursement)">
+          <div class="pr-breakdown">
+            <div class="pr-money pr-subtotal"><b>{{ net }}</b><strong x-text="formatAmount(result.net)"></strong></div>
+            {{ expense_lines('result') }}
+          </div>
+        </template>
+        </div>
+        <div class="pr-money pr-payout" aria-live="polite">
+          <b x-text="Number(result.reimbursement) ? '{{ payout }}' : '{{ net }}'"></b><strong x-text="formatMoney(result.payout)"></strong>
+        </div>
+        <small class="pr-note-text" x-show="result.note" x-text="result.note"></small>
+        <small x-show="result.partial_month" role="status">{{ tr(
+          'The employee worked part of this month. Enter the salary for those days. Joju uses the full amount you enter.',
+          'Teilmonat. Gib den Lohn für die Beschäftigungstage ein. Joju übernimmt den Betrag ohne Kürzung.',
+          'Mois incomplet. Saisissez le salaire des jours travaillés. Joju utilise le montant sans le réduire.',
+          'Mese parziale. Inserisci la paga per i giorni di impiego. Joju usa l’importo senza riduzioni.') }}</small>
+        <small x-show="!result.regular">{{ tr('This period uses the amounts and rates entered. No automatic proration or insurance ceiling.',
+          'Für diesen Zeitraum gelten die eingegebenen Beträge und Sätze. Keine automatische Kürzung oder Versicherungsgrenze.',
+          'Cette période utilise les montants et taux saisis, sans prorata ni plafond automatique.',
+          'Per questo periodo valgono importi e aliquote inseriti, senza riproporzionamento o massimale automatico.') }}</small>
+      </div>
+    </template>
+    <p x-show="!result && !calcError" class="pr-caption" role="status">{{ tr('Calculating…','Berechnung läuft…','Calcul en cours…','Calcolo in corso…') }}</p>
+    <p class="pr-error" role="alert" x-show="calcError" x-text="calcError"></p>
+    <div class="pr-generate-actions">
+      <button type="submit" class="btn primary" :disabled="busy || calculating || !result">{{ icon('download',16) }}{{ create_pdf }}</button>
+      <button type="button" class="btn" @click="shareStatement" :disabled="busy || calculating || !result">{{ icon('share-2',16) }}{{ share }}</button>
+    </div>
+    <small>{{ tr('PDFs stay in History. Record the expense separately.',
+      'PDFs bleiben im Verlauf. Buche den Aufwand separat.',
+      'Les PDF restent dans l’historique. Comptabilisez la charge séparément.',
+      'I PDF restano nello storico. Registra il costo separatamente.') }}</small>
+    <button type="button" class="pr-link" x-show="result?.bookable" @click="recordStatement" :disabled="busy || calculating">
+      {{ tr('Review & record expense','Aufwand prüfen und buchen','Vérifier et enregistrer la charge','Verifica e registra il costo') }} {{ icon('arrow-right',14) }}
+    </button>
+  </aside>
+</form>

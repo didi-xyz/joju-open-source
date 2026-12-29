@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}Owner access{% endblock %}
+{% block content %}
+<section class="owner-card">
+  <div class="owner-kicker"><span></span> Private access</div>
+  <h1>{{ 'Owner sign-in' if enrolled else 'Set up owner access' }}</h1>
+  <p>{{ 'Use your owner password and a fresh authenticator code.' if enrolled else 'Confirm your email, then choose a password and connect an authenticator app.' }}</p>
+  <form method="post" action="{{ url_for('admin.login' if enrolled else 'admin.setup') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Email address<input type="email" name="email" maxlength="254" autocomplete="username" required></label>
+    {% if enrolled %}
+    <label>Owner password<input name="password" type="password" maxlength="256" autocomplete="current-password" required></label>
+    <label>Authenticator or recovery code<input type="text" name="code" maxlength="32" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required></label>
+    {% endif %}
+    <button class="owner-cta">{{ 'Sign in' if enrolled else 'Send setup code' }}</button>
+  </form>
+  {% if enrolled %}
+    <details>
+      <summary>Lost your authenticator?</summary>
+      <p>Enter one saved recovery code with your password. You’ll need to pair a new authenticator before accessing user accounts.</p>
+    </details>
+  {% endif %}
+</section>
+{% endblock %}

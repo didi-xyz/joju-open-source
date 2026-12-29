@@ -1,0 +1,76 @@
+.bank-import {
+  --bank-x: clamp(16px, 2vw, 22px);
+  overflow-wrap: anywhere;
+}
+.bank-header { padding: 18px var(--bank-x); }
+.bank-header > .mg-line { flex: 1 1 330px; min-width: 0; }
+.bank-list { border-top: 1px solid var(--line); }
+.bank-header:focus { outline: none; }
+.bank-list .mg-bar > div { min-width: 0; flex: 1 1 220px; }
+.bank-import .bank-filter { width: auto; max-width: 100%; }
+.bank-history-row, .bank-option { width: 100%; text-align: left; }
+.bank-history-row:hover, .bank-option:hover { background: var(--soft); }
+.bank-import .mg-row .mg-caption { display: block; }
+.bank-import .mg-row > span { min-width: 0; }
+.bank-row {
+  display: grid;
+  grid-template-columns: 24px minmax(120px, .75fr) minmax(0, 1.35fr) minmax(0, 1.5fr) minmax(92px, 145px);
+  gap: 12px;
+  align-items: center;
+  padding: 16px var(--bank-x);
+  font-size: 13px;
+  scroll-margin-bottom: 96px;
+}
+.bank-row + .bank-row, .bank-list .mg-pagination { border-top: 1px solid var(--line); }
+.bank-toggle { display: grid; place-items: center; min-height: 40px; cursor: pointer; }
+.bank-select { cursor: pointer; }
+.bank-date { grid-column: 2; }
+.bank-date .mg-amount { font-size: 14px; white-space: normal; }
+.bank-date, .bank-details, .bank-result { display: grid; gap: 3px; min-width: 0; }
+.bank-details :empty { display: none; }
+.bank-ref { font-variant-numeric: tabular-nums; font-size: 12px; }
+.bank-result .mg-status { justify-self: start; white-space: normal; }
+.bank-result [data-status="matched"] { color: var(--positive); background: var(--positive-soft); }
+.bank-result [data-status="partial"] { color: var(--info); background: var(--info-soft); }
+.bank-result :is([data-status="overpaid"], [data-status="ambiguous"], [data-status="possible_duplicate"], [data-status="currency_mismatch"]) {
+  color: var(--warning); background: var(--warning-soft);
+}
+.bank-result :is([data-status="reversal"], [data-status="unmatched_reversal"]) {
+  color: var(--negative); background: var(--negative-soft);
+}
+.bank-match { justify-self: end; }
+.bank-excess { color: var(--warning); font-size: 12px; }
+.bank-option > span:last-child { text-align: right; max-width: 52%; }
+.bank-option .bank-excess { display: block; }
+.bank-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid var(--line);
+  padding: 12px var(--bank-x);
+  border-radius: 0 0 13px 13px;
+  background: var(--soft);
+}
+.bank-footer strong { font-size: 13px; }
+.bank-footer .mg-amount { white-space: normal; }
+.bank-import[aria-busy="true"] { cursor: progress; }
+@media (max-width: 860px) {
+  .bank-row { grid-template-columns: 24px minmax(120px, .8fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+  .bank-match { grid-column: 4; justify-self: start; }
+}
+@media (max-width: 640px) {
+  .bank-header .mg-actions { width: 100%; }
+  .bank-header .mg-actions button { flex: 1 1 100px; min-height: 46px; }
+  .bank-list .mg-bar { gap: 10px; }
+  .bank-import .bank-filter { font-size: 16px; width: 100%; }
+  .bank-row { grid-template-columns: auto minmax(0, 1fr); gap: 8px 0; padding-block: 14px; }
+  .bank-toggle { width: 30px; justify-content: start; }
+  .bank-date { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .bank-details, .bank-result, .bank-match { grid-column: 1 / -1; }
+  .bank-details:has(> :not(:empty)) { margin-bottom: 3px; }
+  .bank-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .bank-match { width: 100%; }
+  .bank-footer { gap: 6px 10px; }
+  .bank-footer .mg-btn { flex: 1 1 auto; }
+  .bank-picker .mg-row { flex-wrap: nowrap; padding-inline: 16px; }
+}

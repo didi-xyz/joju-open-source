@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr('Automations','Automatisierungen','Automatisations','Automazioni') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/manage.css">
+<link rel="stylesheet" href="/static/automations.css">
+<link rel="stylesheet" href="/static/assistant.css">
+{% endblock %}
+{% block scripts %}<script src="/static/automations.js"></script>{% endblock %}
+{% macro token(version=none) -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if version is not none %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+{%- endmacro %}
+{% macro task(doc) -%}
+  {{ token(doc.version) }}
+  <input type="hidden" name="kind" value="{{ doc.kind }}">
+  <input type="hidden" name="invoice" value="{{ doc.id }}">
+{%- endmacro %}
+{% macro snooze(doc) -%}
+  <form method="post" action="{{ url_for('automations.dismiss',workspace=oid) }}" data-task>
+    {{ task(doc) }}
+    <button class="mg-link">{{ icon('clock-3') }}{{ tr('Snooze 7 days','7 Tage verschieben','Reporter de 7 jours','Rinvia di 7 giorni') }}</button>
+  </form>
+{%- endmacro %}
+{% macro summary(doc, subtitle, money) %}
+<div class="mg-between queue-summary">
+  <div>
+    <a href="{{ url_for('pages.detail',invoice_id=doc.id,workspace=oid) }}" class="mg-link">{{ doc.customer.name }} · {{ doc.number }} {{ icon('arrow-up-right') }}</a>
+    <p class="mg-caption">{{ subtitle }}</p>
+  </div>
+  <strong class="mg-amount">{{ doc.currency }} {{ amount(money, doc.currency) }}</strong>
+</div>
+{% endmacro %}
+{% block content %}
+{% set tabs = [
+  ('inbox',tr('Inbox','Posteingang','Réception','In arrivo')),
+  ('schedule',tr('Recurring invoices','Wiederkehrende Rechnungen','Factures récurrentes','Fatture ricorrenti')),
+  ('rules',tr('Rules','Regeln','Règles','Regole')),
+  ('history',tr('Activity','Aktivitäten','Activité','Attività'))
+] %}
+<div class="mg mg-stack queue" x-data="automationInbox()"
+     @hashchange.window="selectTab()" @submit="submitTask($event)" x-cloak>
+  <nav class="mg-tabs" aria-label="{{ self.title() }}">
+    {% for slug, label in tabs %}
+    <a href="#{{ slug }}" :aria-current="tab === '{{ slug }}' ? 'page' : null">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if paused %}
+    <div class="mg-notice bad mg-between" role="status">
+      <strong>{{ tr('Automations and API access paused','Automatisierungen und API-Zugriff pausiert','Automatisations et accès API suspendus','Automazioni e accesso API in pausa') }}</strong>
+      <a class="mg-link" href="#rules">{{ tr('Rules','Regeln','Règles','Regole') }} {{ icon('arrow-right') }}</a>
+    </div>
+  {% endif %}
+  <div x-show="tab === 'inbox'" class="mg-stack">
+    {% if not paused %}
+      {% if due %}
+        <form data-task id="due-drafts" method="post" class="mg-notice mg-between" action="{{ url_for('automations.prepare',workspace=oid) }}">
+          {{ token() }}
+          <span>{{ tr('Recurring invoices due','Wiederkehrende Rechnungen fällig','Factures récurrentes à préparer','Fatture ricorrenti in scadenza') }}</span>
+          <button class="mg-btn">{{ tr('Prepare now','Jetzt vorbereiten','Préparer maintenant','Prepara ora') }}</button>
+        </form>
+      {% endif %}
+      {% include 'assistant_review.html' %}
+      <div class="queue-columns{% if not (work.report or work.payments or work.payroll or work.hours or work.receipts) %} single{% endif %}">
+        <div class="mg-stack">
+          {% if drafts %}
+            <section class="mg-card">
+              <header class="mg-between mg-bar">
+                <h2>{{ tr('Drafts to review','Entwürfe zur Prüfung','Brouillons à vérifier','Bozze da controllare') }}</h2>
+                <a class="mg-link" href="/invoices?status=draft&workspace={{ oid }}">{{ tr('View all','Alle anzeigen') }} {{ icon('arrow-right') }}</a>
+              </header>
+              {% for row in drafts %}
+              <a class="mg-between queue-entry" href="{{ url_for('pages.editor', invoice_id=row.id,workspace=oid) }}">
+                <span><strong>{{ row.customer.name or row.number }}</strong><span class="mg-caption"> · {{ row.number }} · {{ day(row.issue_date) }}</span></span>
+                <span class="mg-line">{{ row.currency }} {{ amount(row.total,row.currency) }} {{ icon('chevron-right') }}</span>
+              </a>
+              {% endfor %}
+            </section>
+          {% endif %}
+          {% if letters %}
+            <section class="mg-card">
+              <header class="mg-bar mg-stack compact">
+                <div class="mg-between">
+                  <h2>{{ tr('Payment reminders','Mahnungen','Rappels de paiement','Solleciti') }}</h2>
+                  <a href="/payments?workspace={{ oid }}" class="mg-link">{{ tr('Check payments','Zahlungen prüfen','Vérifier les paiements','Verifica pagamenti') }} {{ icon('arrow-right') }}</a>
+                </div>
+                <p class="mg-caption">{{ tr('Last statement import','Letzter Kontoauszug-Import','Dernier import de relevé','Ultima importazione estratto conto') }} · {{ day(imported) if imported else tr('None','Keiner','Aucun','Nessuna') }}.
+                  {{ tr('Check recent credits before preparing a reminder.','Prüfe vor jeder Mahnung die letzten Gutschriften.','Vérifiez les derniers encaissements avant chaque rappel.','Controlla gli ultimi accrediti prima di ogni sollecito.') }}</p>
+              </header>
+              {% for row, letter in letters %}
+              <article class="queue-entry mg-stack compact" x-data="{review:false}" data-reminder="{{ row.id }}">
+                {{ summary(row, letter.title ~ ' · ' ~ tr('Due','Fällig','Échéance','Scadenza') ~ ' ' ~ day(row.due_date), row.balance) }}
+                <div class="mg-between">
+                  <button class="mg-btn" @click="review=!review" :aria-expanded="review">{{ icon('file-text') }}{{ tr('Review reminder','Mahnung prüfen','Vérifier le rappel','Verifica sollecito') }}</button>
+                  {{ snooze(row) }}
+                </div>
+                <form x-show="review" class="mg-stack compact queue-confirm" data-task method="post" action="{{ url_for('automations.approve',workspace=oid) }}">
+                  {{ task(row) }}
+                  <input type="hidden" name="level" value="{{ letter.level }}">
+                  <label class="mg-field">{{ tr('Message','Text','Message','Messaggio') }}<textarea required name="body" maxlength="1600">{{ letter.body }}</textarea></label>
+                  <label class="mg-field">{{ tr('New deadline','Neue Zahlungsfrist','Nouvelle échéance','Nuova scadenza') }}<input type="date" required name="due" value="{{ letter.due_date }}" min="{{ today }}"></label>
+                  <label class="queue-check"><input type="checkbox" name="checked" required><span>{{ tr('I checked the balance against the latest payments.','Ich habe den Saldo mit den letzten Zahlungen abgeglichen.','J’ai vérifié le solde avec les derniers paiements.','Ho verificato il saldo con gli ultimi pagamenti.') }}</span></label>
+                  <div class="mg-actions">
+                    <button class="mg-btn primary">{{ icon('check') }}{{ tr('Create reminder','Mahnung erstellen','Créer le rappel','Crea sollecito') }}</button>
+                    <span class="mg-caption">{{ tr('No fee. No email sent.','Keine Gebühr. Kein Versand.','Sans frais ni envoi.','Nessuna spesa o invio.') }}</span>
+                  </div>
+                </form>
+              </article>
+              {% endfor %}
+              {% if letters|length == 25 %}<a class="mg-link queue-entry" href="/invoices?status=overdue&workspace={{ oid }}">{{ tr('All overdue invoices','Alle überfälligen Rechnungen','Toutes les factures échues','Tutte le fatture scadute') }} {{ icon('arrow-right') }}</a>{% endif %}
+            </section>
+          {% endif %}
+          {% if quotes %}
+            <section class="mg-card">
+              <h2 class="mg-bar">{{ tr('Quotes','Angebote') }}</h2>
+              {% for row in quotes %}
+              {% set accepted = row.options.quote_decision == 'accepted' %}
+              <article class="queue-entry mg-stack compact">
+                {{ summary(row, (tr('Accepted','Angenommen','Accepté','Accettato') if accepted else tr('Awaiting response','Antwort ausstehend','En attente de réponse','In attesa di risposta')) ~ ' · ' ~ day(row.issue_date), row.total) }}
+                <div class="mg-between">
+                  {% if accepted %}
+                  <form method="post" action="{{ url_for('automations.approve',workspace=oid) }}" data-task>
+                    {{ task(row) }}
+                    <button class="mg-btn">{{ icon('file-plus-2') }}{{ tr('Draft invoice','Rechnungsentwurf erstellen','Créer un brouillon de facture','Crea bozza fattura') }}</button>
+                  </form>
+                  {% else %}
+                    <a class="mg-btn" href="{{ url_for('pages.detail',invoice_id=row.id,workspace=oid) }}">{{ tr('Follow up','Nachfassen','Relancer','Ricontatta') }} {{ icon('arrow-right') }}</a>
+                  {% endif %}
+                  {{ snooze(row) }}
+                </div>
+              </article>
+              {% endfor %}
+            </section>
+          {% endif %}
+          {% if not drafts and not letters and not quotes and not pending_proposals %}
+            <section class="mg-card mg-empty">
+              <span class="mg-avatar">{{ icon('check') }}</span>
+              <h2>{{ tr('No invoices or quotes to review','Keine Rechnungen oder Angebote zu prüfen','Aucune facture ni devis à vérifier','Nessuna fattura o preventivo da verificare') }}</h2>
+              <a class="mg-link" href="#schedule">{{ tr('Schedule an invoice','Rechnung planen','Planifier une facture','Pianifica una fattura') }} {{ icon('arrow-right') }}</a>
+            </section>
+          {% endif %}
+        </div>
+        <div class="mg-stack">
+          {% if work.report or work.payments %}
+          <section class="mg-card">
+            <header class="mg-bar mg-between">
+              <h2>{{ tr('Workspace','Unternehmen','Entreprise','Azienda') }}</h2>
+              <a class="mg-link" href="#rules">{{ icon('sliders-horizontal') }} {{ tr('Rules','Regeln','Règles','Regole') }}</a>
+            </header>
+            {% if work.payments %}
+              <a class="queue-entry queue-shortcut" href="/payments?workspace={{ oid }}">
+                {{ icon('wallet') }}<span>{{ tr('Payment entries · 7 days','Zahlungsbuchungen · 7 Tage','Paiements · 7 jours','Movimenti · 7 giorni') }}</span>
+                <strong>{{ work.payments }}</strong>{{ icon('chevron-right') }}
+              </a>
+            {% endif %}
+            {% if work.report %}
+              <a class="queue-entry queue-shortcut" href="{{ work.report }}">
+                {{ icon('chart-no-axes-combined') }}<span>{{ tr('Last month’s report','Bericht des Vormonats','Rapport du mois dernier','Rapporto del mese scorso') }}</span>
+                <span></span>{{ icon('chevron-right') }}
+              </a>
+            {% endif %}
+          </section>
+          {% endif %}
+          {% if work.payroll %}
+            {% set month = today.isoformat()[:7] %}
+            <section class="mg-card">
+              <header class="mg-bar mg-between">
+                <h2>{{ tr('Payroll','Löhne','Salaires','Salari') }} · {{ month }}</h2>
+                <a class="mg-link" href="/payroll?workspace={{ oid }}&month={{ month }}">{{ tr('Review','Prüfen','Vérifier','Verifica') }} {{ icon('arrow-right') }}</a>
+              </header>
+              <div class="queue-entry mg-stack compact">
+                <strong>{{ tr('Payslips to check','Lohnabrechnungen prüfen','Fiches de salaire à vérifier','Cedolini da verificare') }} · {{ work.payroll }}</strong>
+                <p class="mg-caption">{{ tr(
+                  'Preview full months at the saved monthly salary. Review.txt lists missing details, hours and partial months to check. Nothing is booked or sent.',
+                  'Vorschau für volle Monate mit gespeichertem Monatslohn. Review.txt zeigt fehlende Angaben, zu prüfende Stunden und Teilmonate. Keine Buchung und kein Versand.',
+                  'Aperçu des mois complets avec le salaire mensuel enregistré. Review.txt liste les données manquantes, heures et mois incomplets à vérifier. Aucune écriture ni envoi.',
+                  'Anteprima dei mesi interi con il salario mensile salvato. Review.txt elenca dati mancanti, ore e mesi parziali da verificare. Nessuna registrazione o invio.') }}</p>
+                <div class="mg-actions">
+                  {% for batch in range(1,work.batches+1) %}
+                  <a class="mg-btn" data-pay-preview href="{{ url_for('automations.payroll_preview',workspace=oid,month=month,batch=batch) }}">
+                    {{ icon('download') }} {{ tr('Drafts','Entwürfe','Brouillons','Bozze') }} · ZIP {% if work.batches > 1 %}{{ batch }}/{{ work.batches }}{% endif %}
+                  </a>
+                  {% endfor %}
+                </div>
+              </div>
+            </section>
+          {% endif %}
+          {% if work.hours %}
+            <section class="mg-card">
+              <header class="mg-bar mg-between">
+                <h2>{{ tr('Unbilled hours','Nicht verrechnete Stunden','Heures non facturées','Ore non fatturate') }}</h2>
+                <a href="/projects?workspace={{ oid }}" class="mg-link">{{ tr('View all','Alle anzeigen') }} {{ icon('arrow-right') }}</a>
+              </header>
+              {% for project, name, elapsed in work.hours %}
+                <a class="queue-entry queue-shortcut" href="{{ url_for('projects.index',project_id=project,end=today,workspace=oid) }}">
+                  {{ icon('timer') }}<span>{{ name }}</span><strong>{{ elapsed }}</strong>{{ icon('chevron-right') }}
+                </a>
+              {% endfor %}
+            </section>
+          {% endif %}
+          {% if work.receipts %}
+          <section class="mg-card">
+            <header class="mg-bar mg-between">
+              <h2>{{ tr('Receipts to book','Belege zum Verbuchen','Justificatifs à saisir','Giustificativi da registrare') }}</h2>
+              <a href="/receipts?workspace={{ oid }}" class="mg-link">{{ tr('View all','Alle anzeigen') }} {{ icon('arrow-right') }}</a>
+            </header>
+            {% for row in work.receipts %}
+            <a class="queue-entry mg-between" href="{{ url_for('expenses.expenses',receipt=row.id,version=row.version,workspace=oid) }}">
+              <div>
+                <strong>{{ row.merchant or row.filename }}</strong>
+                <p class="mg-caption">{% if row.currency and row.amount != none %}{{ row.currency }} {{ amount(row.amount,row.currency) }} · {% endif %}{{ day(row.day) if row.day else row.period or tr('Check date','Datum prüfen','Vérifier la date','Verifica data') }}</p>
+              </div>
+              <span class="mg-link">{{ tr('Review expense','Ausgabe prüfen','Vérifier la dépense','Verifica spesa') }} {{ icon('arrow-right') }}</span>
+            </a>
+            {% endfor %}
+          </section>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  {% include 'automations_settings.html' %}
+</div>
+{% endblock %}

@@ -1,0 +1,218 @@
+{% import 'brand.html' as brand with context -%}
+{% import 'public.html' as public with context -%}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {{ brand.head(tr(
+    'Invoices, quotes and expenses for SMEs and freelancers',
+    'Rechnungen, Angebote und Ausgaben für KMU und Selbstständige',
+    'Factures, devis et dépenses pour PME et indépendants',
+    'Fatture, preventivi e spese per PMI e liberi professionisti'
+  ), true) }}
+  <link rel="preload" href="/static/fonts/source-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/public.css">
+  <link rel="stylesheet" href="/static/home.css">
+  <script defer src="/static/vendor/lucide.js"></script>
+</head>
+<body class="public-page landing">
+  {{ public.header('/') }}
+  <main class="public-wrap">
+    <div class="welcome">
+      <div class="promise">
+        <p class="audience-line">
+          {% if swiss_market %}
+            <span aria-hidden="true"></span>
+          {% else %}
+            {{ icon('briefcase-business',19) }}
+          {% endif %}
+          {{ tr('Built for Swiss freelancers and small businesses','Für Selbstständige und KMU in der Schweiz','Pour les indépendants et les PME en Suisse','Per indipendenti e PMI in Svizzera') if swiss_market else
+             tr('For SMEs and freelancers','Für KMU und Selbstständige','Pour les PME et les indépendants','Per PMI e liberi professionisti') }}
+        </p>
+        <h1>{{ tr('Run your Swiss business', 'Deine Rechnungen. Deine Kunden.', 'Gérez votre PME suisse', 'Gestisci la tua PMI svizzera') if swiss_market else
+          tr('Run your business', 'Deine Firma', 'Gérez votre activité', 'Gestisci la tua attività') }} <em>{{ tr(
+          'in one place', 'Alles an einem Ort' if swiss_market else 'an einem Ort', 'au même endroit', 'in un unico posto') }}<span>.</span></em></h1>
+        <p class="lead">{{ tr(
+          'Create QR invoices, track expenses, manage projects and prepare payslips.',
+          'QR-Rechnungen, Angebote und Ausgaben einfach verwalten.',
+          'Créez des QR-factures, suivez vos dépenses, gérez vos projets et préparez vos fiches de salaire.',
+          'Crea fatture QR, registra le spese, gestisci i progetti e prepara le buste paga.'
+        ) if swiss_market else tr(
+          'Create quotes and invoices, track expenses and payments, and bill your project hours.',
+          'Erstelle Angebote und Rechnungen, behalte Ausgaben und Zahlungen im Blick und rechne Projektstunden ab.',
+          'Créez vos devis et factures, suivez vos dépenses et paiements et facturez les heures de projet.',
+          'Crea preventivi e fatture, controlla spese e pagamenti e fattura le ore di lavoro.'
+        ) }}</p>
+        <div class="start-options">
+          <div>
+            <a class="start-free" href="/free?lang={{ lang }}">{{ tr('Create a free invoice','Gratis Rechnung erstellen','Créer une facture gratuite','Crea una fattura gratis') }} {{ icon('arrow-right',19) }}</a>
+            <p class="privacy">{{ tr('No account needed. No invoice saved.','Ohne Konto. Keine Speicherung.','Sans compte. Facture non enregistrée.','Senza account. Nessun salvataggio.') }}</p>
+          </div>
+          <form class="try-demo" method="post" action="/demo?lang={{ lang }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">{{ icon('panels-top-left',17) }} {{ tr('Try the demo','Demo ausprobieren','Essayer la démo','Prova la demo') }}</button>
+            <p>{{ tr('30 min with sample data','30 Min. mit Beispieldaten','30 min avec des données fictives','30 min con dati di esempio') }}</p>
+          </form>
+        </div>
+        {% if swiss_market %}
+          <a class="qr-start" href="/free?lang={{ lang }}&amp;qr=1">{{ icon('qr-code',17) }} {{ tr(
+            'Create a Swiss QR invoice', 'QR-Rechnung mit Zahlteil erstellen',
+            'Créer une QR-facture suisse', 'Crea una fattura QR svizzera') }} {{ icon('arrow-right',15) }}</a>
+        {% endif %}
+      </div>
+      <div class="invoice-scene" aria-hidden="true">
+        <svg class="alps" viewBox="0 0 560 462" fill="none" preserveAspectRatio="xMidYMid slice">
+          <circle cx="457" cy="116" r="54" fill="#ff7954"/>
+          <path d="M0 256 76 162 112 197 173 135 249 238 376 127 450 217 524 143 560 172V463H0Z" fill="#b4d7c9"/>
+          <path d="M29 219 76 162 111 196 94 191 80 202 72 189 60 207 56 201Z M475 192 524 143 560 172 535 165 534 175 518 161 506 177 500 173Z" fill="#f7f8ec"/>
+          <path d="M0 218 146 313 253 220 399 310 560 204V463H0Z" fill="#7bb8a6"/>
+          <path d="M0 270Q65 271 173 337T398 302Q480 238 560 245V463H0Z" fill="#478f80"/>
+          <path d="M0 325Q75 309 225 378T560 297V463H0Z" fill="#17695d"/>
+          <path d="M0 414Q103 393 160 423T380 398Q480 347 560 370V463H0Z" fill="#105144"/>
+        </svg>
+        <div class="example-paper">
+          <div class="sample-top">
+            <b><svg viewBox="0 0 24 20" width="24" height="20" fill="currentColor"><path d="M10 1 0 19h6l7-13zM17 6l-7 13h14z"/></svg>Alp Studio</b>
+            <span>{{ tr('Invoice','Rechnung','Facture','Fattura') }}<small>0024</small></span>
+          </div>
+          <div class="sample-address">
+            <span>{{ tr('Bill to','Rechnung an','Facturé à','Destinatario') }}<strong>{{ 'Atelier Bern AG' if swiss_market else 'Atelier Nord' }}</strong></span>
+          </div>
+          {% set sample_total = example_currency ~ ' ' ~ example_amount(1280) %}
+          <div class="sample-head"><span>{{ tr('Description','Beschreibung','Description','Descrizione') }}</span><span>{{ example_currency }}</span></div>
+          <div class="sample-row"><span>{{ tr('Consulting','Beratung','Conseil','Consulenza') }}</span><span>{{ example_amount(420) }}</span></div>
+          <div class="sample-row"><span>{{ tr('Design','Gestaltung','Design','Design') }}</span><span>{{ example_amount(860) }}</span></div>
+          <div class="sample-total"><span>{{ tr('Total','Total','Total','Totale') }}</span>{{ sample_total }}</div>
+          {% if swiss_market %}
+          <div class="sample-slip">
+            <svg viewBox="0 0 36 36" fill="#183b34">
+              <defs><pattern id="squares" width="9" height="8" patternUnits="userSpaceOnUse"><path d="M0 0H3V2H0ZM4 0H5V5H4ZM6 2H9V4H6ZM0 4H2V8H0ZM3 6H8V7H3Z"/></pattern><g id="corner"><path fill="white" d="M0 0H11V11H0z"/><path fill-rule="evenodd" d="M0 0H10V10H0zM2 2H8V8H2zM3 3H7V7H3z"/></g></defs>
+              <path fill="url(#squares)" d="M0 0h36v36H0z"/><use href="#corner"/><use href="#corner" x="26"/><use href="#corner" y="26"/>
+              <path stroke="white" d="M12 12h12v12H12z"/><path fill="white" d="M17 14H19V17H22V19H19V22H17V19H14V17H17Z"/>
+            </svg>
+            <span><b>{{ tr('Payment part','Zahlteil','Section paiement','Sezione pagamento') }}</b><i></i><i></i><i></i></span>
+          </div>
+          {% else %}
+          <div class="sample-terms">
+            {{ icon('calendar-days') }}
+            <span>{{ tr('Payment terms','Zahlungsfrist','Délai de paiement','Termini di pagamento') }}<b>{{ tr('30 days','30 Tage','30 jours','30 giorni') }}</b></span>
+          </div>
+          {% endif %}
+        </div>
+        <div class="scene-tag hours">
+          {{ icon('timer') }}<span>{{ tr('Project time','Projektzeit','Temps du projet','Ore del progetto') }}<b>03:25:00</b></span>
+        </div>
+        <div class="scene-tag payment">
+          {{ icon('circle-check') }}<span>{{ tr('Paid','Bezahlt','Payé','Pagato') }}<b>{{ sample_total }}</b></span>
+        </div>
+      </div>
+    </div>
+    <nav class="tool-links" aria-labelledby="tool-title">
+      <h2 id="tool-title">{{ tr('Tools without an account','Tools ohne Anmeldung','Outils sans inscription','Strumenti senza registrazione') }}</h2>
+      {{ public.tools(illustrated=true) }}
+    </nav>
+    <section class="workspace-tour">
+      <div>
+        {{ icon('file-text',22) }}
+        <h2>{{ tr('Create invoices','Rechnungen erstellen','Créez des factures','Crea fatture') }}</h2>
+        <p>{{ tr(
+          'Send branded PDFs from your own mailbox. Schedule drafts for repeat work.',
+          'Versende PDFs mit deinem Logo über dein eigenes Postfach. Plane wiederkehrende Rechnungen als Entwurf.',
+          'Envoyez les PDF avec votre logo depuis votre messagerie. Planifiez vos factures récurrentes en brouillon.',
+          'Invia PDF con il tuo logo dalla tua casella di posta. Pianifica le bozze delle fatture ricorrenti.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('files',22) }}
+        <h2>{{ tr('Create quotes','Angebote erstellen','Préparez des devis','Prepara preventivi') }}</h2>
+        <p>{{ tr(
+          'Let clients sign online. Turn the accepted quote into an invoice.',
+          'Lass Kunden online unterschreiben und übernimm das Angebot direkt in eine Rechnung.',
+          'Faites signer vos devis en ligne et transformez-les en factures.',
+          'Fai firmare i preventivi online e trasformali in fatture.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('scan-line',22) }}
+        <h2>{{ tr('Record expenses','Ausgaben erfassen','Enregistrez vos dépenses','Registra le spese') }}</h2>
+        <p>{{ tr(
+          'Scan receipts or upload PDFs. Set up rent as a recurring expense.',
+          'Fotografiere Belege oder lade PDFs hoch. Die Monatsmiete erfasst du nur einmal.',
+          'Scannez vos justificatifs ou importez des PDF. Saisissez une seule fois les frais récurrents comme le loyer.',
+          'Scansiona le ricevute o carica i PDF. Inserisci una sola volta le spese ricorrenti come l’affitto.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('wallet',22) }}
+        <h2>{{ tr('Track payments','Zahlungen prüfen','Suivez les paiements','Controlla i pagamenti') }}</h2>
+        <p>{{ tr(
+          'Match bank payments to invoices. Set automatic reminders for overdue balances.',
+          'Gleiche Bankzahlungen mit Rechnungen ab und richte automatische Mahnungen ein.',
+          'Rapprochez les paiements bancaires des factures et programmez vos rappels.',
+          'Abbina i pagamenti bancari alle fatture e programma i solleciti.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('timer',22) }}
+        <h2>{{ tr('Bill project hours','Projektstunden abrechnen','Facturez vos heures','Fattura le ore di lavoro') }}</h2>
+        <p>{{ tr(
+          'Use the timer or enter hours by hand, then add them to an invoice.',
+          'Starte den Timer oder trage Stunden von Hand ein. Übernimm sie direkt in die Rechnung.',
+          'Utilisez le chrono ou saisissez vos heures par projet, puis ajoutez-les à la facture.',
+          'Avvia il timer o inserisci le ore per progetto, poi aggiungile alla fattura.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('chart-no-axes-combined',22) }}
+        <h2>{{ tr('See monthly results','Monatsberichte ansehen','Consultez vos rapports','Consulta i report') }}</h2>
+        <p>{{ tr(
+          'Compare income and expenses, then export a report to PDF or Excel.',
+          'Vergleiche Einnahmen und Ausgaben und exportiere den Bericht als PDF oder Excel-Datei.',
+          'Comparez les revenus et dépenses du mois et exportez le détail en PDF ou Excel.',
+          'Confronta entrate e spese del mese ed esporta i dettagli in PDF o Excel.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('contact-round',22) }}
+        <h2>{{ tr('Prepare payslips','Lohnabrechnungen erstellen','Établissez les fiches de salaire','Prepara le buste paga') }}</h2>
+        <p>{{ tr(
+          'Swiss employers can save employee details and generate payslips for monthly or hourly pay.',
+          'Schweizer Unternehmen erfassen Mitarbeitende einmal und rechnen Monats- oder Stundenlöhne ab.',
+          'En Suisse, enregistrez vos employés et créez leurs fiches de salaire au mois ou à l’heure.',
+          'In Svizzera, salva i dati dei dipendenti e prepara le buste paga per salari mensili o orari.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('users-round',22) }}
+        <h2>{{ tr('Set team permissions','Zugriffsrechte vergeben','Gérez les droits d’accès','Gestisci i permessi') }}</h2>
+        <p>{{ tr(
+          'Choose who can create invoices, add receipts or view reports.',
+          'Bestimme, wer Rechnungen erstellen, Belege hochladen oder Berichte sehen darf.',
+          'Choisissez qui peut créer des factures, ajouter des justificatifs ou consulter les rapports.',
+          'Scegli chi può creare fatture, caricare ricevute o consultare i report.'
+        ) }}</p>
+      </div>
+      <div>
+        {{ icon('code-xml',22) }}
+        <h2><a href="/api-docs?lang={{ lang }}">{{ tr('Automations & API','Automatisierungen & API','Automatisations et API','Automazioni e API') }} {{ icon('arrow-up-right',16) }}</a></h2>
+        <p>{{ tr(
+          'Connect your shop or AI assistant. Choose which records it can read or change.',
+          'Verbinde deinen Shop oder KI-Assistenten und lege fest, welche Daten er lesen oder ändern darf.',
+          'Connectez votre boutique ou assistant IA et choisissez les données accessibles en lecture ou en écriture.',
+          'Collega il negozio o l’assistente IA e scegli quali dati può leggere o modificare.'
+        ) }}</p>
+      </div>
+    </section>
+    <section class="account-invite">
+      <h2>{{ tr('Enter client details once. Reuse them on every quote and invoice.',
+        'Erfasse Kundendaten einmal für alle Angebote und Rechnungen.',
+        'Enregistrez vos clients une seule fois pour tous vos devis et factures.',
+        'Salva i dati dei clienti una volta sola per tutti i preventivi e le fatture.') }}</h2>
+      <a class="btn" href="/register?lang={{ lang }}">{{ tr('Create account','Konto erstellen') }} {{ icon('arrow-right',17) }}</a>
+    </section>
+  </main>
+  {{ public.footer() }}
+</body>
+</html>

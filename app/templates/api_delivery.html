@@ -1,0 +1,151 @@
+<section id="send-invoice">
+  <h2>{{ sections['send-invoice'] }}</h2>
+  <p>{{ tr(
+    'Joju attaches the PDF and sends it through your company mailbox. Connect SMTP in',
+    'Joju hängt das PDF an und versendet es über dein Firmenpostfach. Verbinde SMTP unter',
+    'Joju joint le PDF et utilise la messagerie de votre entreprise. Configurez SMTP dans',
+    'Joju allega il PDF e lo invia dalla casella aziendale. Configura SMTP in'
+  ) }} <a href="/settings/email">{{ tr('Settings → Email','Einstellungen → E-Mail','Paramètres → E-mail','Impostazioni → E-mail') }}</a>.
+  {{ tr('For the server key, choose','Wähle für den Server-Schlüssel','Pour la clé serveur, choisissez','Per la chiave del server seleziona') }}
+  <a href="#workspace">{{ tr('Custom access','Eigene Berechtigungen','Accès personnalisé','Accesso personalizzato') }}</a>.
+  {{ tr(
+    'For a known ID, choose Invoice email preset to grant the three operations below. Omit the last permission for preview only.',
+    'Bei bekannter Rechnungs-ID gewährt «Vorlage für Rechnungsversand» die drei Rechte unten. Für eine reine Vorschau genügt es, die ersten beiden zu erlauben.',
+    'Si vous connaissez l’identifiant, choisissez « Envoi de factures par e-mail » pour les trois opérations ci-dessous. Pour un aperçu, les deux premières suffisent.',
+    'Se conosci l’ID, scegli «Invio fatture per e-mail» per le tre operazioni seguenti. Per la sola anteprima bastano le prime due.'
+  ) }}</p>
+  <div class="api-resources">
+    <a class="schema-link" href="/api-docs/delivery.md" type="text/markdown" hreflang="en">{{ icon('file-code',17) }} {{ tr(
+      'Agent guide · Markdown','Anleitung für Agenten · EN','Guide pour agents · EN','Guida per agenti · EN'
+    ) }}</a>
+    <a class="schema-link" href="/api-docs/workspace.json">{{ icon('file-json',17) }} Workspace · OpenAPI 3.1</a>
+  </div>
+
+  <details id="delivery-examples">
+    <summary>{{ tr('Try it with Python or PowerShell','Mit Python oder PowerShell testen','Essayer avec Python ou PowerShell','Prova con Python o PowerShell') }}</summary>
+    <p>{{ instructions(
+      'Run locally on a trusted computer. Enter the invoice ID and workspace key at the prompts. Press Enter to keep a suggested address. The example stops after the preview unless you type `SEND`. It skips sending if the history already contains an attempt.',
+      'Führe das Beispiel auf einem vertrauenswürdigen Computer aus. Gib Rechnungs-ID und Firmenschlüssel auf Nachfrage ein. Mit Enter übernimmst du eine vorgeschlagene Adresse. Nur `SEND` nach der Vorschau löst den Versand aus. Bei einem früheren Versandversuch stoppt das Beispiel.',
+      'Exécutez cet exemple sur un ordinateur de confiance. Saisissez l’identifiant de la facture puis la clé de l’entreprise. Entrée conserve une adresse proposée. Seul `SEND` après l’aperçu déclenche l’envoi. Le script s’arrête si un envoi a déjà été tenté.',
+      'Esegui l’esempio su un computer fidato. Inserisci ID della fattura e chiave aziendale quando richiesto. Premi Invio per mantenere un indirizzo suggerito. Solo `SEND` dopo l’anteprima invia il messaggio. Lo script si ferma se esiste già un tentativo.'
+    ) }}</p>
+    {{ samples([('delivery-python','Python','Python 3 · requests · python delivery.py'), ('delivery-powershell','PowerShell','Windows PowerShell 5.1+ · PowerShell 7')], delivery=true) }}
+  </details>
+
+  <ol class="delivery-steps">
+    <li>
+      <h3>{{ tr('Choose the sender and recipient','Absender und Empfänger wählen','Choisir l’expéditeur et le destinataire','Scegli mittente e destinatario') }}</h3>
+      <code class="api-header">GET /api/workspace/v1/<wbr>invoices/{id}/delivery</code>
+      <p>{{ instructions(
+        'Use the numeric ID of an issued invoice. Joju suggests the customer’s email and fills in the subject and message. Choose one address from `senders`. Set `recipient` to a different address for this message only.',
+        'Verwende die numerische ID einer ausgestellten Rechnung. Joju schlägt die E-Mail-Adresse des Kunden vor und füllt Betreff und Nachricht aus. Wähle eine Adresse aus `senders`. Mit `recipient` änderst du den Empfänger nur für diese E-Mail.',
+        'Utilisez l’identifiant numérique d’une facture émise. Joju propose l’adresse du client et préremplit l’objet et le message. Choisissez une adresse dans `senders`. Le champ `recipient` change le destinataire pour ce seul envoi.',
+        'Usa l’ID numerico di una fattura emessa. Joju propone l’indirizzo del cliente e compila oggetto e messaggio. Scegli un indirizzo da `senders`. Con `recipient` cambi il destinatario solo per questo invio.'
+      ) }}</p>
+    </li>
+    <li>
+      <h3>{{ tr('Preview without sending','Vorschau ohne Versand','Prévisualiser sans envoyer','Anteprima senza invio') }}</h3>
+      <code class="api-header">POST /api/workspace/v1/<wbr>invoices/{id}/delivery/<wbr>preview</code>
+      <p>{{ instructions(
+        'Copy `version` and `last_delivery_id` from step 1 and replace the example addresses. You can also set `subject` and `body`. Check the returned text and attachments. Joju sends nothing and creates no private link.',
+        'Übernimm `version` und `last_delivery_id` aus Schritt 1 und ersetze die Beispieladressen. Betreff und Text kannst du mit `subject` und `body` anpassen. Prüfe Text und Anhänge. Es erfolgt kein Versand und kein privater Link wird erstellt.',
+        'Reprenez `version` et `last_delivery_id` de l’étape 1 et remplacez les adresses d’exemple. Vous pouvez personnaliser `subject` et `body`. Vérifiez le texte et les pièces jointes. Aucun envoi ni création de lien privé.',
+        'Copia `version` e `last_delivery_id` dal primo passaggio e sostituisci gli indirizzi di esempio. Puoi personalizzare `subject` e `body`. Controlla testo e allegati. Nessun invio e nessuna creazione di link privati.'
+      ) }}</p>
+      <pre class="api-output" tabindex="0"><code>{
+  "version": 3,
+  "last_delivery_id": 0,
+  "sender": "billing@example.com",
+  "recipient": "accounts@example.org",
+  "link": false
+}</code></pre>
+    </li>
+    <li>
+      <h3>{{ tr('Send once and check the result','Einmal senden und Ergebnis prüfen','Envoyer une fois et vérifier le résultat','Invia una volta e controlla l’esito') }}</h3>
+      <code class="api-header">POST /api/workspace/v1/<wbr>invoices/{id}/delivery<br>Idempotency-Key: invoice-42-first-email</code>
+      <p>{{ instructions(
+        'After approval, send the same JSON with a unique `Idempotency-Key`. If the connection drops, keep the same API key, request body and header. Check history before starting a new send.',
+        'Sende nach der Freigabe dasselbe JSON mit einem eindeutigen `Idempotency-Key`. Behalte bei Verbindungsabbruch API-Schlüssel, Inhalt und Header bei. Prüfe vor erneutem Versand den Verlauf.',
+        'Après validation, envoyez le même JSON avec un `Idempotency-Key` unique. En cas de coupure, conservez la clé API, le contenu et l’en-tête. Vérifiez l’historique avant un nouvel envoi.',
+        'Dopo la conferma invia lo stesso JSON con un `Idempotency-Key` univoco. In caso di interruzione mantieni chiave API, contenuto e intestazione. Verifica lo storico prima di un nuovo invio.'
+      ) }}</p>
+      <code class="api-header">GET /api/workspace/v1/<wbr>email/deliveries?<wbr>invoice_id={id}</code>
+      <p>{{ instructions(
+        '`accepted` means your mail server accepted the message. It does not confirm inbox delivery. For `failed`, fix the cause first. For `unknown`, check with your mail provider before trying again.',
+        '`accepted` bedeutet, dass dein Mailserver die Nachricht angenommen hat. Der Eingang ist damit nicht bestätigt. Behebe bei `failed` zuerst die Ursache. Prüfe bei `unknown` den Versand beim Mailanbieter.',
+        '`accepted` signifie que votre serveur a accepté le message, sans garantie de réception. Pour `failed`, corrigez la cause. Pour `unknown`, vérifiez auprès du fournisseur avant de réessayer.',
+        '`accepted` indica che il server ha accettato il messaggio, senza garanzia di recapito. Con `failed` risolvi prima il problema. Con `unknown` verifica con il provider prima di riprovare.'
+      ) }}</p>
+    </li>
+  </ol>
+
+  <details>
+    <summary>{{ tr('Find an invoice or create a draft','Rechnung finden oder Entwurf erstellen','Trouver une facture ou créer un brouillon','Trova una fattura o crea una bozza') }}</summary>
+    <code class="api-header">GET /api/workspace/v1/<wbr>invoices?<wbr>kind=invoice&amp;filing=active</code>
+    <p>{{ instructions(
+      'Use `id` from the list. To create an invoice, use a unique `client_id`, edit the draft and check its PDF before issuing. Each write needs the latest `version` once the draft exists. Issuing does not send email.',
+      'Nutze `id` aus der Liste. Für eine neue Rechnung wähle eine eindeutige `client_id`, bearbeite den Entwurf und prüfe das PDF vor der Ausstellung. Verwende ab dem Entwurf bei jedem Schreibvorgang die aktuelle `version`. Die Ausstellung versendet keine E-Mail.',
+      'Utilisez le champ `id` de la liste. Pour créer une facture, choisissez un `client_id` unique, modifiez le brouillon et vérifiez le PDF avant émission. Utilisez la dernière `version` à chaque modification. L’émission n’envoie aucun e-mail.',
+      'Usa il campo `id` dell’elenco. Per una nuova fattura scegli un `client_id` univoco, modifica la bozza e verifica il PDF prima dell’emissione. Usa la versione corrente a ogni modifica. L’emissione non invia e-mail.'
+    ) }}</p>
+    <pre class="api-output" tabindex="0"><code>POST /api/workspace/v1/invoices
+{"kind":"invoice","client_id":"order_10031"}
+
+PUT /api/workspace/v1/invoices/{id}
+{"version":1,"customer":{"name":"Alpine AG","email":"buyer@example.org"},
+ "items":[{"name":"Design","quantity":"2","price":"120"}]}
+
+GET /api/workspace/v1/invoices/{id}/pdf
+
+POST /api/workspace/v1/invoices/{id}/issue
+{"version":2}</code></pre>
+  </details>
+  <details>
+    <summary>{{ tr('Sender defaults, quotes and reminders','Standardabsender, Angebote und Mahnungen','Expéditeur par défaut, devis et rappels','Mittente predefinito, preventivi e solleciti') }}</summary>
+    <code class="api-header">GET /api/workspace/v1/<wbr>email/senders</code>
+    <p>{{ instructions(
+      'Omit `sender` to use `default_sender`. If the customer has no saved email, supply `recipient`. A one-time change leaves the customer record and automatic reminders unchanged.',
+      'Ohne `sender` gilt `default_sender`. Fehlt die Kundenadresse, gib `recipient` an. Einmalige Änderungen lassen Kundendaten und automatische Mahnungen unverändert.',
+      'Sans `sender`, Joju utilise `default_sender`. Si le client n’a pas d’adresse e-mail, indiquez `recipient`. La fiche client et les rappels automatiques restent inchangés.',
+      'Senza `sender` Joju usa `default_sender`. Se manca l’e-mail del cliente, indica `recipient`. La scheda cliente e i solleciti automatici restano invariati.'
+    ) }}</p>
+    <p>{{ instructions(
+      'Use the same routes for issued quotes. Invoices and quotes include a private link by default. Set `link` to `false` for attachments only. Reminders always use attachments only.',
+      'Für ausgestellte Angebote gelten dieselben Pfade. Rechnungen und Angebote enthalten standardmässig einen privaten Link. Mit `link` auf `false` versendest du nur die Anhänge. Mahnungen enthalten nie einen Link.',
+      'Utilisez les mêmes routes pour les devis émis. Factures et devis incluent par défaut un lien privé. Définissez `link` sur `false` pour les pièces jointes seules. Les rappels sont toujours sans lien.',
+      'Usa gli stessi percorsi per i preventivi emessi. Fatture e preventivi includono un link privato di default. Imposta `link` su `false` per inviare solo gli allegati. I solleciti sono sempre senza link.'
+    ) }}</p>
+    <code class="api-header">GET /api/workspace/v1/<wbr>invoices/{id}/delivery?<wbr>reminder_id=123</code>
+    <p>{{ instructions(
+      'For the latest reminder, include `reminder_id` in both POST bodies.',
+      'Gib für die aktuelle Mahnung `reminder_id` in beiden POST-Anfragen im JSON an.',
+      'Pour le dernier rappel, indiquez `reminder_id` dans le JSON des deux requêtes POST.',
+      'Per l’ultimo sollecito includi `reminder_id` nel JSON di entrambe le richieste POST.'
+    ) }}</p>
+  </details>
+  <details>
+    <summary>{{ tr('Without SMTP · Download an email draft','Ohne SMTP · E-Mail-Entwurf herunterladen','Sans SMTP · Télécharger un brouillon d’e-mail','Senza SMTP · Scarica una bozza e-mail') }}</summary>
+    <code class="api-header">POST /api/workspace/v1/<wbr>invoices/{id}/email-draft<br>POST /api/workspace/v1/<wbr>invoices/{id}/reminders/<wbr>{reminder_id}/<wbr>email-draft</code>
+    <p>{{ instructions(
+      'Supply `version` and optional `email`, `subject` and `body`. Save the response as an .eml file and send it yourself in your mail application.',
+      'Sende `version` und optional `email`, `subject` und `body`. Speichere die Antwort als .eml-Datei und versende sie selbst im Mailprogramm.',
+      'Indiquez `version` et, si besoin, `email`, `subject` et `body`. Enregistrez la réponse au format .eml et envoyez-la depuis votre messagerie.',
+      'Indica `version` e, se necessario, `email`, `subject` e `body`. Salva la risposta come file .eml e inviala dalla tua applicazione di posta.'
+    ) }}</p>
+  </details>
+  <details>
+    <summary>{{ tr('Create, issue and send in one call','Erstellen, ausstellen und senden mit einer Anfrage','Créer, émettre et envoyer en un appel','Crea, emetti e invia in una richiesta') }}</summary>
+    <code class="api-header">POST /api/workspace/v1/invoices/send<br>Idempotency-Key: order-1042-send</code>
+    <pre class="api-output" tabindex="0"><code>{"customer_id":1,"items":[{"product_id":1,"quantity":"2"}],"link":false}</code></pre>
+    <p>{{ tr(
+      'The post_invoices_send permission allows a real invoice and email in one step. Confirm the customer, prices and mailbox first. Save invoice_id and inspect delivery.status. Replay a lost response with the identical key and JSON. After a confirmed failure, retry delivery on the existing invoice with a fresh version, last_delivery_id and new key.',
+      'Das Recht post_invoices_send erstellt und versendet eine echte Rechnung in einem Schritt. Prüfe Kunde, Preise und Postfach. Speichere invoice_id und prüfe delivery.status. Wiederhole bei verlorener Antwort mit identischem Schlüssel und JSON. Wiederhole bei bestätigtem Fehler nur den Versand der bestehenden Rechnung mit aktueller version, last_delivery_id und neuem Schlüssel.',
+      'Le droit post_invoices_send permet de créer et envoyer une facture réelle. Vérifiez le client, les prix et la messagerie. Conservez invoice_id et contrôlez delivery.status. En cas de réponse perdue, réessayez avec la même clé et le même JSON. Après un échec confirmé, renvoyez la facture existante avec version et last_delivery_id actualisés et une nouvelle clé.',
+      'Il permesso post_invoices_send consente di emettere e inviare una fattura reale. Controlla cliente, prezzi e casella e-mail. Salva invoice_id e verifica delivery.status. In caso di risposta persa riusa chiave e JSON identici. Dopo un errore confermato riprova solo l’invio della fattura esistente con version e last_delivery_id aggiornati e nuova chiave.') }}</p>
+    <p>{{ tr(
+      'Use recipient for the first To address. Put other To addresses in additional_to. The arrays additional_to, cc and bcc allow ten more distinct addresses combined. Disable quote signing links when sending copies. For partial check failures before resending. For bounced correct the primary address first.',
+      'Die erste Adresse steht in recipient, weitere An-Adressen in additional_to. Die Listen additional_to, cc und bcc erlauben zusammen zehn weitere unterschiedliche Adressen. Deaktiviere bei Kopien die Signaturlinks für Angebote. Prüfe bei partial zuerst failures. Korrigiere bei bounced die Hauptadresse.',
+      'Indiquez le premier destinataire dans recipient et les suivants dans additional_to. Les listes additional_to, cc et bcc acceptent ensemble dix autres adresses distinctes. Désactivez les liens de signature de devis avec des copies. Pour partial, vérifiez failures avant tout renvoi. Pour bounced, corrigez l’adresse principale.',
+      'Inserisci il primo destinatario in recipient e gli altri in additional_to. Le liste additional_to, cc e bcc accettano complessivamente altri dieci indirizzi distinti. Disattiva i link di firma dei preventivi con copie. Per partial verifica failures prima del reinvio. Per bounced correggi l’indirizzo principale.') }}</p>
+  </details>
+</section>

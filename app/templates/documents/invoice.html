@@ -1,0 +1,198 @@
+{%- macro address(person) -%}
+  {% if person.address %}<div class="doc-text">{{ person.address }}</div>{% endif -%}
+  {%- if person.postal_code or person.city or person.country -%}
+    <div>{{ person.postal_code }} {{ person.city }}{% if person.country %}{{ ', ' if person.city or person.postal_code else '' }}{{ countries.get(person.country, person.country) }}{% endif %}</div>
+  {% endif %}
+{%- endmacro -%}
+{%- macro pair(label, value, cls='') -%}
+  <tr class="{{ cls }}"><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
+{%- endmacro -%}
+{%- macro named_rate(tax) -%}
+  {%- set suffix = tax.name.rstrip('%').split()|last|replace(',', '.') -%}
+  {{ tax.name }}{% if not (tax.name.endswith('%') and suffix|float(none) == tax.rate|float) %} {{ amount(tax.rate) }}%{% endif %}
+{%- endmacro -%}
+{%- macro paragraph(title, content) -%}
+  {% if content %}<div class="doc-block"><div class="doc-label">{{ title }}</div><div class="doc-text">{{ content }}</div></div>{% endif %}
+{%- endmacro -%}
+{% set quote = doc.kind == 'quote' %}
+{% set title = t('Receipt', 'Quittung') if payment else doc.title or (t('Quote', 'Angebot') if quote else t('Invoice', 'Rechnung')) %}
+{% set has_logo = logo or doc.local_logo %}
+{% set payment_info = branding.show_payment and not quote and doc.status != 'cancelled' and (doc.payment_instructions or business.iban or business.bank or business.bic) %}
+{% macro payment_details() %}
+  {% if payment_info %}
+    <div class="doc-block doc-payment">
+      <div class="doc-label">{{ t('Payment details','Zahlungsinformationen') }}</div>
+      {% if business.bank and not side_payment %}<div>{{ business.bank }}</div>{% endif %}
+      {% if business.iban %}<div>IBAN&nbsp; {{ business.iban }}</div>{% endif %}
+      {% if side_payment and business.bank %}<div>{{ business.bank }}{% if business.bic %} · BIC&nbsp; {{ business.bic }}{% endif %}</div>
+      {% elif business.bic %}<div>BIC&nbsp; {{ business.bic }}</div>{% endif %}
+      {% if doc.payment_instructions %}<div class="doc-text">{{ doc.payment_instructions }}</div>{% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}
+<article lang="{{ doc.language }}" class="invoice-document doc-{{ branding.template }} doc-logo-{{ branding.logo_position if has_logo else 'left' }}{{ ' doc-letter' if branding.paper == 'Letter' }}{{ ' doc-serif' if branding.font == 'serif' }}{{ ' doc-with-qr' if swiss }}{{ ' doc-qr-tight' if tight }}"
+         style="--doc-accent:{{ accent }};--doc-tint:{{ tint }};--doc-color:{{ branding.accent }};font-size:{{ branding.font_size }}pt">
+  <div class="doc-main">
+    <div class="doc-head">
+      <div>
+        <div class="doc-brand">
+          {% if has_logo %}
+            <img alt="" {% if logo %}src="{{ logo }}"{% else %}data-local-logo{% endif %} style="width:{{ branding.logo_width }}mm">
+          {% endif %}
+          {% if business.name or placeholders %}
+            <div class="doc-business-name">{{ business.name }}{% if placeholders and not business.name %}<span class="doc-placeholder">{{ t('Your business','Ihre Firma','Votre entreprise','La tua azienda') }}</span>{% endif %}</div>
+          {% endif %}
+        </div>
+        <div class="doc-contact">
+          {{ address(business) }}
+          {% if business.email and branding.show_email %}<div>{{ business.email }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="doc-title-side">
+        <div class="doc-title">{{ title }}</div>
+        <div class="doc-number">{{ ('R-' ~ payment.id) if payment else doc.number }}</div>
+        {% if not payment and doc.status in ('paid','cancelled') %}
+          <div class="doc-status">
+            {% if totals.credited and totals.credited == totals.total %}
+              {{ t('Credited','Gutgeschrieben','Créditée','Accreditata') }}
+            {% else %}
+              {{ t('Paid','Bezahlt') if doc.status == 'paid' else t('Cancelled','Storniert') }}
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="doc-parties">
+      <div>
+        <div class="doc-label">{{ t('Received from', 'Erhalten von') if payment else t('Bill to','Rechnung an') if not quote else t('Prepared for', 'Angebot für') }}</div>
+        {% set has_contact = customer.contact and customer.contact != customer.name %}
+        <div class="doc-customer">{% if placeholders and not customer.name %}<span class="doc-placeholder">{{ t('Customer name','Kundenname','Nom du client','Nome cliente') }}</span>{% else %}{{ customer.name or '—' }}{% endif %}{% if swiss and has_contact %}<span class="doc-person">{{ customer.contact }}</span>{% endif %}</div>
+        <div class="doc-contact">
+          {% if not swiss and has_contact %}<div>{{ customer.contact }}</div>{% endif %}
+          {{ address(customer) }}
+          {% if customer.email and branding.show_email %}<div>{{ customer.email }}</div>{% endif %}
+          {% if customer.tax_id %}<div>{{ t('Tax ID', 'Steuer-ID') }} {{ customer.tax_id }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="doc-meta">
+        <table class="doc-pairs">
+          {% if payment %}
+            {{ pair(t('Payment date', 'Zahlungsdatum'), day(payment.date)) }}
+            {{ pair(t('Invoice', 'Rechnung'), doc.number) }}
+            {{ pair(t('Method', 'Zahlungsart'), payment.method) }}
+            {% if payment.reference %}{{ pair(t('Reference', 'Referenz'), payment.reference) }}{% endif %}
+          {% elif doc.get('reminder') %}
+            {{ pair(t('Invoice date', 'Rechnungsdatum', 'Date de facture', 'Data fattura'), day(doc.issue_date)) }}
+            {{ pair(t('Reminder date', 'Mahndatum', 'Date du rappel', 'Data sollecito'), day(doc.reminder.issued_on)) }}
+            {{ pair(t('Pay by', 'Zahlbar bis', 'À payer avant le', 'Pagare entro il'), day(doc.due_date)) }}
+          {% else %}
+            {{ pair(t('Issue date', 'Ausgestellt am'), day(doc.issue_date)) }}
+            {{ pair(t('Valid until', 'Gültig bis') if quote else t('Due date', 'Fällig am'), day(doc.due_date)) }}
+            {% if doc.reference %}{{ pair(t('PO reference', 'Bestellnummer'), doc.reference) }}{% endif %}
+          {% endif %}
+          {% if payment_reference and payment_reference.number %}
+            {{ pair(t('Payment reference', 'Zahlungsreferenz', 'Référence de paiement', 'Riferimento di pagamento'), payment_reference.display or payment_reference.number) }}
+          {% endif %}
+        </table>
+      </div>
+    </div>
+    {% if payment %}
+      <table class="doc-pairs doc-receipt">
+        {{ pair(t('Payment received', 'Zahlung erhalten'), doc.currency ~ ' ' ~ money(payment.amount), 'doc-grand') }}
+      </table>
+      {{ paragraph(t('Confirmation', 'Bestätigung'), t('This receipt confirms payment towards invoice ', 'Diese Quittung bestätigt den Zahlungseingang für Rechnung ') ~ doc.number ~ '.') }}
+    {% elif doc.get('reminder') %}
+      {% include 'documents/reminder.html' %}
+    {% else %}
+      <table class="doc-items">
+        <colgroup>
+          <col style="width:{{ 39 if branding.show_tax else 51 }}%"><col style="width:15%"><col style="width:16%">
+          {% if branding.show_tax %}<col style="width:12%">{% endif %}<col style="width:18%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('Description','Beschreibung') }}</th>
+            <th scope="col">{{ t('Qty','Menge') }}</th>
+            <th scope="col">{{ t('Unit price','Einzelpreis') }}</th>
+            {% if branding.show_tax %}<th scope="col">{{ t('Tax','Steuer','Taxe','Imposta') if totals.taxes|selectattr('name','defined')|list else t('Tax','MwSt.') }}</th>{% endif %}
+            <th scope="col">{{ t('Amount','Betrag') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item, line, text, first, last, saving in rows %}
+          <tr class="{{ 'doc-continuation' if not first }}{{ ' doc-open' if not last }}">
+            <td>
+              {% if first %}
+              <div class="doc-item-name">{% if placeholders and not item.name %}<span class="doc-placeholder">{{ t('Item description','Bezeichnung','Désignation','Descrizione') }}</span>{% else %}{{ item.name or '—' }}{% endif %}</div>
+              {% if branding.show_tax and item.get('taxes') and totals.taxes|length > 1 %}
+              <div class="doc-line-taxes">{% for component in item.taxes %}<span>{{ named_rate(component) }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+              {% endif %}
+              {% if saving is not none %}<div class="doc-line-discount">{{ t('Discount','Rabatt') }} {{ amount(item.discount) }}%{% if saving %} · −{{ money(saving) }}{% endif %}</div>{% endif %}
+              {% endif %}
+              {% if text %}<div class="doc-description doc-text">{{ text }}</div>{% endif %}
+            </td>
+            {% if first %}
+              <td>{{ amount(item.quantity) }}{% if item.unit and branding.show_unit %} <span>{{ item.unit }}</span>{% endif %}</td>
+              <td>{{ amount(item.price, price=True) }}</td>
+              {% if branding.show_tax %}<td>{{ amount(item.tax) }}%</td>{% endif %}
+              <td>{{ money(line) }}</td>
+            {% else %}<td colspan="{{ 4 if branding.show_tax else 3 }}"></td>{% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if side_notes or side_payment %}
+      <div class="doc-summary">
+        <div class="doc-support">
+          {% if side_notes %}{{ paragraph(t('Notes', 'Hinweise'), doc.notes) }}{% endif %}
+          {% if side_payment %}{{ payment_details() }}{% endif %}
+        </div>
+        <div class="doc-amounts">
+      {% endif %}
+      <table class="doc-pairs doc-totals">
+        {{ pair(t('Subtotal', 'Zwischensumme'), money(totals.subtotal)) }}
+        {% if amount(doc.discount) != '0' %}
+          {{ pair(t('Discount', 'Rabatt') ~ (' ' ~ amount(doc.discount) ~ '%' if doc.discount_type == 'percent' else ''),
+                  ('−' if amount(totals.discount) != '0' else '') ~ money(totals.discount), 'doc-discount') }}
+        {% endif %}
+        {% if amount(totals.shipping) != '0' %}{{ pair(t('Shipping', 'Versand'), money(totals.shipping)) }}{% endif %}
+        {% for tax in totals.taxes if branding.show_tax or amount(tax.rate) != '0' %}
+          {% if tax.get('name') %}
+            {{ pair((t('Incl. ', 'Inkl. ', 'Dont ', 'Incl. ') if doc.tax_inclusive else '') ~ named_rate(tax), money(tax.amount), 'doc-tax') }}
+          {% else %}
+            {{ pair((t('Incl. tax','Inkl. MwSt.') if doc.tax_inclusive else t('Tax','MwSt.')) ~ ' (' ~ amount(tax.rate) ~ '%)', money(tax.amount)) }}
+          {% endif %}
+        {% endfor %}
+        {% if amount(totals.paid) != '0' or totals.credited %}
+          {{ pair(t('Total', 'Gesamtbetrag'), money(totals.total)) }}
+          {% if totals.credited %}
+            {{ pair(t('Credit notes','Gutschriften','Avoirs','Note di credito'), '−' ~ money(totals.credited)) }}
+          {% endif %}
+          {% if amount(totals.paid) != '0' %}
+            {{ pair(t('Payments received', 'Zahlungen'), '−' ~ money(totals.paid)) }}
+          {% endif %}
+          {% if totals.refundable and amount(totals.refundable) != '0' %}
+            {{ pair(t('Refund due','Rückzahlung offen','À rembourser','Da rimborsare'), doc.currency ~ ' ' ~ money(totals.refundable), 'doc-grand') }}
+          {% else %}
+            {{ pair(t('Balance due', 'Offen'), doc.currency ~ ' ' ~ money(totals.balance), 'doc-grand') }}
+          {% endif %}
+        {% else %}
+          {{ pair(t('Total', 'Total'), doc.currency ~ ' ' ~ money(totals.total), 'doc-grand') }}
+        {% endif %}
+      </table>
+      {% if side_notes or side_payment %}</div></div>{% endif %}
+      {% if not side_notes %}{{ paragraph(t('Notes', 'Hinweise'), doc.notes) }}{% endif %}
+      {% if not side_payment %}{{ payment_details() }}{% endif %}
+      {{ paragraph(t('Terms and conditions','Bedingungen'), doc.conditions) }}
+      {{ paragraph(t('Signature', 'Unterschrift'), doc.signature) }}
+    {% endif %}
+  </div>
+  {% if branding.footer or business.phone or business.website or business.registration or business.tax_id %}
+    <div class="doc-footer">
+      {% if branding.footer %}<div class="doc-text">{{ branding.footer }}</div>{% endif %}
+      <div>{{ [business.phone, business.website, t('Reg. no. ', 'Reg.-Nr. ') ~ business.registration if business.registration else '', t('Tax ID ', 'Steuer-ID ') ~ business.tax_id if business.tax_id else ''] | select | join('   ·   ') }}</div>
+    </div>
+  {% endif %}
+  {% if warning %}<div class="doc-warning">{{ warning }}</div>{% endif %}
+  {% if swiss %}{% include 'documents/swiss.html' %}{% endif %}
+</article>

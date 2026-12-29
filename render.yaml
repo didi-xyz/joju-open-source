@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Paid example. Review LAUNCH.md and the sync plan before applying.
+# Supply site-specific values in Render. Manage custom domains on the web service.
+# Existing Blueprints ignore sync: false on updates. Set new values before deploying.
+services:
+  - type: web
+    name: joju-web
+    runtime: docker
+    plan: 1c-2g
+    region: frankfurt
+    numInstances: 1
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile
+    preDeployCommand: python -m flask --app app release
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: APP_ENV
+        value: production
+      - key: TZ
+        value: Europe/Zurich
+      - key: DEMO_MODE
+        value: "false"
+      - key: PUBLIC_URL
+        sync: false
+      - key: OPERATOR_NAME
+        sync: false
+      - key: OPERATOR_ADDRESS
+        sync: false
+      - key: OPERATOR_COUNTRY
+        sync: false
+      - key: OPERATOR_PROCESSING
+        sync: false
+      - key: LEGAL_REVIEWED_VERSION
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: TRUST_PROXY
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      # Supply a new, independent secret for a fresh installation only.
+      # Preserve an existing installation's key or original SECRET_KEY fallback.
+      - key: MAILBOX_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: joju-db
+          property: connectionString
+      - key: RATELIMIT_STORAGE_URI
+        fromService:
+          type: keyvalue
+          name: joju-limits
+          property: connectionString
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SSL
+        sync: false
+      - key: SMTP_STARTTLS
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+
+  - type: keyvalue
+    name: joju-limits
+    plan: 256mb
+    region: frankfurt
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: joju-db
+    plan: 0.5c-1g
+    region: frankfurt
+    postgresMajorVersion: "17"
+    diskSizeGB: 5
+    ipAllowList: []

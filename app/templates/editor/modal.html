@@ -1,0 +1,77 @@
+<dialog x-ref="dialog" class="editor-dialog" aria-labelledby="modal-title" @cancel.prevent @close="modal=''">
+  <form @submit.prevent="submitModal()" {% if guest %}autocomplete="off"{% endif %}>
+    <div class="section-title">
+      <h2 id="modal-title" x-text="dialogTitle"></h2>
+      <button class="icon-btn" type="button" :disabled="busy" @click="$refs.dialog.close()" aria-label="{{ tr('Close','Schliessen') }}">{{ icon('x',18) }}</button>
+    </div>
+    {% if not guest %}<p class="hint" x-show="['sender','billing'].includes(modal)">{{ tr('These changes apply only to this document.','Diese Änderungen gelten nur für dieses Dokument.') }}</p>{% endif %}
+    <template x-if="['customer','billing','sender'].includes(modal)">
+      <div class="pair-fields">
+        <label class="field both">{{ tr('Company or name','Firma oder Name') }}<input x-model="form.name" maxlength="160" required autocomplete="{{ 'off' if guest else 'organization' }}"></label>
+        <label class="field both">{{ tr('Email','E-Mail') }}<input type="email" x-model="form.email" maxlength="254" autocomplete="{{ 'off' if guest else 'email' }}"></label>
+        <label class="field both">{{ tr('Street and number','Strasse und Hausnummer') }}<input x-model="form.address" maxlength="500" autocomplete="{{ 'off' if guest else 'street-address' }}"></label>
+        <label class="field">{{ tr('Postal code','Postleitzahl') }}<input x-model="form.postal_code" maxlength="24" autocomplete="{{ 'off' if guest else 'postal-code' }}"></label>
+        <label class="field">{{ tr('City','Ort') }}<input x-model="form.city" maxlength="140" autocomplete="{{ 'off' if guest else 'address-level2' }}"></label>
+        {% import 'country.html' as country with context %}
+        {% set country_label = tr('Country','Land','Pays','Paese') %}
+        <label class="field" :class="{both:modal!=='customer'}">{{ country_label }}
+          <select x-model="form.country" :required="modal==='sender'" aria-label="{{ country_label }}" autocomplete="{{ 'off' if guest else 'country' }}">
+            {{ country.options() }}<option value="" :disabled="modal==='sender'">–</option>
+          </select>
+        </label>
+        <label class="field" x-show="modal==='customer'">{{ tr('Currency','Währung') }}
+          <select x-model="form.currency">{% for code in currencies %}<option>{{ code }}</option>{% endfor %}</select>
+        </label>
+        <details class="both advanced" :open="modal!=='customer'">
+          <summary><span x-text="modal==='customer'?tr('Contact, tax ID & payment terms','Kontakt, Steuernummer & Zahlungsfrist'):tr('Contact & tax details','Kontakt & Steuernummer')"></span>{{ icon('chevron-down',16) }}</summary>
+          <div class="pair-fields">
+            <label class="field" x-show="modal!=='sender'">{{ tr('Contact person','Kontaktperson') }}<input x-model="form.contact" maxlength="160"></label>
+            <label class="field" x-show="modal==='sender'">{{ tr('Website','Website','Site web','Sito web') }}<input x-model="form.website" maxlength="300"></label>
+            <label class="field">{{ tr('Phone','Telefon') }}<input type="tel" x-model="form.phone" maxlength="60"></label>
+            <label class="field">{{ tr('Tax ID','Steuernummer') }}<input x-model="form.tax_id" maxlength="100"></label>
+            <label class="field" x-show="modal==='sender'">{{ tr('Registration no.','Handelsregisternr.') }}<input x-model="form.registration" maxlength="160"></label>
+            <label class="field" x-show="modal==='customer'">{{ tr('Payment terms (days)','Zahlungsfrist (Tage)') }}<input x-model="form.terms" type="number" min="0" max="3650"></label>
+          </div>
+        </details>
+      </div>
+    </template>
+    {% if not guest %}
+    <template x-if="modal==='product'">
+      <div class="pair-fields">
+        <label class="field both">{{ tr('Product or service','Produkt oder Dienstleistung') }}<input x-model="form.name" required maxlength="160"></label>
+        <label class="field">{{ tr('Unit price','Einzelpreis') }}<input inputmode="decimal" x-model="form.price" @input="form.price=numeric($event)"></label>
+        <label class="field">{{ tr('Unit','Einheit') }}<input x-model="form.unit" maxlength="40" placeholder="{{ tr('e.g. hour','z. B. Std.') }}"></label>
+        <label class="field">{{ tr('Tax %','Steuer %') }}<input inputmode="decimal" x-model="form.tax" @input="form.tax=numeric($event);form.taxes=[];form.inherit_tax=false"></label>
+        {% import 'item_taxes.html' as taxes with context %}
+        {{ taxes.product_defaults('boot.company_taxes') }}
+        <label class="field both">{{ tr('Description','Beschreibung') }}<textarea rows="3" x-model="form.description" maxlength="20000"></textarea></label>
+      </div>
+    </template>
+    <div x-show="modal==='finalize'" class="confirm">
+      <strong x-text="d.number+' · '+formatMoney(totals.total,d.currency)"></strong>
+      <p x-text="d.customer?.name"></p>
+      {% if public_demo %}
+      <p>{{ tr('Finalizing locks this sample document. You can download or print it.','Nach Abschluss kannst du das Beispieldokument herunterladen oder drucken.','Après validation, vous pourrez télécharger ou imprimer cet exemple.','Dopo la conferma puoi scaricare o stampare il documento di esempio.') }}</p>
+      {% else %}
+      <p>{{ tr('Finalizing locks the document. You can then download, print or email it. Future corrections require a new revision.','Nach dem Abschluss kannst du das Dokument herunterladen, drucken oder senden. Änderungen benötigen eine Korrektur.') }}</p>
+      {% endif %}
+      {% if mail_connected %}
+      <label class="check"><input type="checkbox" x-model="reviewEmail">
+        {{ tr('Review email after finalizing','Nach Abschluss E-Mail prüfen','Vérifier l’e-mail après finalisation','Controlla l’e-mail dopo la conferma') }}
+      </label>
+      <p class="hint" x-show="reviewEmail">{{ tr(
+        'Choose the recipient and edit the message on the next screen.',
+        'Im nächsten Schritt kannst du Empfänger und Nachricht anpassen.',
+        'À l’étape suivante, choisissez le destinataire et modifiez le message.',
+        'Nel passaggio successivo scegli il destinatario e modifica il messaggio.') }}</p>
+      {% endif %}
+      <p x-show="d.revises_id">{{ tr('This also cancels the original document.','Das ursprüngliche Dokument wird dabei storniert.') }}</p>
+    </div>
+    {% endif %}
+    <p role="alert" class="modal-error" x-show="modalError" x-text="modalError"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" :disabled="busy" @click="$refs.dialog.close()">{{ tr('Cancel','Abbrechen') }}</button>
+      <button class="btn primary" :disabled="busy" x-text="submitText"></button>
+    </div>
+  </form>
+</dialog>

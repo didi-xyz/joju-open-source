@@ -1,0 +1,76 @@
+{% if pending_proposals %}
+{% set labels = {
+  'invoice': tr('Invoice draft','Rechnungsentwurf','Brouillon de facture','Bozza di fattura'),
+  'quote': tr('Quote draft','Angebotsentwurf','Brouillon de devis','Bozza di preventivo'),
+  'reminder': tr('Payment reminder','Mahnung','Rappel de paiement','Sollecito di pagamento'),
+  'payment': tr('Record a payment','Zahlung erfassen','Enregistrer un paiement','Registra un pagamento'),
+  'convert_quote': tr('Invoice from quote','Rechnung aus Angebot','Facture à partir du devis','Fattura da preventivo'),
+  'customer': tr('New customer','Neuer Kunde','Nouveau client','Nuovo cliente'),
+  'product': tr('New product or service','Neues Produkt oder neue Leistung','Nouveau produit ou service','Nuovo prodotto o servizio')
+} %}
+<section id="requests" class="mg-card ar-list">
+  <header class="mg-bar mg-stack compact">
+    <h2>{{ tr('Requests from connected apps','Anfragen verbundener Apps','Demandes des applications connectées','Richieste dalle app collegate') }}</h2>
+    <span class="mg-caption">{{ tr('Check the details before saving. Nothing is sent.','Prüfe die Angaben vor dem Speichern. Es wird nichts verschickt.','Vérifiez les informations avant d’enregistrer. Aucun envoi automatique.','Verifica i dati prima di salvare. Nessun invio automatico.') }}</span>
+  </header>
+  {% for row, connection, expired in pending_proposals %}
+  {% set p = row.payload %}
+  {% set c = p.customer if p.customer else p %}
+  <details class="ar-proposal">
+    <summary>
+      <span><strong>{{ labels[row.action] }}</strong> · <bdi>{{ c.name }}</bdi>
+        <span class="mg-caption ar-meta"><bdi>{{ connection }}</bdi> · {{ day(localday(row.created_at)) }} · #{{ row.id }}</span>
+      </span>
+      <span class="mg-line">
+        {% if expired %}{{ tr('Expired','Abgelaufen','Expiré','Scaduta') }}
+        {% elif p.totals %}{{ p.currency }} {{ amount(p.totals.total,p.currency) }}
+        {% elif p.amount %}{{ p.currency }} {{ amount(p.amount,p.currency) }}
+        {% elif p.price %}{{ p.price }} {{ p.unit }}{% endif %}
+        {{ icon('chevron-down',17) }}
+      </span>
+    </summary>
+    <div class="mg-stack compact ar-body">
+      {% if p.number %}<a class="mg-link" href="/invoices/{{ p.id }}?workspace={{ oid }}">{{ p.number }} {{ icon('arrow-up-right',16) }}</a>{% endif %}
+      {% if row.action in ('customer','invoice','quote') %}
+        <div><bdi>{{ [c.contact,c.email,c.phone]|select|join(' · ') }}</bdi><br>
+          <bdi>{{ [c.address,c.postal_code,c.city,c.country,c.tax_id]|select|join(' · ') }}</bdi>
+          <span class="mg-caption ar-meta">{{ p.currency }} · {{ tr('Terms (days)','Frist (Tage)','Délai (jours)','Termine (giorni)') }} {{ p.terms }}</span>
+        </div>
+      {% endif %}
+      {% if p.totals %}
+        <p>{{ day(p.issue_date) }} – {{ day(p.due_date) }} · {{ p.language|upper }}{% if p.reference %} · <bdi>{{ p.reference }}</bdi>{% endif %}</p>
+        {% for item in p['items'] %}
+        <div class="mg-between ar-item">
+          <div><strong><bdi>{{ item.name }}</bdi></strong><div class="mg-caption"><bdi>{{ item.description }}</bdi></div></div>
+          <span>{{ item.quantity }} {{ item.unit }} × {{ item.price }} · {{ tr('Tax','Steuer','Taxe','Imposta') }} {{ item.tax }}%{% if item.discount != '0' %} · −{{ item.discount }}%{% endif %}</span>
+        </div>
+        {% endfor %}
+        <span class="mg-caption">{{ tr('Tax','Steuer','Taxe','Imposta') }} · {{ p.currency }} {{ p.totals.tax }}{% if p.tax_inclusive %} ({{ tr('included','inklusive','incluse','inclusa') }}){% endif %}</span>
+        {% if p.notes %}<p class="ar-note">{{ p.notes }}</p>{% endif %}
+      {% elif row.action == 'product' %}
+        <p>{{ p.description }}</p>
+        <span>{{ tr('Tax','Steuer','Taxe','Imposta') }} · {{ p.tax ~ '%' if p.tax is defined else tr('Company rates','Firmensätze','Taux de l’entreprise','Aliquote aziendali') }}</span>
+      {% elif row.action == 'payment' %}
+        <p>{{ day(p.date) }} · <bdi>{{ p.method }}</bdi> · <bdi>{{ p.reference }}</bdi></p>
+        <strong>{{ tr('Balance due','Offener Betrag','Solde dû','Saldo dovuto') }} · {{ p.currency }} {{ p.balance }}</strong>
+        <p>{{ tr('Check the original payment with the provider. Approval updates the invoice balance.', 'Prüfe den Zahlungseingang beim Anbieter. Die Freigabe aktualisiert den offenen Betrag.', 'Vérifiez le paiement auprès du prestataire. La validation met à jour le solde de la facture.', 'Verifica il pagamento presso il fornitore. La conferma aggiorna il saldo della fattura.') }}</p>
+      {% elif row.action == 'reminder' %}
+        <strong>{{ p.title }} · {{ day(p.due_date) }}</strong><p class="ar-note">{{ p.body }}</p>
+        <p>{{ tr('Check incoming payments before approving. No fee will be added.','Prüfe vor der Freigabe die Zahlungseingänge. Keine Mahngebühr.','Vérifiez les paiements reçus avant de valider. Aucun frais ajouté.','Controlla i pagamenti ricevuti prima di approvare. Nessuna spesa aggiuntiva.') }}</p>
+      {% endif %}
+      <form method="post" data-task class="mg-line ar-actions" action="{{ url_for('assistant.decide',request_id=row.id,workspace=oid) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="mg-btn" name="decision" value="reject">{{ tr('Reject','Ablehnen','Refuser','Rifiuta') }}</button>
+        {% if not expired %}
+          <button class="mg-btn primary" name="decision" value="approve">{{ icon('check') }}
+            {% if row.action in ('invoice','quote','convert_quote') %}{{ tr('Create draft','Entwurf erstellen','Créer le brouillon','Crea bozza') }}
+            {% elif row.action=='reminder' %}{{ tr('Create reminder','Mahnung erstellen','Créer le rappel','Crea sollecito') }}
+            {% else %}{{ tr('Approve and save','Freigeben und speichern','Valider et enregistrer','Approva e salva') }}{% endif %}
+          </button>
+        {% endif %}
+      </form>
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endif %}

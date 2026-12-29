@@ -1,0 +1,8 @@
+<nav class="legal-links" aria-label="{{ tr('About and legal','Informationen und Rechtliches','Informations et droit','Informazioni e note legali') }}">
+  <a {% if open_separately %}target="_blank" rel="noopener noreferrer" {% endif %}href="/about?lang={{ lang }}">{{ tr('About Joju','Über Joju','À propos de Joju','Informazioni su Joju') }}</a>
+  <a {% if open_separately %}target="_blank" rel="noopener noreferrer" {% endif %}href="/privacy?lang={{ lang }}">{{ tr('Privacy policy','Datenschutzerklärung','Politique de confidentialité','Informativa sulla privacy') }}</a>
+  <a {% if open_separately %}target="_blank" rel="noopener noreferrer" {% endif %}href="/terms?lang={{ lang }}">{{ tr('Terms of use','Nutzungsbedingungen','Conditions d’utilisation','Condizioni d’uso') }}</a>
+  <a {% if open_separately %}target="_blank" rel="noopener noreferrer" {% endif %}href="/dpa?lang={{ lang }}">{{ tr('Data processing agreement','Auftragsbearbeitungsvertrag','Accord de traitement des données','Accordo sul trattamento dei dati') }}</a>
+  <a {% if open_separately %}target="_blank" rel="noopener noreferrer" {% endif %}href="/impressum?lang={{ lang }}">{{ tr('Legal notice','Impressum','Mentions légales','Note legali') }}</a>
+  <a {% if open_separately %}target="_blank" rel="noopener noreferrer" {% endif %}href="/privacy?lang={{ lang }}#contact">{{ tr('Contact','Kontakt','Contact','Contatto') }}</a>
+</nav>

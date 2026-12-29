@@ -1,0 +1,257 @@
+/* One typesetting system for the editor, WeasyPrint and payment receipts. */
+.invoice-document {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 15mm;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin: 0;
+  background: #fff;
+  color: #192234;
+  font-family: Inter, Arial, sans-serif;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: normal;
+}
+.invoice-document.doc-letter { width: 8.5in; min-height: 11in }
+.invoice-document.doc-serif { font-family: Georgia, 'Liberation Serif', serif }
+.invoice-document * { box-sizing: border-box }
+.invoice-document table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-indent: 0; font: inherit; color: inherit }
+.invoice-document th, .invoice-document td { font: inherit; border: 0; padding: 0; vertical-align: top; text-align: left; overflow-wrap: anywhere }
+.invoice-document tr { break-inside: avoid }
+.invoice-document .doc-text { white-space: pre-wrap }
+.invoice-document .doc-reminder-letter { margin: 7mm 0; line-height: 1.5; orphans: 2; widows: 2 }
+.invoice-document .doc-reminder-amounts { border-top: .3mm solid var(--doc-accent); break-inside: avoid }
+.invoice-document .doc-reminder-amounts tr:first-child > * { padding-top: 3mm }
+.invoice-document.doc-with-qr .doc-reminder-letter { margin: 3mm 0; line-height: 1.35 }
+.invoice-document .doc-head, .invoice-document .doc-parties {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  break-inside: avoid;
+}
+.invoice-document .doc-head > div, .invoice-document .doc-parties > div { display: table-cell; vertical-align: top }
+.invoice-document .doc-head > :first-child, .invoice-document .doc-parties > :first-child { width: 55%; padding-right: 5mm }
+.invoice-document .doc-head { padding-bottom: 7mm; border-bottom: 1px solid #e0e5ed }
+.invoice-document .doc-brand img { display: block; height: auto; max-height: 55mm; object-fit: contain; object-position: left center }
+.invoice-document .doc-brand img + .doc-business-name {
+  margin-top: var(--qr-small-gap, 1.8mm);
+  font-size: 1.18em;
+  letter-spacing: -.02em;
+}
+.invoice-document.doc-logo-above .doc-brand img + .doc-business-name { margin-top: 4.8mm }
+.invoice-document.doc-logo-right .doc-brand img { margin-left: auto; object-position: right center }
+.invoice-document.doc-logo-right .doc-head { direction: rtl }
+.invoice-document.doc-logo-right .doc-head > div { direction: ltr }
+.invoice-document.doc-logo-right .doc-head > :first-child { text-align: right; padding: 0 0 0 5mm }
+.invoice-document.doc-logo-right .doc-title-side { text-align: left }
+.invoice-document .doc-placeholder { color: #5e6c78; font-weight: 500 }
+.invoice-document .doc-business-name {
+  font-size: 1.54em;
+  font-weight: 700;
+  line-height: 1.17;
+  letter-spacing: -.04em;
+}
+.invoice-document .doc-title-side { text-align: right }
+.invoice-document .doc-title { color: var(--doc-accent); font-weight: 700; font-size: 2.7em; line-height: 1.14; letter-spacing: -.045em }
+.invoice-document .doc-number { color: #525f76; font-size: 1.12em; margin-top: 1.5mm; font-weight: 500 }
+.invoice-document .doc-status { color: var(--doc-accent); font-weight: 600; margin-top: 1.5mm }
+.invoice-document .doc-contact { color: #596578; line-height: 1.5 }
+.invoice-document .doc-head .doc-contact { margin-top: 3mm; font-size: .94em }
+.invoice-document .doc-parties { padding: 7mm 0 8mm }
+.invoice-document .doc-label {
+  font-size: .85em;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--doc-accent);
+  font-weight: 700;
+  margin-bottom: 1.5mm;
+  break-after: avoid;
+}
+.invoice-document .doc-customer { font-weight: 600; font-size: 1.15em; margin-bottom: .65mm; letter-spacing: -.015em }
+.invoice-document .doc-pairs th, .invoice-document .doc-pairs td { width: 50%; padding: 1mm 0 }
+.invoice-document .doc-pairs th { color: #596578 }
+.invoice-document .doc-pairs td { text-align: right; font-weight: 500; padding-left: 2mm }
+.invoice-document .doc-items thead { display: table-header-group }
+.invoice-document .doc-items th, .invoice-document .doc-items td { text-align: right; padding: 3.5mm 1mm }
+.invoice-document .doc-items th { font-weight: 600; font-size: .91em; background: var(--doc-tint); color: var(--doc-accent); padding: 3mm 1mm }
+.invoice-document .doc-items th:first-child { border-radius: 1.4mm 0 0 1.4mm }
+.invoice-document .doc-items th:last-child { border-radius: 0 1.4mm 1.4mm 0 }
+.invoice-document .doc-items :is(th, td):first-child { text-align: left; padding-left: 3mm }
+.invoice-document .doc-items :is(th, td):last-child { padding-right: 3mm; font-weight: 600 }
+.invoice-document .doc-items td { border-bottom: 1px solid #e5e9ef }
+.invoice-document .doc-items td span { color: #596578; font-size: .9em }
+.invoice-document .doc-item-name { font-weight: 600 }
+.invoice-document .doc-line-taxes { color: #596578; font-size: .87em; margin-top: .5mm }
+.invoice-document .doc-line-taxes span { display: inline-block; max-width: 100%; overflow-wrap: anywhere }
+.invoice-document .doc-totals .doc-tax th { width: 60% }
+.invoice-document .doc-totals .doc-tax td { width: 40% }
+.invoice-document .doc-line-discount { color: var(--doc-accent); font-size: .94em; font-weight: 600; margin-top: .5mm }
+.invoice-document .doc-description { font-size: .9em; line-height: 1.45; color: #687488; margin-top: 1mm }
+.invoice-document .doc-items .doc-open td { border-bottom: 0; padding-bottom: 0 }
+.invoice-document .doc-items .doc-continuation td { padding-top: 0 }
+.invoice-document .doc-continuation .doc-description { margin-top: 0 }
+.invoice-document .doc-totals { width: 47%; margin: 5mm 0 0 auto; break-inside: avoid }
+.invoice-document .doc-totals th { padding-left: 3mm }
+.invoice-document .doc-totals td { padding-right: 3mm }
+.invoice-document .doc-pairs .doc-grand > * {
+  color: var(--doc-accent);
+  font-size: 1.2em;
+  font-weight: 700;
+  border-top: 1px solid #dbe1eb;
+  padding-top: 3mm;
+}
+.invoice-document .doc-pairs .doc-grand th { width: 35% }
+.invoice-document .doc-pairs .doc-grand td { width: 65%; letter-spacing: -.02em }
+.invoice-document .doc-pairs tr:has(+ .doc-grand) > * { padding-bottom: 2.75mm }
+.invoice-document .doc-block { margin-top: 6mm; color: #505c70; orphans: 2; widows: 2 }
+.invoice-document .doc-payment > div + .doc-text { margin-top: 1mm }
+.invoice-document .doc-main { flex-grow: 1 }
+.invoice-document .doc-footer {
+  color: #697488;
+  margin-top: 9mm;
+  padding-top: 4mm;
+  border-top: 1px solid #e0e5ed;
+  text-align: center;
+  font-size: .84em;
+  line-height: 1.6;
+  break-inside: avoid;
+}
+.invoice-document .doc-warning { color: #8a4106; padding: 4mm 0 0 }
+.invoice-document.doc-classic { border-top: 2mm solid var(--doc-color) }
+.invoice-document.doc-classic .doc-head { border-bottom: 1.5px solid var(--doc-accent) }
+.invoice-document.doc-classic .doc-title { color: inherit; text-transform: uppercase; font-size: 1.85em; letter-spacing: .04em }
+.invoice-document.doc-classic .doc-label { color: #596578; letter-spacing: .12em }
+.invoice-document.doc-classic .doc-items th {
+  color: #192234;
+  background-color: #fff;
+  border-top: 1.5px solid var(--doc-accent);
+  border-bottom: 1.5px solid var(--doc-accent);
+  border-radius: 0;
+}
+.invoice-document.doc-classic .doc-grand > * { background: var(--doc-tint); border-top: 0; padding-bottom: 3mm }
+
+/* Swiss typography, an asymmetric header and a high-contrast item table. */
+.invoice-document.doc-swiss { color: #192b2a }
+.invoice-document.doc-swiss .doc-head { border-top: 1.5mm solid var(--doc-color); border-bottom: 1px solid #d9e2e0; padding-top: 7mm }
+.invoice-document.doc-swiss .doc-title { color: inherit; font-size: 2.85em; line-height: 1.05; letter-spacing: -.055em }
+.invoice-document.doc-swiss .doc-business-name { color: var(--doc-accent) }
+.invoice-document.doc-swiss .doc-number { color: var(--doc-accent); font-size: 1em; font-weight: 600; letter-spacing: .035em }
+.invoice-document.doc-swiss .doc-label { font-size: .88em; letter-spacing: .075em }
+.invoice-document.doc-swiss .doc-contact, .invoice-document.doc-swiss .doc-pairs th { color: #53615f }
+.invoice-document.doc-swiss .doc-items th { border-radius: 0; color: #fff; background-color: var(--doc-accent); font-size: .95em }
+.invoice-document.doc-swiss .doc-items td { border-color: #d9e2e0 }
+.invoice-document.doc-swiss .doc-totals { width: 49% }
+.invoice-document.doc-swiss .doc-pairs .doc-grand > * {
+  border-top: 1.5px solid var(--doc-color);
+  padding-block: 3.5mm;
+  color: var(--doc-accent);
+  background: var(--doc-tint);
+}
+.invoice-document.doc-swiss .doc-footer { text-align: left; border-color: var(--doc-accent) }
+.invoice-document .doc-pairs tr.doc-discount > * { color: var(--doc-accent); font-weight: 600 }
+
+/* Keep the same vertical budget for all QR invoices. The header accent fits
+   inside the upper margin, and short notes share the totals' otherwise empty half. */
+.doc-qr-tight {
+  --qr-leading: 1.2;
+  --qr-gap: 2mm;
+  --qr-row-pad: .95mm;
+  --qr-small-gap: .35mm;
+  --qr-total-pad: 1.35mm;
+}
+.invoice-document.doc-with-qr { padding-top: 11mm; border-top: 0; line-height: var(--qr-leading, 1.32) }
+.invoice-document.doc-with-qr .doc-head { padding-block: 4mm var(--qr-gap, 3mm) }
+.invoice-document.doc-with-qr:is(.doc-swiss, .doc-classic) .doc-head { border-top: 1.25mm solid var(--doc-color); padding-top: 2.75mm }
+.invoice-document.doc-with-qr .doc-contact { line-height: var(--qr-leading, 1.32) }
+.invoice-document.doc-with-qr .doc-person { font-size: .87em; font-weight: 400; color: #596578 }
+.invoice-document.doc-with-qr .doc-person::before { content: " · " }
+.invoice-document.doc-with-qr .doc-head .doc-contact { margin-top: var(--qr-gap, 2.5mm) }
+.invoice-document.doc-with-qr .doc-contact .doc-text, .invoice-document.doc-with-qr .doc-contact .doc-text + div { display: inline }
+.invoice-document.doc-with-qr .doc-contact .doc-text + div::before { content: ", " }
+.invoice-document.doc-with-qr .doc-parties { padding: var(--qr-gap, 3.5mm) 0 }
+.invoice-document.doc-with-qr .doc-label { margin-bottom: var(--qr-small-gap, 1mm) }
+.invoice-document.doc-with-qr .doc-items :is(th, td) { padding-block: var(--qr-row-pad, 1.6mm) }
+.invoice-document.doc-with-qr .doc-items .doc-open td { padding-bottom: 0 }
+.invoice-document.doc-with-qr .doc-items .doc-continuation td { padding-top: 0 }
+.invoice-document.doc-with-qr .doc-description { line-height: var(--qr-leading, 1.28); margin-top: var(--qr-small-gap, .7mm) }
+.invoice-document.doc-with-qr .doc-summary { display: table; table-layout: fixed; width: 100%; break-inside: avoid }
+.invoice-document.doc-with-qr .doc-support, .invoice-document.doc-with-qr .doc-amounts { display: table-cell; vertical-align: top; width: 50% }
+.invoice-document.doc-with-qr .doc-support { padding-right: 4mm }
+.invoice-document.doc-with-qr .doc-amounts .doc-totals { width: 100% }
+.invoice-document.doc-with-qr .doc-totals { margin-top: var(--qr-gap, 2.5mm) }
+.invoice-document.doc-with-qr .doc-pairs tr:not(.doc-grand) > * { padding-block: var(--qr-small-gap, .7mm) }
+.invoice-document.doc-with-qr .doc-pairs tr:has(+ .doc-grand) > * { padding-bottom: var(--qr-total-pad, 2mm) }
+.invoice-document.doc-with-qr .doc-pairs .doc-grand > * { padding-block: var(--qr-total-pad, 2mm) }
+.invoice-document.doc-with-qr .doc-block { margin-top: var(--qr-gap, 3mm); font-size: .9em }
+.invoice-document.doc-with-qr .doc-footer { margin-top: var(--qr-gap, 3mm); padding-top: 1.6mm; line-height: 1.3 }
+
+/* SIX payment part and receipt. Physical dimensions are independent of the invoice. */
+.invoice-document .qr-slip {
+  position: relative;
+  flex: none;
+  width: 210mm;
+  height: 113mm;
+  margin: 0 -15mm -15mm;
+  font: 10pt/1.12 Arial, 'Liberation Sans', Helvetica, sans-serif;
+  color: black;
+  background: white;
+  break-inside: avoid;
+}
+.invoice-document .qr-separate { position: absolute; top: 0; width: 100%; height: 8mm; line-height: 8mm; text-align: center; font-size: 8pt }
+/* Blank text nodes in a paged footnote otherwise create anonymous line boxes. */
+.invoice-document .qr-left, .invoice-document .qr-right, .invoice-document .qr-info, .invoice-document .qr-code { line-height: 0 }
+.invoice-document .qr-info > div, .invoice-document .qr-title, .invoice-document .qr-amount, .invoice-document .qr-accept { line-height: 1.12 }
+.invoice-document .qr-left, .invoice-document .qr-right { position: absolute; top: 8mm; height: 105mm; border-top: .5pt dashed black; padding: 5mm }
+.invoice-document .qr-left { left: 0; width: 62mm; font-size: 8pt }
+.invoice-document .qr-right { left: 62mm; width: 148mm; border-left: .5pt dashed black }
+.invoice-document .qr-title { font-size: 11pt; font-weight: bold; height: 7mm }
+.invoice-document .qr-label { font-size: 8pt; font-weight: bold; margin-bottom: .55mm }
+.invoice-document .qr-left .qr-label { font-size: 6pt }
+.invoice-document .qr-compact .qr-left .qr-info { font-size: 6.5pt }
+.invoice-document .qr-compact .qr-right { font-size: 8pt }
+.invoice-document .qr-compact .qr-right .qr-label { font-size: 6pt }
+.invoice-document .qr-info > div + .qr-label { margin-top: 2mm }
+.invoice-document .qr-right .qr-info { position: absolute; left: 56mm; top: 5mm; width: 86mm }
+/* SIX IG QR-bill 3.5.4 and 3.6.2. An unspecified payer needs a write-in
+   field on both halves, with 0.75 pt corner marks and no enclosing line. */
+.invoice-document .qr-payer-field { position: relative; width: 65mm; height: 25mm; margin-top: 1mm }
+.invoice-document .qr-left .qr-payer-field { width: 52mm; height: 20mm }
+.invoice-document .qr-open .qr-info { font-size: 7pt }
+.invoice-document .qr-compact .qr-open .qr-info { font-size: 6pt }
+.invoice-document .qr-open .qr-info > div { line-height: 1.04 }
+.invoice-document .qr-open .qr-info .qr-label { margin-bottom: .25mm }
+.invoice-document .qr-open .qr-info > div + .qr-label { margin-top: 1mm }
+.invoice-document .qr-payer-field i { position: absolute; width: 3mm; height: 2mm; border: 0 solid black }
+.invoice-document .qr-payer-field i:nth-child(1) { left: 0; top: 0; border-width: .75pt 0 0 .75pt }
+.invoice-document .qr-payer-field i:nth-child(2) { right: 0; top: 0; border-width: .75pt .75pt 0 0 }
+.invoice-document .qr-payer-field i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 .75pt .75pt }
+.invoice-document .qr-payer-field i:nth-child(4) { right: 0; bottom: 0; border-width: 0 .75pt .75pt 0 }
+.invoice-document .qr-amount { position: absolute; top: 68mm; left: 5mm; display: table }
+.invoice-document .qr-amount > div { display: table-cell; padding-right: 3mm; white-space: nowrap }
+.invoice-document .qr-amount .qr-label { margin-bottom: 1mm }
+.invoice-document .qr-accept { position: absolute; right: 5mm; top: 82mm }
+.invoice-document .qr-code, .invoice-document .qr-code img { display: block; width: 46mm; height: 46mm }
+.invoice-document .qr-code { position: absolute; left: 5mm; top: 17mm }
+.invoice-document .qr-cross { position: absolute; left: 19.5mm; top: 19.5mm; width: 7mm; height: 7mm; background: black; border: .5mm solid white }
+.invoice-document .qr-cross::before, .invoice-document .qr-cross::after { content: ''; position: absolute; background: white }
+.invoice-document .qr-cross::before { left: 1mm; top: 2.4mm; width: 4mm; height: 1.2mm }
+.invoice-document .qr-cross::after { top: 1mm; left: 2.4mm; height: 4mm; width: 1.2mm }
+
+@media print {
+  .invoice-document, .invoice-document.doc-letter { display: block; width: auto; min-height: 0; padding: 0 }
+  .invoice-document.doc-classic:not(.doc-with-qr) { padding-top: 6mm }
+  .invoice-document.doc-with-qr { padding-top: 0 }
+  /* Move the closing information with the slip when a page break is necessary.
+     Long paragraphs remain breakable and the 105 mm slip always stays intact. */
+  .invoice-document.doc-with-qr :is(.doc-summary, .doc-totals, .doc-block, .doc-footer) { break-after: avoid }
+  .invoice-document .qr-slip { float: footnote; footnote-policy: block; margin: 0 }
+  .invoice-document .qr-slip::footnote-call, .invoice-document .qr-slip::footnote-marker { content: none }
+}

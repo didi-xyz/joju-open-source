@@ -1,0 +1,51 @@
+.reminder-tool{max-width:970px;margin:clamp(14px,4vh,48px) auto clamp(28px,6vh,72px);color:var(--ink)}
+.reminder-tool [hidden]{display:none}
+.reminder-tool h1{font:600 clamp(32px,4.2vw,54px)/1.08 var(--serif);letter-spacing:-.04em;color:var(--dark);text-wrap:balance}
+.reminder-tool h1 span{color:#ed643d}
+.reminder-lead,.reminder-next p{color:var(--secondary);line-height:1.55;max-width:77ch}
+.reminder-lead{font-size:clamp(15px,1.4vw,17px);margin:12px 0 25px}
+.reminder-sheet{display:grid;grid-template-columns:2fr 3fr;border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
+.reminder-fields,.reminder-preview{min-width:0;padding:clamp(22px,3vw,36px);display:flex;flex-direction:column;gap:18px}
+.reminder-fields{background:var(--tint)}
+.reminder-fields fieldset{min-width:0;display:grid;gap:6px;margin:0;padding:0;border:0}
+.reminder-fields legend{font-size:14px;font-weight:600;margin-bottom:8px}
+.reminder-fields fieldset label{display:flex;gap:10px;align-items:center;min-height:42px;padding:8px 12px;border:1px solid transparent;border-radius:9px;cursor:pointer}
+.reminder-fields fieldset label:hover{border-color:var(--stroke)}
+.reminder-fields fieldset label:has(:checked){color:var(--blue);background:var(--surface);border-color:var(--blue);font-weight:600}
+.reminder-fields input[type=radio]{accent-color:var(--blue);height:17px;width:17px;flex-shrink:0}
+.reminder-fields .field{min-width:0}
+.reminder-fields .field :is(input,select){font-size:16px;min-width:0;width:100%;min-height:44px}
+.reminder-balance{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.reminder-balance .field select{min-width:86px}
+#reminder-error{color:var(--negative);margin-top:-10px;font-size:13px}
+.reminder-privacy{display:flex;align-items:flex-start;gap:7px;font-size:13px;line-height:1.5;color:var(--secondary)}
+.reminder-privacy svg,.reminder-next svg{flex-shrink:0;margin-top:2px}
+.reminder-preview{grid-column-end:-1}
+.reminder-sheet:has(.reminder-fields[hidden]){grid-template-columns:1fr}
+#reminder-status,#reminder-feedback,.reminder-next a{font-weight:600;font-size:14px;color:var(--blue)}
+#reminder-letters{flex:1}
+#reminder-letters article{overflow-wrap:anywhere}
+#reminder-letters article+article{margin-top:18px}
+#reminder-letters article[hidden]+article{margin-top:0}
+#reminder-letters h2,.reminder-next h2{font-size:18px;line-height:1.4;letter-spacing:-.015em}
+#reminder-letters p{white-space:pre-line;font-size:15px;line-height:1.6;color:var(--secondary);border-top:1px solid var(--line);margin-top:15px;padding-top:15px}
+.reminder-actions{display:flex;gap:10px;flex-wrap:wrap}
+.reminder-actions .btn{min-height:46px;font-size:14px}
+#reminder-mail[aria-disabled=true]{opacity:.55;cursor:default}
+#reminder-feedback{min-height:20px;margin-top:-9px}
+.reminder-next{margin-top:28px}
+.reminder-next p{margin:6px 0}
+.reminder-next a{display:inline-flex;gap:7px;align-items:center;min-height:44px}
+.reminder-next a:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:760px){
+  .reminder-tool{max-width:520px}
+  .reminder-sheet{grid-template-columns:minmax(0,1fr)}
+  .reminder-fields,.reminder-preview{padding:20px;gap:14px}
+  .reminder-fields fieldset{gap:0}
+  .reminder-actions .btn{flex:auto;white-space:normal;text-align:center}
+}
+@media print{
+  .site-header,.site-footer,.reminder-fields,.reminder-actions,.reminder-next,
+  .reminder-tool h1,.reminder-lead,#reminder-status,#reminder-feedback{display:none}
+  .reminder-sheet{display:block;border:none}
+}

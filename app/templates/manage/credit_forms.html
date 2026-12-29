@@ -1,0 +1,102 @@
+<template x-if="dialog === 'credit'">
+  <form @submit.prevent="form.save()">
+    {{ ui.dialogHead(tr('Create credit note','Gutschrift erstellen','Créer un avoir','Crea nota di credito')) }}
+    <div class="mg-stack mg-pad">
+      <div>
+        <strong x-text="record.number + ' · ' + record.customer.name"></strong>
+        <p class="mg-caption" x-show="Number(record.totals.reminder_fees)">
+          {{ tr('Reminder fees stay on the invoice.', 'Mahngebühren bleiben bestehen.',
+                'Les frais de rappel restent dus.', 'Le spese di sollecito restano invariate.') }}
+        </p>
+      </div>
+      <template x-if="!form.preview">
+        <div class="mg-stack">
+          <label class="mg-field">
+            <span>{{ tr('Credit amount', 'Gutschrift', 'Montant de l’avoir', 'Importo del credito') }}</span>
+            <select x-model="form.mode">
+              <option value="full">{{ tr('Full remaining amount','Gesamter Restbetrag','Total restant','Intero importo residuo') }}</option>
+              <option value="partial">{{ tr('Choose items and amounts','Positionen und Beträge wählen','Choisir les lignes et montants','Scegli voci e importi') }}</option>
+            </select>
+          </label>
+          <template x-if="form.mode === 'partial'">
+            <div class="mg-stack compact">
+              <p class="mg-caption">{{ tr('Enter amounts including tax. Leave other items blank.',
+                'Beträge inklusive Steuern eingeben. Andere Positionen leer lassen.',
+                'Saisissez les montants TTC. Laissez les autres lignes vides.',
+                'Inserisci gli importi imposte incluse. Lascia vuote le altre voci.') }}</p>
+              <template x-for="line in form.lines" :key="line.position">
+                <label class="mg-field">
+                  <span x-text="line.position + '. ' + line.name + ' · ' + formatMoney(line.amount, record.currency)"></span>
+                  <input type="text" inputmode="decimal" x-model="line.value" maxlength="19" placeholder="0">
+                </label>
+              </template>
+            </div>
+          </template>
+          {{ ui.field(tr('Reason','Grund','Motif','Motivo'), 'reason', 'textarea', 500, 'required') }}
+          {{ ui.field(tr('Credit date','Datum der Gutschrift','Date de l’avoir','Data della nota'), 'date', 'date', none, 'required :min="record.issue_date" :max="today"') }}
+        </div>
+      </template>
+      <template x-if="form.preview">
+        <div class="mg-stack compact">
+          <div class="mg-between">
+            <strong x-text="form.preview.number"></strong>
+            <span x-text="formatDate(form.preview.date)"></span>
+          </div>
+          <p x-text="form.preview.reason"></p>
+          <dl class="mg-data">
+            <template x-for="line in form.preview.lines" :key="line.position">
+              <div><dt x-text="line.position + '. ' + line.name"></dt><dd x-text="formatMoney(line.amount, record.currency)"></dd></div>
+            </template>
+            <div><dt>{{ tr('Included tax','Enthaltene Steuer','Taxes incluses','Imposte incluse') }}</dt><dd x-text="formatMoney(form.preview.tax, record.currency)"></dd></div>
+            <div class="mg-balance"><dt>{{ tr('Total credit','Total Gutschrift','Total de l’avoir','Totale credito') }}</dt>
+              <dd x-text="formatMoney(form.preview.amount, record.currency)"></dd></div>
+            <div><dt>{{ tr('New balance','Neu offen','Nouveau solde','Nuovo saldo') }}</dt><dd x-text="formatMoney(form.preview.balance, record.currency)"></dd></div>
+            <div x-show="Number(form.preview.refundable) > 0">
+              <dt>{{ tr('Refund due','Rückzahlung offen','À rembourser','Da rimborsare') }}</dt>
+              <dd x-text="formatMoney(form.preview.refundable, record.currency)"></dd>
+            </div>
+          </dl>
+          <p class="mg-caption">{{ tr('Issued credits are final. No money moves automatically.',
+            'Die Gutschrift ist endgültig. Es wird kein Geld überwiesen.',
+            'Un avoir émis est définitif. Aucun virement automatique.',
+            'La nota emessa è definitiva. Nessun trasferimento automatico.') }}</p>
+          <button type="button" class="mg-link" :disabled="busy" @click="form.preview = null; dialogError = ''">
+            {{ tr('Edit','Bearbeiten','Modifier','Modifica') }}
+          </button>
+        </div>
+      </template>
+    </div>
+    <p role="alert" x-show="dialogError" x-text="dialogError" class="mg-notice bad"></p>
+    <footer class="mg-actions mg-bar">
+      <button type="button" class="mg-btn" @click="closeDialog()" :disabled="busy">{{ tr('Cancel','Abbrechen') }}</button>
+      <button type="submit" class="mg-btn primary" :disabled="busy">
+        <span x-show="!form.preview">{{ tr('Review credit','Gutschrift prüfen','Vérifier l’avoir','Verifica credito') }}</span>
+        <span x-show="form.preview">{{ tr('Issue credit note','Gutschrift ausstellen','Émettre l’avoir','Emetti nota di credito') }}</span>
+      </button>
+    </footer>
+  </form>
+</template>
+<template x-if="dialog === 'refund'">
+  <form @submit.prevent="form.save()">
+    {{ ui.dialogHead(tr('Record refund','Rückzahlung erfassen','Enregistrer un remboursement','Registra rimborso')) }}
+    <div class="mg-form mg-pad">
+      <p class="wide">
+        <strong x-text="record.number + ' · ' + formatMoney(record.totals.refundable, record.currency)"></strong>
+      </p>
+      <p class="wide mg-caption">{{ tr('Only record money already returned to the customer. Joju does not send funds.',
+        'Erfasse nur bereits erfolgte Rückzahlungen. Joju überweist kein Geld.',
+        'Enregistrez uniquement un remboursement déjà effectué. Joju ne vire aucun fonds.',
+        'Registra solo importi già restituiti al cliente. Joju non trasferisce denaro.') }}</p>
+      {{ ui.field(tr('Amount','Betrag'), 'amount', max=19, extra='inputmode="decimal" required') }}
+      {{ ui.field(tr('Refund date','Rückzahlungsdatum','Date du remboursement','Data del rimborso'), 'date', 'date', none, 'required :min="record.issue_date" :max="today"') }}
+      <label class="mg-field">
+        <span>{{ tr('Payment method', 'Zahlungsart') }}</span>
+        <select x-model="form.method" required>
+          <template x-for="(label,key) in methods" :key="key"><option :value="key" x-text="label"></option></template>
+        </select>
+      </label>
+      {{ ui.field(tr('Reference','Referenz'), 'reference', max=240, extra='required') }}
+    </div>
+    {{ ui.dialogEnd(tr('Record refund','Rückzahlung erfassen','Enregistrer un remboursement','Registra rimborso')) }}
+  </form>
+</template>

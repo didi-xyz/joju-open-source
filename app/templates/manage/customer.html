@@ -1,0 +1,101 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'customer' %}
+{% block title %}{{ tr('Customer details', 'Kundendetails') }}{% endblock %}
+{% block topbar %}
+  <a href="/customers{{ '?filing=archived' if not customer_active else '' }}" class="mg-link mg-detail-back">{{ icon('arrow-left',16) }} {{ tr('All customers', 'Alle Kunden') if customer_active else tr('Archive','Archiv','Archives','Archivio') }}</a>
+{% endblock %}
+{% block body %}
+  <template x-if="record">
+    <div class="mg-stack">
+      <div class="mg-between">
+        <div class="mg-line">
+          {{ ui.avatar('record.name', 'large') }}
+          <div>
+            <h1 x-text="record.name"></h1><p class="mg-muted" x-text="record.contact"></p>
+          </div>
+          {% if role != 'viewer' and customer_active %}
+            {% set edit = tr('Edit customer', 'Kunde bearbeiten') %}
+            <button class="mg-btn icon" title="{{ edit }}" aria-label="{{ edit }}" @click="openDialog('edit', record)">{{ icon('pencil') }}</button>
+          {% elif not customer_active %}
+            <span class="mg-caption">{{ tr('Archived','Archiviert','Archivé','Archiviato') }}</span>
+            {% if role != 'viewer' %}{{ ui.restoreButton('record') }}{% endif %}
+          {% endif %}
+        </div>
+        {% if customer_active and role != 'viewer' and (can('invoices') or can('quotes')) %}
+          <div class="mg-actions mg-customer-actions">
+            {% if can('invoices') %}
+              <a class="mg-btn primary" href="/invoices/new?customer_id={{ customer_id }}&amp;workspace={{ session.organization_id }}">{{ icon('plus') }} {{ tr('New invoice','Neue Rechnung','Nouvelle facture','Nuova fattura') }}</a>
+            {% endif %}
+            {% if can('quotes') %}
+              <a class="mg-btn{% if not can('invoices') %} primary{% endif %}" href="/quotes/new?customer_id={{ customer_id }}&amp;workspace={{ session.organization_id }}">{{ icon('plus') }} {{ tr('New quote','Neues Angebot','Nouveau devis','Nuovo preventivo') }}</a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+      <section class="mg-card mg-pad mg-contact">
+        <div>
+          <h3>{{ tr('Contact details', 'Kontaktdaten') }}</h3>
+          <p x-text="record.email || '–'"></p>
+          <p x-text="record.phone"></p>
+        </div>
+        <div>
+          <h3>{{ tr('Billing address', 'Rechnungsadresse') }}</h3>
+          <p class="mg-multiline" x-text="record.address"></p>
+          <p x-text="[record.postal_code, record.city, record.country].filter(Boolean).join(' ') || '–'"></p>
+        </div>
+        <div>
+          <h3>{{ tr('Invoice defaults', 'Rechnungsvorgaben') }}</h3>
+          <p x-text="record.currency + ' · ' + terms(record.terms)"></p>
+          <p x-text="record.tax_id"></p>
+        </div>
+      </section>
+      {% if can('invoices') %}
+      {{ ui.metrics(customer=true) }}
+      {% include 'manage/customer_statement.html' %}
+      {% endif %}
+      {% if can('invoices') or can('quotes') %}
+      <section class="mg-card" x-ref="list">
+        {% if can('invoices') and can('quotes') %}
+          <div class="mg-folders" role="group" aria-label="{{ tr('Documents','Dokumente','Documents','Documenti') }}">
+            <button type="button" :aria-pressed="customerKind === 'invoice'" @click="showCustomerList('invoice')">
+              {{ tr('Invoices','Rechnungen') }} <span x-text="documents.length"></span>
+            </button>
+            <button type="button" :aria-pressed="customerKind === 'quote'" @click="showCustomerList('quote')">
+              {{ tr('Quotes','Angebote') }} <span x-text="quotes.length"></span>
+            </button>
+          </div>
+        {% endif %}
+        <header class="mg-between mg-bar">
+          <div class="mg-line">
+            <h2 x-show="customerKind === 'invoice'">{{ tr('Invoice history', 'Rechnungsverlauf') }}</h2>
+            <h2 x-show="customerKind === 'quote'">{{ tr('Quote history','Angebotsverlauf','Historique des devis','Storico preventivi') }}</h2>
+            <button class="mg-btn" x-show="status" @click="showCustomerList('invoice')">
+              <span x-text="status === 'outstanding' ? tr('Outstanding','Offen') : status === 'received' ? tr('Received','Erhalten') : statuses[status]"></span>
+              <span x-text="currency"></span> {{ icon('x',14) }}
+            </button>
+          </div>
+          <div x-show="customerKind === 'invoice'">{{ ui.search(tr('Search invoices', 'Rechnungen suchen')) }}</div>
+          <div x-show="customerKind === 'quote'">{{ ui.search(tr('Search quotes','Angebote suchen')) }}</div>
+        </header>
+        {% if can('invoices') %}
+          <template x-if="customerKind === 'invoice'">{{ ui.invoiceTable(customer=true) }}</template>
+          {{ ui.empty('file-text', tr('No invoices yet', 'Noch keine Rechnungen'), condition="customerKind === 'invoice' && !filtered.length") }}
+        {% endif %}
+        {% if can('quotes') %}
+          <template x-if="customerKind === 'quote'">{{ ui.invoiceTable(quotes=true, customer=true) }}</template>
+          {{ ui.empty('file-text', tr('No quotes yet','Noch keine Angebote','Aucun devis pour le moment','Ancora nessun preventivo'), condition="customerKind === 'quote' && !filtered.length") }}
+        {% endif %}
+        {{ ui.pagination() }}
+      </section>
+      {% endif %}
+      {% if can('payments') %}
+      <section class="mg-card">
+        <header class="mg-bar"><h2>{{ tr('Payment history', 'Zahlungsverlauf') }}</h2></header>
+        {{ ui.paymentTable('payments', customer=true) }}
+        {{ ui.empty('wallet', tr('No payments yet', 'Noch keine Zahlungen'), condition='!payments.length', filter=false) }}
+      </section>
+      {% endif %}
+    </div>
+  </template>
+{% endblock %}
+{% block dialog %}{{ ui.editDialog() }}{% endblock %}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>joju</title>
+  <rect width="100" height="100" rx="24" fill="#06463f"/>
+  <path fill="white" d="M63 41h17v9c0 21-12 34-32 34-14 0-25-7-30-19l15-8c3 8 7 11 15 11 10 0 15-6 15-18Z"/>
+  <g fill="#ff6544"><circle cx="28.5" cy="26" r="9.5"/><circle cx="71.5" cy="26" r="9.5"/></g>
+</svg>

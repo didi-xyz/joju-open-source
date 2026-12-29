@@ -1,0 +1,32 @@
+.access{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:22px;background:var(--ivory)}
+.auth-wrap{width:min(100%,462px);padding:34px 40px 36px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 45px #25423909;border-radius:19px}
+.auth-wrap .wordmark img{width:88px}
+.locale{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.locale select{border:none;font-size:12px;box-shadow:none;padding-inline:0;color:var(--muted);width:auto}
+.auth-body{margin-top:36px}
+h1{font-size:33px;letter-spacing:-1.2px}
+.auth-body p{color:var(--muted);margin-top:7px}
+.auth-body p.auth-error{color:var(--negative);font-size:13px;margin-top:18px}
+.auth-body p.auth-success{color:var(--blue);font-size:14px;margin-top:18px}
+.forgot-link{justify-self:end;font-size:13px;font-weight:600;color:var(--blue);padding:6px 0;margin:-10px 0}
+.forgot-link:hover{text-decoration:underline;text-underline-offset:4px}
+form{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;margin-top:25px}
+.field,.btn{font-size:14px}
+.auth-body .field :is(input,select),.btn{height:44px}
+.primary{margin-top:6px}
+.demo{margin-top:12px}
+.auth-providers{display:grid;gap:9px;margin:21px 0 17px}
+.auth-providers a{width:100%;text-decoration:none}
+.auth-divider{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.auth-divider::before,.auth-divider::after{content:"";height:1px;background:var(--line);flex:1}
+.auth-divider+form{margin-top:16px}
+.auth-body .verify-code input{font-size:23px;text-align:center;letter-spacing:.22em;font-variant-numeric:tabular-nums}
+.auth-body .address{overflow-wrap:anywhere;font-weight:600;color:var(--ink)}
+.auth-body .resend-code{margin:10px 0 0}
+.resend-code button{color:var(--blue);background:none;border:none;font-weight:600;min-height:42px}
+.auth-body .auth-note{font-size:13px;line-height:1.55}
+.auth-wrap{min-width:0}
+.auth-body .alternate,.auth-body .auth-privacy{text-align:center;margin-top:23px;font-size:13px}
+.alternate a,.auth-privacy a,.free-link{color:var(--blue);font-weight:600}
+.free-link{display:block;font-size:13px;text-align:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+@media(max-width:520px){.access{display:block;padding:0;background:var(--surface)}.auth-wrap{padding:24px;border-radius:0;box-shadow:none;border:none;margin:auto}.auth-body{margin-top:42px}.auth-body .field :is(input,select){font-size:16px}}

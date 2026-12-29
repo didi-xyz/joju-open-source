@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% import 'manage/common.html' as ui with context %}
+{% set share_rows = role != 'viewer' and (manage_area == 'invoices' or (manage_area == 'customer' and (can('invoices') or can('quotes')))) %}
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='manage.css') }}">
+  {% if share_rows %}<link rel="stylesheet" href="{{ url_for('static', filename='document-mail.css') }}">{% endif %}
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  <script src="{{ url_for('static', filename='manage.js') }}"></script>
+  {% if share_rows %}<script src="{{ url_for('static', filename='document-mail.js') }}"></script>{% endif %}
+{% endblock %}
+{% block content %}
+  {% set options = dict(area=manage_area, id=customer_id|default(invoice_id|default(none)),
+      kind=kind|default('invoice'), role=role, invoices=can('invoices'), quotes=can('quotes'), payments=can('payments'), country=profile.country, terms=profile.terms,
+      currency=profile.currency, name=profile.name, logo=profile.logo, language=lang, mail=mail_connected|default(false)) %}
+  <div class="mg" x-data='management({{ options|tojson }})' x-cloak>
+    <div class="mg-notice bad" x-show="error" x-ref="error" role="alert" x-text="error"></div>
+    <p class="mg-empty mg-muted" x-show="loading" role="status">{{ tr('Loading…', 'Wird geladen…') }}</p>
+    <div class="mg-stack" x-show="!loading">
+      {% block body %}{% endblock %}
+    </div>
+    {% if role != 'viewer' %}
+      <dialog class="mg-dialog" x-ref="dialog" aria-labelledby="dialog-label"
+              @cancel="if (busy || lockDialog) $event.preventDefault()" @close="dialog = ''"
+              @click.self="if (!busy && !lockDialog) closeDialog()">
+        {% if mail_connected and (share_rows or manage_area=='detail') %}{% include 'manage/send_email.html' %}{% endif %}
+        {% if share_rows %}
+          <div x-data="{ get record() { return this.form.document } }">
+            {% include 'manage/document_mail.html' %}
+          </div>
+        {% endif %}
+        {% if manage_area in ('invoices', 'detail') %}{% include 'manage/filing.html' %}{% endif %}
+        {% block dialog %}{% endblock %}
+      </dialog>
+    {% endif %}
+  </div>
+{% endblock %}

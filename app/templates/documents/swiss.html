@@ -1,0 +1,53 @@
+{% macro qr_address(person, receipt) %}
+  <div>{{ person.name }}</div>
+  {% if person.street and not (receipt and (swiss.compact or not swiss.debtor)) %}<div>{{ person.street }} {{ person.house_num }}</div>{% endif %}
+  <div>{{ person.country ~ '-' if person.country != 'CH' }}{{ person.pcode }} {{ person.city }}</div>
+{% endmacro %}
+{% macro qr_details(receipt=False) %}
+  <div class="qr-info">
+    <div class="qr-label">{{ swiss.label('Account / Payable to') }}</div>
+    <div>{{ swiss.iban }}</div>
+    {{ qr_address(swiss.creditor, receipt) }}
+    {% if swiss.reference %}
+      <div class="qr-label">{{ swiss.label('Reference') }}</div>
+      <div>{{ swiss.reference }}</div>
+    {% endif %}
+    {% if not receipt %}
+      <div class="qr-label">{{ swiss.label('Additional information') }}</div>
+      <div>{{ swiss.message }}</div>
+    {% endif %}
+    {% if swiss.debtor %}
+      <div class="qr-label">{{ swiss.label('Payable by') }}</div>
+      {{ qr_address(swiss.debtor, receipt) }}
+    {% else %}
+      <div class="qr-label">{{ swiss.label('Payable by (name/address)') }}</div>
+      <div class="qr-payer-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    {% endif %}
+  </div>
+{% endmacro %}
+{% macro qr_amount() %}
+  <div class="qr-amount">
+    <div><div class="qr-label">{{ swiss.label('Currency') }}</div>{{ swiss.currency }}</div>
+    <div><div class="qr-label">{{ swiss.label('Amount') }}</div>{{ swiss.amount }}</div>
+  </div>
+{% endmacro %}
+<div class="qr-slip{{ ' qr-compact' if swiss.compact }}">
+  <div class="qr-separate">
+    {% if swiss.demo_notice %}<strong>{{ swiss.demo_notice }}</strong>{% else %}{{ swiss.label('Separate before paying in') }}{% endif %}
+  </div>
+  <div class="qr-left{{ ' qr-open' if not swiss.debtor }}">
+    <div class="qr-title">{{ swiss.label('Receipt') }}</div>
+    {{ qr_details(True) }}
+    {{ qr_amount() }}
+    <div class="qr-label qr-accept">{{ swiss.label('Acceptance point') }}</div>
+  </div>
+  <div class="qr-right">
+    <div class="qr-title">{{ swiss.label('Payment part') }}</div>
+    <div class="qr-code">
+      <img alt="Swiss QR Code" src="{{ swiss.image }}">
+      <div class="qr-cross"></div>
+    </div>
+    {{ qr_amount() }}
+    {{ qr_details() }}
+  </div>
+</div>

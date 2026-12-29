@@ -1,0 +1,64 @@
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff2)}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-500.woff2)}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff2)}
+@font-face{font-family:Inter;font-weight:700 900;font-display:swap;src:url(fonts/inter-700.woff2)}
+@font-face{font-family:"Source Serif";font-weight:600 750;font-display:swap;src:url(fonts/source-serif-600.woff2)}
+:root{--ink:#162f32;--green:#086353;--muted:#516965;--line:#d8e4de;color:var(--ink);background:#f5f7f4;font:15px/1.5 Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ul,dl,dd,form{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,a,summary{cursor:pointer}
+a{color:var(--green)}
+:focus-visible{outline:3px solid #408b83;outline-offset:3px}
+.owner-bar{background:white;border-bottom:1px solid var(--line)}
+.owner-bar nav,.admin-content,.owner-foot{max-width:1160px;width:calc(100% - 32px);margin:auto}
+.owner-bar nav,.owner-mark,.owner-nav{display:flex;align-items:center;gap:16px}
+.owner-bar nav{min-height:74px;justify-content:space-between;flex-wrap:wrap;padding:13px 0}
+.owner-mark .wordmark{display:flex}
+.owner-mark span{padding:4px 10px;color:var(--green);background:#eef5f0;border-radius:6px;font-size:12px;font-weight:600}
+.owner-nav a,.owner-home,.owner-nav button,.owner-link{font-size:14px;font-weight:600;text-decoration:none;border:none;background:none;color:var(--green);padding:10px 2px}
+.owner-nav a[aria-current]{border-bottom:2px solid currentColor}
+.owner-nav{flex-wrap:wrap}
+.owner-contacts{margin:24px auto;max-width:700px;overflow-wrap:anywhere}
+.owner-contacts .owner-item{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-block:16px;border-bottom:1px solid var(--line)}
+.owner-contacts .owner-item form{margin:0}
+.owner-contacts .owner-item button{background:none;color:var(--green);font-size:14px;border:1px solid var(--line);border-radius:8px;padding:10px}
+.owner-contacts input[type=checkbox]{flex:none;width:18px;height:18px}
+.owner-contacts .consent{display:flex;align-items:center;gap:10px}
+.owner-nav button{padding:9px 14px;border:1px solid var(--line);border-radius:10px}
+.owner-home:hover,.owner-link:hover,.owner-nav a:hover{text-decoration:underline}
+.owner-nav button:hover{background:#edf6f1}
+.admin-content{margin-block:clamp(24px,4vw,52px)}
+.owner-foot{border-top:1px solid var(--line);padding:18px 0 32px;font-size:12px;color:var(--muted)}
+.owner-notice{padding:14px 18px;margin:0 auto 18px;background:#e0f5e9;color:var(--green);border-radius:12px;max-width:720px}
+.owner-alert{background:#fbeae9;color:#882937}
+.owner-card{max-width:465px;margin:clamp(20px,8vh,84px) auto;background:white;padding:clamp(22px,4vw,40px);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 40px #2d584709}
+.owner-kicker{display:flex;align-items:center;gap:7px;color:var(--green);font-size:13px;font-weight:600;margin-bottom:12px}
+.owner-kicker span{height:8px;width:8px;border-radius:50%;background:#14966b}
+.owner-card h1{font:600 clamp(28px,4vw,35px)/1.18 "Source Serif",Georgia,serif;letter-spacing:-.035em}
+@media(max-width:375px){.owner-contacts h1{font-size:24px}}
+.owner-card h2{font-size:16px;line-height:1.4}
+.owner-card p{color:var(--muted);margin-top:10px;font-size:14px}
+.owner-card .owner-alert{color:#882937}
+.owner-card form{display:grid;gap:17px;margin-top:24px;min-width:0}
+.owner-card label{display:grid;font-size:14px;font-weight:600;gap:6px;min-width:0}
+.owner-card input{height:46px;padding:8px 11px;font-size:16px;font-weight:400;min-width:0;width:100%;border-radius:9px;border:1px solid #b8cec6}
+.owner-card small{color:var(--muted);font-size:12px;font-weight:400}
+.owner-code{font-variant-numeric:tabular-nums;letter-spacing:.18em}
+.owner-cta{display:flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:var(--green);color:white;font-size:14px;font-weight:600;text-decoration:none;padding:12px;min-height:46px;text-align:center}
+.owner-cta:hover{background:#034d40}
+.owner-link{display:block;text-align:center;margin-top:16px}
+.owner-card details{font-size:13px;margin-top:22px}
+.owner-card summary{color:var(--green);font-weight:600}
+.owner-enroll{max-width:800px}
+.owner-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:24px}
+.owner-pair form{margin:0;align-content:start}
+.owner-qr{display:block;max-width:100%;height:auto;margin:10px auto}
+.owner-key{display:block;overflow-wrap:anywhere;margin-top:8px;font-size:15px}
+.owner-recovery{max-width:675px}
+.owner-codes{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding:19px 12px;border-radius:12px;background:#f4f8f6;margin:22px 0;text-align:center}
+.owner-codes code{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:680px){.owner-mark{gap:9px}.owner-mark img{width:64px}.owner-mark span{padding:3px 8px}.owner-card{margin-top:22px}.owner-pair,.owner-codes{grid-template-columns:minmax(0,1fr)}.owner-pair{gap:24px}.owner-nav{flex:1;justify-content:flex-end;gap:14px}}
+@media(max-width:460px){.owner-nav{flex-basis:100%;justify-content:space-between}.owner-bar nav{gap:6px}.owner-codes code{font-size:clamp(11px,3.4vw,14px)}.owner-foot{text-align:center}}
+@media(max-width:560px){.owner-nav{flex-basis:100%;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}.owner-nav :is(a,button){font-size:13px}.owner-nav button{padding:7px}}
+@media(max-width:560px){.owner-bar nav{position:relative;gap:8px}.owner-nav form{position:absolute;right:0;top:9px}}

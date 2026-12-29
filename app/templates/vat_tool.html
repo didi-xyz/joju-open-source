@@ -1,0 +1,79 @@
+{% set vat = tr('VAT', 'MWST', 'TVA', 'IVA') %}
+{% set net = tr('Net amount', 'Nettobetrag', 'Montant HT', 'Importo netto') %}
+{% set gross = tr('Gross amount', 'Bruttobetrag', 'Montant TTC', 'Importo lordo') %}
+{% set sep = ',' if lang == 'fr' else '.' %}
+<section class="vat-tool" aria-labelledby="vat-title">
+  <h1 id="vat-title">{{ tr('Swiss VAT calculator', 'MWST-Rechner Schweiz', 'Calculateur de TVA suisse', 'Calcolatore IVA svizzera') }}</h1>
+  <p class="vat-lead">{{ tr(
+    'Add VAT to a price or find out how much VAT is included in a receipt.',
+    'Berechne den Preis mit MWST oder den MWST-Anteil auf einem Beleg.',
+    'Ajoutez la TVA à un prix ou retrouvez la part de TVA sur un ticket de caisse.',
+    'Aggiungi l’IVA a un prezzo o calcola l’IVA inclusa in uno scontrino.'
+  ) }}</p>
+
+  <div class="vat-card">
+    <div class="vat-controls">
+      <fieldset class="vat-modes">
+        <legend>{{ tr('Your amount', 'Dein Betrag', 'Votre montant', 'Il tuo importo') }}</legend>
+        <div>
+          <label><input type="radio" name="vat-mode" value="net" checked><span>{{ tr('Excl. VAT', 'Ohne MWST', 'Hors TVA', 'IVA esclusa') }}</span></label>
+          <label><input type="radio" name="vat-mode" value="gross"><span>{{ tr('Incl. VAT', 'Inkl. MWST', 'TVA comprise', 'IVA inclusa') }}</span></label>
+        </div>
+      </fieldset>
+      <label class="vat-entry">
+        <span>CHF</span>
+        <input id="vat-amount" type="text" inputmode="decimal" maxlength="30" autocomplete="off" spellcheck="false"
+               aria-label="{{ tr('Amount in CHF','Betrag in CHF','Montant en CHF','Importo in CHF') }}"
+               aria-describedby="vat-error" value="800">
+      </label>
+      <p id="vat-error" role="alert" hidden>{{ tr(
+        'Enter a positive amount with up to two decimal places, for example 1’250.50.',
+        'Gib einen positiven Betrag mit höchstens zwei Nachkommastellen ein, z. B. 1’250.50.',
+        'Saisissez un montant positif avec deux décimales au maximum, par exemple 1 250,50.',
+        'Inserisci un importo positivo con al massimo due decimali, ad esempio 1’250.50.'
+      ) }}</p>
+      <fieldset class="vat-rates">
+        <legend>{{ tr('VAT rate', 'MWST-Satz', 'Taux de TVA', 'Aliquota IVA') }}</legend>
+        <div>
+          {% for rate, label in [
+            (81, tr('Standard', 'Normalsatz', 'Normal', 'Normale')),
+            (26, tr('Reduced', 'Reduziert', 'Réduit', 'Ridotta')),
+            (38, tr('Accommodation', 'Beherbergung', 'Hébergement', 'Alloggio'))
+          ] %}
+            <label>
+              <input type="radio" name="vat-rate" value="{{ rate }}" {% if loop.first %}checked{% endif %}>
+              <span><b>{{ rate // 10 }}{{ sep }}{{ rate % 10 }}%</b>{{ label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <a class="vat-link" href="https://www.estv.admin.ch/en/vat-rates-switzerland" target="_blank" rel="noopener">
+        {{ tr('Official VAT rates (FTA)', 'Offizielle MWST-Sätze (ESTV)', 'Taux de TVA officiels (AFC)', 'Aliquote IVA ufficiali (AFC)') }} {{ icon('arrow-up-right', 16) }}
+      </a>
+    </div>
+
+    <div class="vat-summary">
+      <dl aria-live="polite" aria-atomic="true">
+        <div><dt id="vat-base-label">{{ net }}</dt><dd id="vat-base">CHF 800{{ sep }}00</dd></div>
+        <div><dt>{{ vat }} <span id="vat-percent">8{{ sep }}1%</span></dt><dd id="vat-tax">CHF 64{{ sep }}80</dd></div>
+        <div class="vat-total"><dt id="vat-result-label">{{ gross }}</dt><dd id="vat-result">CHF 864{{ sep }}80</dd></div>
+      </dl>
+      <a class="btn primary" href="/free?lang={{ lang }}">
+        {{ tr('Create a free invoice', 'Gratis Rechnung erstellen', 'Créer une facture gratuite', 'Crea una fattura gratis') }} {{ icon('arrow-right', 17) }}
+      </a>
+    </div>
+  </div>
+  <noscript>{{ tr('Enable JavaScript to change the example.', 'Aktiviere JavaScript, um das Beispiel zu ändern.', 'Activez JavaScript pour modifier l’exemple.', 'Attiva JavaScript per modificare l’esempio.') }}</noscript>
+  <div class="vat-example">
+    <h2>{{ tr('How to calculate VAT at 8.1%', 'So berechnest du 8.1 % MWST', 'Comment calculer la TVA à 8,1 %', 'Come calcolare l’IVA all’8.1%') }}</h2>
+    <p>{{ tr(
+      'A photographer charges CHF 800 before VAT. Multiply CHF 800 by 8.1% to get CHF 64.80 in VAT. For the reverse calculation, divide the total of CHF 864.80 by 1.081 to get CHF 800.',
+      'Ein Fotograf verrechnet CHF 800 netto. 8.1 % davon sind CHF 64.80 MWST. Umgekehrt teilst du den Bruttobetrag von CHF 864.80 durch 1.081 und erhältst wieder CHF 800 netto.',
+      'Un photographe facture 800 CHF hors taxe. À 8,1 %, la TVA s’élève à 64,80 CHF. Pour retrouver les 800 CHF hors taxe, divisez le total de 864,80 CHF par 1,081.',
+      'Un fotografo fattura CHF 800 al netto dell’IVA. L’8.1% di CHF 800 equivale a CHF 64.80 di IVA. Per ritrovare il netto di CHF 800, dividi il totale di CHF 864.80 per 1.081.'
+    ) }}</p>
+    <a class="vat-link" href="/qr-invoice?lang={{ lang }}">
+      {{ tr('See this example on a QR invoice', 'Beispiel als QR-Rechnung ansehen', 'Voir cet exemple sur une QR-facture', 'Vedi l’esempio sulla fattura QR') }} {{ icon('arrow-right', 16) }}
+    </a>
+  </div>
+</section>

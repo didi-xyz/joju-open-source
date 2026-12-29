@@ -1,0 +1,79 @@
+{% from 'integration_labels.html' import grants with context %}
+{% set title = tr('Connect ChatGPT','ChatGPT verbinden','Connecter ChatGPT','Collega ChatGPT') %}
+{% set action = tr('Allow access','Zugriff erlauben','Autoriser l’accès','Consenti accesso') %}
+{% set cancel = tr('Cancel','Abbrechen','Annuler','Annulla') %}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Joju</title>
+  <link rel="stylesheet" href="/static/mcp_consent.css">
+</head>
+<body>
+<main>
+  <img src="/static/brand/joju.svg" width="80" height="40" alt="joju">
+  <h1>{{ title }}</h1>
+  {% if not signed_in %}
+    <p>{{ tr(
+      'Sign in to Joju as an administrator in a new tab. Select your company, then return here and continue.',
+      'Melde dich in einem neuen Tab als Administrator bei Joju an. Wähle deine Firma und fahre hier fort.',
+      'Connectez-vous à Joju dans un nouvel onglet en tant qu’administrateur. Choisissez votre entreprise puis revenez ici.',
+      'Accedi a Joju come amministratore in una nuova scheda. Seleziona l’azienda, poi torna qui.'
+    ) }}</p>
+    <p><a href="/login?lang={{ lang }}" target="_blank" rel="noopener noreferrer">{{ tr('Sign in','Anmelden','Se connecter','Accedi') }} ↗</a></p>
+    <a class="allow" href="{{ request.full_path }}">{{ tr('Continue','Weiter','Continuer','Continua') }}</a>
+  {% else %}
+    <p><strong>{{ profile.name }}</strong><br>{{ current_user.email }}</p>
+    <p>{{ tr(
+      'Choose one connection for up to one hour. ChatGPT can read the selected data immediately. Changes require approval in Joju.',
+      'Wähle eine Verbindung für höchstens eine Stunde. ChatGPT kann freigegebene Daten sofort lesen. Änderungen erfordern eine Freigabe in Joju.',
+      'Choisissez une connexion pour une heure au maximum. ChatGPT peut lire immédiatement les données autorisées. Les modifications doivent être validées dans Joju.',
+      'Scegli una connessione per un massimo di un’ora. ChatGPT può leggere subito i dati autorizzati. Le modifiche richiedono l’approvazione in Joju.'
+    ) }}</p>
+    {% macro proof_fields() %}
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="nonce" value="{{ nonce }}">
+    {% endmacro %}
+    <form method="post" action="/oauth/authorize?workspace={{ oid }}">
+      {{ proof_fields() }}
+      <button type="submit" name="decision" value="deny">{{ cancel }}</button>
+    </form>
+    {% for key, proof in options %}
+    <form class="connection" method="post" action="/oauth/authorize?workspace={{ oid }}">
+      {{ proof_fields() }}
+      <input type="hidden" name="key" value="{{ key.id }}">
+      <input type="hidden" name="proof" value="{{ proof }}">
+      <h2><bdi>{{ key.name }}</bdi></h2>
+      <code>{{ key.prefix }}</code>
+      {% for suffix, label in [
+        (false, tr('Read','Lesen','Lecture','Lettura')),
+        (true, tr('Propose for review','Zur Prüfung vorschlagen','Proposer pour validation','Proponi per verifica'))
+      ] %}
+        {% set items = [] %}
+        {% for permission in key.permissions if permission.endswith('_drafts') == suffix %}
+          {% set _ = items.append(grants[permission]) %}
+        {% endfor %}
+        {% if items %}<p><strong>{{ label }}</strong><br>{{ items|join(' · ') }}</p>{% endif %}
+      {% endfor %}
+      {% if key.max_amount %}<p>{{ tr('Limit per transaction','Limit pro Vorgang','Limite par opération','Limite per operazione') }} · {{ key.limit_currency }} {{ key.max_amount }}</p>{% endif %}
+      <button type="submit" class="allow" name="decision" value="allow">{{ action }}</button>
+    </form>
+    {% else %}
+      <p>{{ tr(
+        'You have no active assistant key for this company. Create one, check automation settings and reload this page.',
+        'Für diese Firma hast du keinen aktiven Assistentenschlüssel. Erstelle einen Schlüssel, prüfe die Automationen und lade diese Seite neu.',
+        'Vous n’avez pas de clé d’assistant active pour cette entreprise. Créez une clé, vérifiez les automatisations et actualisez la page.',
+        'Non hai una chiave assistente attiva per questa azienda. Creane una, controlla le automazioni e ricarica la pagina.'
+      ) }}</p>
+    {% endfor %}
+    <p>{{ tr(
+      'Revoke or rotate the key to disconnect ChatGPT.',
+      'Widerrufe oder erneuere den Schlüssel, um ChatGPT zu trennen.',
+      'Révoquez ou renouvelez la clé pour déconnecter ChatGPT.',
+      'Revoca o rinnova la chiave per disconnettere ChatGPT.'
+    ) }} <a href="/settings/api" target="_blank" rel="noopener noreferrer">{{ tr('API keys','API-Schlüssel','Clés API','Chiavi API') }} ↗</a></p>
+  {% endif %}
+</main>
+</body>
+</html>

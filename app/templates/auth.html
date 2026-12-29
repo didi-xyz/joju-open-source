@@ -1,0 +1,79 @@
+{% import 'brand.html' as brand with context -%}
+{% import 'country.html' as country with context -%}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  {% set title %}{% block auth_title %}{{ tr('Create account','Konto erstellen') if registering else tr('Sign in','Anmelden') }}{% endblock %}{% endset %}
+  {{ brand.head(title) }}
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/auth.css">
+</head>
+<body>
+<main class="access">
+  <div class="auth-wrap">
+    <header class="flex items-center justify-between">
+      {{ brand.wordmark('/' ~ lang ~ '/') }}
+      {{ brand.theme_switch() }}
+      <label class="locale">
+        {{ icon('globe',15) }}
+        <select aria-label="{{ tr('Language','Sprache') }}" name="lang">
+          {% for key, label in languages.items() %}
+          <option value="{{ key }}" lang="{{ key }}"{% if key == lang %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </header>
+    <div class="auth-body">
+      {% block auth_body %}
+      <h1>{{ tr('Create your account','Konto erstellen') if registering else tr('Welcome back','Willkommen zurück') }}</h1>
+      <p>{{ tr('We’ll email you a code to verify your address.', 'Wir schicken dir einen Code zur Bestätigung deiner E-Mail-Adresse.', 'Nous vous enverrons un code pour vérifier votre adresse e-mail.', 'Ti invieremo un codice per verificare il tuo indirizzo email.') if registering else tr('Sign in to your invoicing workspace.','Melde dich in deinem Arbeitsbereich an.') }}</p>
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+        {% if category == 'success' %}<p class="auth-success" role="status">{{ message }}</p>
+        {% else %}<p class="auth-error" role="alert">{{ tr(message) }}</p>{% endif %}
+      {% endfor %}
+      {% set providers = enabled_providers() %}
+      {% if providers %}
+      <div class="auth-providers">
+        {% for key, label in providers.items() %}
+        <a class="btn" href="/auth/{{ key }}?lang={{ lang }}">
+          {{ tr('Continue with', 'Weiter mit', 'Continuer avec', 'Continua con') }} {{ label }}
+        </a>
+        {% endfor %}
+      </div>
+      <div class="auth-divider">{{ tr('or use your email','oder mit E-Mail','ou par e-mail','oppure con email') }}</div>
+      {% endif %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if registering %}
+        <label class="field">{{ tr('Your name','Dein Name') }}<input required name="name" autocomplete="name" value="{{ request.form.name }}" maxlength="160"></label>
+        <label class="field">{{ tr('Business name','Firmenname') }}<input required name="company" autocomplete="organization" value="{{ request.form.company }}" maxlength="160"></label>
+        {{ country.registration() }}
+        {% endif %}
+        <label class="field">{{ tr('Email address','E-Mail-Adresse') }}<input required type="email" name="email" placeholder="name@company.com" value="{{ request.form.email }}" autocomplete="username"></label>
+        <label class="field">{{ tr('Password','Passwort') }}<input required name="password" type="password" autocomplete="{{ 'new-password' if registering else 'current-password' }}" maxlength="256" {% if registering %}minlength="10" placeholder="{{ tr('At least 10 characters','Mindestens 10 Zeichen') }}"{% endif %}></label>
+        {% if registering %}{% include 'accept_terms.html' %}{% endif %}
+        {% if not registering %}
+        <a class="forgot-link" href="/forgot-password?lang={{ lang }}">{{ tr('Forgot password?', 'Passwort vergessen?', 'Mot de passe oublié ?', 'Password dimenticata?') }}</a>
+        {% endif %}
+        <button class="btn primary">{{ tr('Create account','Konto erstellen') if registering else tr('Sign in','Anmelden') }} {{ icon('arrow-right',17) }}</button>
+      </form>
+      {% if demo_enabled and not registering %}
+      <form method="post" class="demo">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn" name="demo" value="1">{{ icon('file-pen-line',16) }} {{ tr('Explore demo workspace','Demoversion ausprobieren') }}</button>
+      </form>
+      {% endif %}
+      <p class="alternate">{% if registering %}{{ tr('Already have an account?','Bereits registriert?') }} <a href="/login?lang={{ lang }}">{{ tr('Sign in','Anmelden') }}</a>{% else %}{{ tr('New to joju?','Neu bei joju?') }} <a href="/register?lang={{ lang }}">{{ tr('Create account','Konto erstellen') }}</a>{% endif %}</p>
+      <a class="free-link" href="/free?lang={{ lang }}">{{ icon('arrow-left',16) }} {{ tr('Create a free invoice', 'Kostenlos Rechnung erstellen', 'Créer une facture gratuite', 'Crea una fattura gratuita') }}</a>
+
+      {% endblock %}
+      {% include 'legal_links.html' %}
+    </div>
+  </div>
+</main>
+<script src="/static/vendor/lucide.js"></script>
+<script src="/static/auth.js"></script>
+</body></html>

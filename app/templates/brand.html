@@ -1,0 +1,83 @@
+{% macro wordmark(url) -%}
+  <a class="wordmark" href="{{ url }}">
+    <img src="/static/brand/joju.svg" width="80" height="40" alt="joju">
+  </a>
+{%- endmacro %}
+
+{% macro theme_switch() -%}
+  <button type="button" class="theme-switch" data-theme-switch>
+    {% for mode, glyph, label in [
+      ('dark', 'moon', tr('Use dark mode','Dunklen Modus aktivieren','Activer le mode sombre','Attiva modalità scura')),
+      ('light', 'sun', tr('Use light mode','Hellen Modus aktivieren','Activer le mode clair','Attiva modalità chiara'))
+    ] %}
+      <span class="to-{{ mode }}" title="{{ label }}">{{ icon(glyph,19) }}<span>{{ label }}</span></span>
+    {% endfor %}
+  </button>
+{%- endmacro %}
+
+{% macro head(title, public_editor=false, page_description=none) -%}
+  <title>{{ title }} · {{ public_host }}</title>
+  <meta name="application-name" content="joju">
+  <meta name="apple-mobile-web-app-title" content="joju">
+  <meta name="theme-color" content="#06463f">
+  {% if request.blueprint != 'admin' %}<script src="/static/theme.js"></script>{% endif %}
+  {% if request.blueprint not in ('admin','invitations') and request.endpoint not in ('discovery.privacy', 'discovery.contact', 'discovery.legal_page', 'auth.review_terms') %}
+    {% set area = {'pages.home':'home','pages.free':'free','integrations.docs':'docs',
+                   'discovery.qr_example':'guides','discovery.vat':'guides','discovery.work_report':'report',
+                   'automations.recipes':'guides','receipt_intake.guide':'guides',
+                   'discovery.reminder':'guides'}.get(request.endpoint)
+                  or ('trial' if public_demo else 'account' if request.blueprint in ('auth','oidc') else 'workspace') %}
+    <script defer src="/static/presence.js" data-area="{{ area }}"></script>
+  {% endif %}
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/static/brand/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">
+  {% if language_links is defined and (public_editor or page_description) %}
+    {% if page_description %}
+      {% set description = page_description %}
+    {% elif request.endpoint == 'pages.home' %}
+      {% set description = tr(
+        'Create quotes, Swiss QR invoices and monthly payslips. Track payments and expenses and export business reports. Try Joju or make an invoice without an account.',
+        'Erstelle Angebote, QR-Rechnungen und Lohnabrechnungen. Erfasse Zahlungen und Ausgaben und exportiere Berichte. Teste Joju oder erstelle eine Rechnung ohne Konto.',
+        'Créez des devis, des QR-factures et des fiches de salaire. Suivez vos paiements et dépenses et exportez vos rapports. Essayez Joju sans compte.',
+        'Crea preventivi, fatture QR svizzere e conteggi salariali. Segui pagamenti e spese ed esporta i report. Prova Joju senza account.'
+      ) if swiss_market else tr(
+        'Manage clients, quotes, invoices, payments, expenses and project time. Export monthly reports or create an invoice without signing up.',
+        'Verwalte Kunden, Angebote, Rechnungen, Zahlungen, Ausgaben und Projektzeiten. Exportiere Monatsberichte oder erstelle eine Rechnung ohne Konto.',
+        'Gérez vos clients, devis, factures, paiements, dépenses et heures de travail. Exportez vos rapports ou créez une facture sans compte.',
+        'Gestisci clienti, preventivi, fatture, pagamenti, spese e ore di lavoro. Esporta i report o crea una fattura senza account.'
+      ) %}
+    {% else %}
+      {% set description = tr(
+        'Create a free invoice with your logo and download a PDF. No account needed.',
+        'Erstelle gratis eine Rechnung mit deinem Logo und lade sie als PDF herunter. Ohne Konto.',
+        'Créez une facture gratuite avec votre logo et téléchargez le PDF. Aucun compte requis.',
+        'Crea una fattura gratis con il tuo logo e scarica il PDF. Senza account.'
+      ) %}
+    {% endif %}
+    {% set canonical = language_links[lang] %}
+    <link rel="canonical" href="{{ canonical }}">
+    {% for code, href in language_links.items() %}
+    <link rel="alternate" hreflang="{{ code }}" href="{{ href }}">
+    {% endfor %}
+    <meta name="description" content="{{ description }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="joju">
+    <meta property="og:title" content="{{ title }} · {{ public_host }}">
+    <meta property="og:description" content="{{ description }}">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:image" content="{{ public_origin }}/static/brand/share.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="joju">
+    <meta name="twitter:card" content="summary_large_image">
+    {% set site = {'@type':'WebSite','@id':public_origin ~ '/#website','name':'Joju','url':public_origin ~ '/',
+                   'publisher':{'@id':public_origin ~ '/#organization'}} %}
+    {% set organization = {'@type':'Organization','@id':public_origin ~ '/#organization','name':'Joju',
+                           'url':public_origin ~ '/','logo':public_origin ~ '/static/brand/joju.png'} %}
+    {% set page = {'@type':'TechArticle' if request.endpoint=='integrations.docs' else 'WebPage',
+                   '@id':canonical,'url':canonical,'name':title,'description':description,
+                   'inLanguage':lang,'isPartOf':{'@id':site['@id']}} %}
+    <script id="page-schema" type="application/ld+json">{{ {'@context':'https://schema.org','@graph':[organization,site,page]}|tojson }}</script>
+  {% endif %}
+{%- endmacro %}

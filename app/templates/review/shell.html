@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#f8f8f5">
+  <title>{{ tr('Review quote', 'Angebot prüfen', 'Vérifier le devis', 'Controlla il preventivo') }} · Joju</title>
+  <link rel="icon" href="/static/brand/icon.svg">
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/quote-review.css">
+  <script src="/static/quote-review.js" defer></script>
+</head>
+<body>
+  <main class="review">
+    <span class="wordmark"><img alt="Joju" width="80" height="40" src="/static/brand/joju.svg"></span>
+    <section aria-live="polite" data-review>
+      <p>{{ tr('Opening quote…','Angebot wird geöffnet…','Ouverture du devis…','Apertura del preventivo…') }}</p>
+      <noscript>{{ tr('Enable JavaScript to open this link.', 'Bitte JavaScript für diesen Link aktivieren.', 'Activez JavaScript pour ouvrir ce lien.', 'Abilita JavaScript per aprire il link.') }}</noscript>
+    </section>
+    <p role="alert" id="review-error" hidden>{{ tr(
+      'This link is unavailable. Ask the sender for a new link.',
+      'Dieser Link ist nicht verfügbar. Bitte den Absender um einen neuen Link.',
+      'Ce lien est indisponible. Demandez un nouveau lien à l’expéditeur.',
+      'Link non disponibile. Chiedi un nuovo link al mittente.') }}</p>
+  </main>
+</body>
+</html>

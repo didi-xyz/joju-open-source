@@ -1,0 +1,26 @@
+<section id="credits">
+  <h2>{{ sections.credits }}</h2>
+  <p>{{ tr(
+    'A credit note reduces the invoice total. A refund records money already returned to the customer. Joju does not move funds.',
+    'Eine Gutschrift reduziert den Rechnungsbetrag. Eine Rückzahlung erfasst bereits zurückgezahltes Geld. Joju überweist kein Geld.',
+    'Un avoir réduit le total de la facture. Un remboursement enregistre les fonds déjà restitués au client. Joju ne transfère pas d’argent.',
+    'Una nota di credito riduce il totale della fattura. Un rimborso registra il denaro già restituito al cliente. Joju non trasferisce fondi.') }}</p>
+  <details>
+    <summary>{{ tr('Credit part of one line','Teil einer Position gutschreiben','Créditer une partie d’une ligne','Accredita parte di una posizione') }}</summary>
+    <code class="api-header">GET /api/workspace/v1/invoices/42/credit-notes<br>POST /api/workspace/v1/invoices/42/credit-notes/preview</code>
+    <pre class="api-output" tabindex="0"><code>{"version":3,"reason":"Part returned","lines":[{"position":1,"amount":"10.81"}]}</code></pre>
+    <p>{{ tr(
+      'Read available and the latest version. Positions start at 1 and amounts include VAT. Omitting lines credits everything remaining, including shipping. Check the preview, then issue with the same JSON and a unique Idempotency-Key.',
+      'Lies available und die aktuelle version. Positionen beginnen bei 1, Beträge enthalten die MWST. Ohne lines wird der gesamte Rest inklusive Versand gutgeschrieben. Prüfe die Vorschau und sende dasselbe JSON mit eigenem Idempotency-Key.',
+      'Consultez available et la version actuelle. Les positions commencent à 1 et les montants incluent la TVA. Sans lines, tout le solde restant est crédité, port compris. Vérifiez l’aperçu puis envoyez le même JSON avec une Idempotency-Key unique.',
+      'Leggi available e la versione attuale. Le posizioni partono da 1 e gli importi includono l’IVA. Senza lines si accredita tutto il residuo, spedizione inclusa. Verifica l’anteprima e invia lo stesso JSON con Idempotency-Key univoco.') }}</p>
+    <code class="api-header">POST /api/workspace/v1/invoices/42/credit-notes<br>GET /api/workspace/v1/credit-notes/{credit_id}/pdf</code>
+    <p>{{ tr(
+      'For a completed refund, refresh version, check refundable and record the bank reference with a separate Idempotency-Key.',
+      'Lies nach der Rückzahlung version und refundable neu und erfasse die Bankreferenz mit einem separaten Idempotency-Key.',
+      'Une fois le remboursement effectué, relisez version et refundable puis enregistrez la référence bancaire avec une autre Idempotency-Key.',
+      'Dopo il rimborso rileggi version e refundable e registra il riferimento bancario con un altro Idempotency-Key.') }}</p>
+    <code class="api-header">POST /api/workspace/v1/invoices/42/refunds</code>
+    <pre class="api-output" tabindex="0"><code>{"version":4,"amount":"10.81","method":"Bank transfer","reference":"bank-refund-1042"}</code></pre>
+  </details>
+</section>

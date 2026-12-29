@@ -1,0 +1,29 @@
+.qr-example{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(32px,6vw,105px);align-items:center;padding-block:clamp(20px,3vw,48px)}
+.qr-example,.qr-accounts{max-width:1050px;margin-inline:auto}
+.qr-intro h1,.qr-accounts h2{font:600 clamp(42px,4.6vw,71px)/1.04 var(--serif);letter-spacing:-.047em;color:var(--dark);text-wrap:balance;overflow-wrap:anywhere}
+.qr-intro h1 span{color:#ed643d}
+.qr-kicker,.qr-link{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--blue)}
+.qr-kicker{margin-bottom:16px}
+.qr-lead,.qr-worked p,.qr-accounts p,.qr-figure figcaption,.qr-note{color:var(--secondary);line-height:1.6}
+.qr-lead{font-size:clamp(16px,1.25vw,19px);margin:19px 0 26px;max-width:50ch}
+.qr-intro .primary{min-height:49px;font-size:15px;gap:12px;padding-inline:19px;border-radius:11px}
+.qr-note,.qr-figure figcaption{font-size:13px;margin-top:10px}
+.qr-worked{margin-top:clamp(22px,3vw,40px);border-top:1px solid var(--line);padding-top:22px}
+.qr-worked h2,.qr-accounts h3{font-size:18px;font-weight:600;letter-spacing:-.02em}
+.qr-worked p,.qr-accounts p{font-size:15px;margin:7px 0}
+.qr-link{min-height:42px;text-decoration:underline;text-underline-offset:4px;line-height:1.5}
+.qr-link:hover{color:var(--emphasis)}
+.qr-figure{margin:0;min-width:0;padding:clamp(16px,2.1vw,33px) clamp(16px,2.4vw,39px) 16px;background:var(--inset);border-radius:21px}
+.qr-figure figcaption{text-align:center;margin-top:15px;font-weight:550}
+.qr-paper{display:block;position:relative;overflow:hidden;aspect-ratio:210/297;background:white;box-shadow:0 7px 25px #0b30251a;outline-offset:4px}
+.qr-paper>div{position:absolute;top:0;left:0;transform-origin:top left;transform:scale(var(--paper-scale,.35));pointer-events:none}
+.qr-accounts{display:grid;grid-template-columns:repeat(2,1fr);gap:16px 60px;border-top:1px solid var(--line);padding-block:34px 50px}
+.qr-accounts h2,.qr-accounts nav{grid-column:1/-1}
+.qr-accounts h2{font-size:clamp(29px,3vw,42px);margin-bottom:10px}
+.qr-accounts nav{display:flex;flex-wrap:wrap;gap:0 28px}
+@media(max-width:760px){
+  .qr-example,.qr-accounts{grid-template-columns:minmax(0,1fr);max-width:510px}
+  .qr-example{gap:16px;padding-bottom:30px}
+  .qr-accounts{padding-block:26px}
+  .qr-accounts nav{display:grid;justify-items:start}
+}

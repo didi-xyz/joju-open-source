@@ -1,0 +1,96 @@
+{% extends "admin/base.html" %}
+{% block title %}User details{% endblock %}
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-dashboard.css') }}">
+{% endblock %}
+{% block content %}
+<div class="adm-directory">
+  <a href="{{ url_for('admin.dashboard') }}" class="adm-link adm-back"><span aria-hidden="true">←</span> All users</a>
+  <header class="adm-heading adm-profile">
+    <div><h1>{{ user.name }}</h1><p>{{ user.email }}</p></div>
+    <div class="adm-flags">
+      {% if user.disabled_at %}<span class="adm-flag adm-off">Disabled</span>
+      {% else %}<span class="adm-flag adm-verified">Enabled</span>{% endif %}
+      {% if user.email_verified_at %}<span class="adm-flag adm-verified">Email verified</span>
+      {% else %}<span class="adm-flag adm-pending">Email unverified</span>{% endif %}
+      {% if not protected %}<a href="#adm-access" class="adm-link">Manage access <span aria-hidden="true">↓</span></a>{% endif %}
+    </div>
+  </header>
+  <dl class="adm-dates" aria-label="Account history in Zurich time">
+    <div><dt>Joined</dt><dd>{{ date_text(user.created_at) }}</dd></div>
+    <div><dt>Last sign-in</dt><dd>{{ date_text(usage.sign_in) }}</dd></div>
+    {% if user.disabled_at %}<div><dt>Disabled</dt><dd>{{ date_text(user.disabled_at) }}</dd></div>{% endif %}
+    <div><dt>Time zone</dt><dd>Europe/Zurich</dd></div>
+  </dl>
+  <section aria-labelledby="adm-activity">
+    <h2 id="adm-activity">User activity</h2>
+    <p>Lifetime activity across all workspaces. Sent counts include past deliveries and documents manually marked as sent.</p>
+    <dl class="adm-stats">
+      <div><dt>Invoices created</dt><dd>{{ usage.invoices }}</dd></div>
+      <div><dt>Quotes created</dt><dd>{{ usage.quotes }}</dd></div>
+      <div><dt>Receipt uploads</dt><dd>{{ usage.uploads }}</dd></div>
+      <div><dt>Marked as sent</dt><dd>{{ usage.sent }}</dd></div>
+    </dl>
+  </section>
+  <section class="adm-panel adm-section" aria-labelledby="adm-workspaces">
+    <h2 id="adm-workspaces">Workspaces</h2>
+    {% if workspaces %}
+    <p>Document totals include everyone in each workspace.</p>
+    <ul class="adm-list adm-workspaces">
+      {% for company in workspaces %}
+      <li>
+        <div>
+          <strong>{{ company.name }}</strong>
+          <p>{{ company.role }}{% if company.access %} · {{ company.access }}{% endif %}</p>
+        </div>
+        <dl>
+          <div><dt>Invoices</dt><dd>{{ company.invoices }}</dd></div>
+          <div><dt>Quotes</dt><dd>{{ company.quotes }}</dd></div>
+          <div><dt>Receipts</dt><dd>{{ company.receipts }}</dd></div>
+        </dl>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>No current workspace memberships.</p>{% endif %}
+  </section>
+
+  <section class="adm-panel adm-section" aria-labelledby="adm-access">
+    <h2 id="adm-access">Account access</h2>
+    {% if changes %}
+    <ul class="adm-list adm-audit">
+      {% for label, date in changes %}
+      <li><strong>{{ label }}</strong><span>{{ date }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if protected %}
+    <p>The platform owner’s account is protected.</p>
+    {% else %}
+    {% set enable = user.disabled_at is not none %}
+    {% set action = 'Enable' if enable else 'Disable' %}
+    <details class="adm-action {{ '' if enable else 'adm-danger' }}">
+      <summary>{{ action }} account</summary>
+      <form method="post" action="{{ url_for('admin.suspension', user_id=user.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="{{ action|lower }}">
+        <input type="hidden" name="version" value="{{ user.auth_version }}">
+        {% if enable %}
+        <p>Allow sign-in again. Email verification still applies. Revoked API keys and invitations stay revoked.</p>
+        {% else %}
+        <p>This ends active sessions, blocks sign-in and revokes this user’s API keys and pending invitations sent or received. Documents stay in their workspaces.</p>
+        {% endif %}
+        <label class="adm-confirm">
+          <input type="checkbox" name="confirm" value="1" required>
+          <span>{{ action }} access for <strong>{{ user.email }}</strong> across all workspaces.</span>
+        </label>
+        <label class="adm-password">Your owner password
+          <input name="password" type="password" autocomplete="current-password" required maxlength="256">
+        </label>
+        <button type="submit" class="adm-button adm-primary">{{ action }} account</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

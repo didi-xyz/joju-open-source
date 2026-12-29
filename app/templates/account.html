@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr('Account & data','Konto & Daten','Compte et données','Account e dati') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/manage.css">
+<link rel="stylesheet" href="/static/account.css">
+{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block content %}
+{% set close_label = tr('Delete account','Konto löschen','Supprimer le compte','Elimina account') %}
+{% set errors = {
+  'stale': tr('Your account or company list changed. Review the list again.', 'Dein Konto oder deine Firmenliste hat sich geändert. Prüfe die Liste erneut.', 'Votre compte ou la liste des entreprises a changé. Vérifiez à nouveau la liste.', 'Il tuo account o l’elenco delle aziende è cambiato. Ricontrolla l’elenco.'),
+  'proof': tr('Verification failed. Check your password or request a new code.', 'Bestätigung fehlgeschlagen. Prüfe das Passwort oder fordere einen neuen Code an.', 'Échec de la vérification. Vérifiez votre mot de passe ou demandez un nouveau code.', 'Verifica non riuscita. Controlla la password o richiedi un nuovo codice.'),
+  'mail': tr('We couldn’t send a code. Try again later.', 'Code konnte nicht gesendet werden. Versuche es später erneut.', 'Impossible d’envoyer le code. Réessayez plus tard.', 'Invio del codice non riuscito. Riprova più tardi.'),
+  'check': tr('Confirm that you understand what will be deleted.', 'Bestätige, dass du die Folgen der Löschung verstehst.', 'Confirmez avoir compris ce qui sera supprimé.', 'Conferma di aver compreso cosa sarà eliminato.'),
+  'conflict': tr('Nothing was deleted. Reload your account and try again.', 'Es wurde nichts gelöscht. Lade dein Konto neu und versuche es erneut.', 'Aucune suppression. Rechargez votre compte et réessayez.', 'Nessun dato eliminato. Ricarica l’account e riprova.')
+} %}
+<div class="mg account-data mg-stack">
+  <section class="mg-card mg-pad mg-stack">
+    <div class="mg-line">
+      <span class="mg-avatar">{{ current_user.name[:1]|upper }}</span>
+      <div><h2>{{ current_user.name }}</h2><p class="mg-caption">{{ current_user.email }}</p></div>
+    </div>
+    {% if owned %}
+    <div class="account-group">
+      <h3>{{ tr('Companies you own','Deine Firmen','Vos entreprises','Le tue aziende') }}</h3>
+      {% for org in owned %}<p>{{ icon('building-2',16) }} {{ org.name }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% if joined %}
+    <div class="account-group">
+      <h3>{{ tr('Companies you joined','Eingeladene Firmen','Entreprises rejointes','Aziende a cui hai aderito') }}</h3>
+      {% for org in joined %}<p>{{ icon('users',16) }} {{ org.name }}</p>{% endfor %}
+      <p class="mg-caption">{{ tr(
+        'These companies keep their records when you leave. Only their founders can export or delete company data here.',
+        'Diese Firmen behalten ihre Unterlagen, wenn du ausscheidest. Nur die Gründer können hier Firmendaten exportieren oder löschen.',
+        'Ces entreprises conservent leurs documents après votre départ. Seuls leurs fondateurs peuvent exporter ou supprimer leurs données ici.',
+        'Queste aziende conservano i loro documenti quando esci. Solo i fondatori possono esportare o eliminare qui i dati aziendali.') }}</p>
+    </div>
+    {% endif %}
+  </section>
+  <section class="mg-card mg-pad mg-stack compact">
+    <h2>{{ tr('Export your data','Daten exportieren','Exporter vos données','Esporta i tuoi dati') }}</h2>
+    {% if owned %}
+    <p>{{ tr(
+      'One ZIP with your profile and a folder for each company you own. Includes invoices, quotes, receipts, payroll, customer records, payments, projects and settings.',
+      'Eine ZIP-Datei mit deinem Profil und einem Ordner pro eigener Firma. Enthält Rechnungen, Angebote, Belege, Löhne, Kunden, Zahlungen, Projekte und Einstellungen.',
+      'Un fichier ZIP avec votre profil et un dossier par entreprise que vous possédez. Il contient factures, devis, justificatifs, salaires, clients, paiements, projets et paramètres.',
+      'Un file ZIP con il tuo profilo e una cartella per ogni azienda di tua proprietà. Include fatture, preventivi, giustificativi, salari, clienti, pagamenti, progetti e impostazioni.') }}</p>
+    {% else %}
+    <p>{{ tr('Download your profile and company memberships in one ZIP.', 'Lade dein Profil und deine Firmenzugänge als ZIP-Datei herunter.', 'Téléchargez votre profil et vos accès aux entreprises dans un fichier ZIP.', 'Scarica il tuo profilo e gli accessi alle aziende in un file ZIP.') }}</p>
+    {% endif %}
+    <p class="mg-caption">{{ tr(
+      'Keep this download private. Passwords, access keys and login codes are excluded.',
+      'Bewahre den Download sicher auf. Passwörter, Zugangsschlüssel und Anmeldecodes sind ausgeschlossen.',
+      'Gardez cette archive confidentielle. Les mots de passe, les clés et les codes de connexion sont exclus.',
+      'Conserva il file in un luogo sicuro. Password, chiavi e codici di accesso sono esclusi.') }}</p>
+    <form method="post" action="{{ url_for('account.export',lang=lang) }}" x-data="{started:false}" @submit="started=true">
+      {{ csrf() }}
+      <button class="mg-btn primary">{{ icon('download') }}{{ tr('Download ZIP','ZIP herunterladen','Télécharger le ZIP','Scarica ZIP') }}</button>
+      <p class="mg-caption" role="status" x-show="started" x-cloak>{{ tr(
+        'Check your browser downloads. Large archives can take a few minutes.',
+        'Prüfe die Downloads deines Browsers. Grosse Archive können einige Minuten dauern.',
+        'Consultez les téléchargements du navigateur. Les archives volumineuses peuvent prendre quelques minutes.',
+        'Controlla i download del browser. Gli archivi grandi possono richiedere qualche minuto.') }}</p>
+    </form>
+  </section>
+  <details class="mg-card account-close" id="close" {% if error or code_sent %}open{% endif %}>
+    <summary>{{ icon('trash-2',16) }}{{ close_label }}{{ icon('chevron-down',16) }}</summary>
+    <div class="mg-stack compact mg-pad">
+      {% if error %}<p class="mg-notice bad" role="alert">{{ errors[error] }}</p>{% endif %}
+      <strong>{{ current_user.email }}</strong>
+      {% if owned %}
+      <p>{{ tr(
+        'You will permanently delete your login and all data in the following companies. Everyone on the team will lose access.',
+        'Dein Konto und alle Daten der folgenden Firmen werden endgültig gelöscht. Das gesamte Team verliert den Zugriff.',
+        'Votre compte et toutes les données des entreprises suivantes seront définitivement supprimés. Toute l’équipe perdra son accès.',
+        'Il tuo account e tutti i dati delle seguenti aziende saranno eliminati definitivamente. Tutto il team perderà l’accesso.') }}</p>
+      <ul>{% for org in owned %}<li>{{ org.name }}</li>{% endfor %}</ul>
+      <p>{{ tr(
+        'Save the ZIP first. Check manifest.json for missing PDFs and keep any records your business must retain.',
+        'Speichere zuerst die ZIP-Datei. Prüfe manifest.json auf fehlende PDFs und bewahre aufbewahrungspflichtige Unterlagen auf.',
+        'Enregistrez le ZIP. Vérifiez dans manifest.json si des PDF manquent et conservez les documents obligatoires.',
+        'Salva prima lo ZIP. Controlla in manifest.json se mancano PDF e conserva i documenti soggetti a obblighi di conservazione.') }}
+      <a class="mg-link" target="_blank" rel="noopener noreferrer" href="https://www.kmu.admin.ch/en/electronic-bookkeeping">{{ tr('Swiss retention guidance','Aufbewahrung in der Schweiz','Conservation en Suisse','Conservazione in Svizzera') }} {{ icon('arrow-up-right',15) }}</a></p>
+      {% else %}
+      <p>{{ tr('Your login and personal profile will be permanently deleted. You will lose access to all companies you joined.', 'Dein Login und dein Profil werden endgültig gelöscht. Du verlierst alle Firmenzugänge.', 'Votre accès et votre profil seront définitivement supprimés. Vous quitterez toutes les entreprises rejointes.', 'Il tuo accesso e il tuo profilo saranno eliminati definitivamente. Uscirai da tutte le aziende a cui hai aderito.') }}</p>
+      {% endif %}
+      <p class="mg-caption">{{ tr(
+        'Deletion removes active data immediately. Existing backups expire on their own schedule. Previously sent emails and downloaded copies remain with their recipients.',
+        'Aktive Daten werden sofort gelöscht. Bestehende Sicherungskopien laufen nach ihrem Zeitplan ab. Versandte E-Mails und heruntergeladene Kopien bleiben bei den Empfängern.',
+        'Les données actives sont supprimées immédiatement. Les sauvegardes expirent selon leur calendrier. Les destinataires gardent les e-mails envoyés et les copies téléchargées.',
+        'I dati attivi sono eliminati subito. I backup esistenti scadono secondo il loro calendario. Le e-mail inviate e i file scaricati restano ai destinatari.') }}</p>
+      {% if not current_user.password_hash %}
+      <form method="post" action="{{ url_for('account.send_code',lang=lang,_anchor='close') }}">
+        {{ csrf() }}
+        <button class="mg-btn">{{ icon('mail',16) }}{{ tr('Send confirmation code','Bestätigungscode senden','Envoyer le code','Invia codice') }}</button>
+        {% if code_sent %}<p role="status">{{ tr('Code sent. Valid for 10 minutes.', 'Code gesendet. 10 Minuten gültig.', 'Code envoyé. Valable 10 minutes.', 'Codice inviato. Valido per 10 minuti.') }}</p>{% endif %}
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('account.close',lang=lang,_anchor='close') }}" class="mg-stack compact">
+        {{ csrf() }}
+        <input type="hidden" name="scope" value="{{ scope }}">
+        {% if current_user.password_hash %}
+        <label class="mg-field">{{ tr('Current password','Aktuelles Passwort','Mot de passe actuel','Password attuale') }}
+          <input type="password" name="password" required autocomplete="current-password" maxlength="256">
+        </label>
+        {% else %}
+        <label class="mg-field">{{ tr('Email code','E-Mail-Code','Code reçu par e-mail','Codice ricevuto per e-mail') }}
+          <input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required>
+        </label>
+        {% endif %}
+        <label class="account-confirm">
+          <input type="checkbox" name="confirm" value="delete" required>
+          {{ tr('I understand that deletion is permanent.', 'Ich verstehe, dass die Löschung endgültig ist.', 'Je comprends que la suppression est définitive.', 'Ho capito che l’eliminazione è definitiva.') }}
+        </label>
+        <div class="mg-actions">
+          <a class="mg-btn" href="{{ url_for('account.settings') }}">{{ tr('Cancel','Abbrechen','Annuler','Annulla') }}</a>
+          <button class="mg-btn danger">{{ close_label }}</button>
+        </div>
+      </form>
+    </div>
+  </details>
+</div>
+{% endblock %}

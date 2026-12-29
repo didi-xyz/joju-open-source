@@ -1,0 +1,42 @@
+<template x-if="reminders.length">
+  <article class="mg-card mg-reminders">
+    <div class="mg-between">
+      <div>
+        <h2 x-text="latestReminder.title"></h2>
+        <p class="mg-caption" x-show="showPayment">
+          {{ tr('Due date','Fällig','Échéance','Scadenza') }}
+          <span x-text="formatDate(latestReminder.due_date)"></span> ·
+          <strong x-text="formatMoney(record.totals.balance, record.currency)"></strong>
+        </p>
+        <p class="mg-caption" x-show="!showPayment">
+          {{ tr('Archived', 'Archiviert', 'Archivé', 'Archiviato') }} · <span x-text="badgeLabel(record)"></span>
+        </p>
+      </div>
+      <div class="mg-actions">
+        <a class="mg-btn" :href="latestReminder.pdf_url" :aria-label="latestReminder.title + ' PDF'" download>{{ icon('download') }} PDF</a>
+        {{ share_button(reminder=true) }}
+      </div>
+    </div>
+    <p class="mg-caption mg-space" x-show="showPayment && paymentSinceReminder">
+      {{ tr('The balance changed after this reminder. The PDF still shows', 'Seit dieser Mahnung hat sich der Saldo geändert. Im PDF steht noch der Betrag von', 'Le solde a changé depuis ce rappel. Le PDF indique encore', 'Il saldo è cambiato dopo questo sollecito. Il PDF riporta ancora') }}
+      <strong x-text="formatMoney(latestReminder.balance, record.currency)"></strong>.
+    </p>
+    <details>
+      <summary>{{ tr('Reminder history','Mahnverlauf','Historique des rappels','Cronologia solleciti') }} (<span x-text="reminders.length"></span>)</summary>
+      <template x-for="item in reminders" :key="item.id">
+        <div class="mg-between">
+          <div>
+            <a class="mg-link" :href="item.pdf_url" download>{{ icon('download') }} <span x-text="item.title"></span></a>
+            <p class="mg-caption" x-text="timestamp(item.created_at)"></p>
+          </div>
+          <div>
+            <strong x-text="formatMoney(item.balance, record.currency)"></strong>
+            <p class="mg-caption" x-show="Number(item.fee) > 0">
+              {{ tr('Fee', 'Gebühr', 'Frais', 'Spese') }} <span x-text="formatMoney(item.fee, record.currency)"></span>
+            </p>
+          </div>
+        </div>
+      </template>
+    </details>
+  </article>
+</template>

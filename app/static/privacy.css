@@ -1,0 +1,30 @@
+.trust {padding:clamp(20px,5vh,64px) 0 58px;max-width:1060px}
+.trust h1 {overflow-wrap:anywhere;hyphens:manual;text-wrap:balance;font-size:clamp(32px,5vw,54px);letter-spacing:-.045em;color:var(--dark);margin-bottom:28px}
+.trust-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,34%);align-items:start;gap:clamp(24px,6vw,86px)}
+.trust :is(section,article) {overflow-wrap:anywhere;min-width:0}
+.trust section {background:var(--surface);border:1px solid var(--line);padding:clamp(18px,3vw,32px);border-radius:18px;scroll-margin:24px}
+.trust h2 {font-size:21px;line-height:1.25;letter-spacing:-.03em}
+.trust h3 {font-weight:600;font-size:16px;letter-spacing:-.02em;margin-top:24px}
+.trust :is(p,address) {color:var(--secondary);font-style:normal;line-height:1.65;margin-top:7px}
+.trust :is(a,strong) {color:var(--blue);font-weight:600}
+.trust a {text-decoration:underline;text-underline-offset:4px}
+.trust .providers {display:flex;gap:18px;flex-wrap:wrap;margin-top:13px;font-size:13px}
+.trust form {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:20px}
+.trust form :is(.field,button) {font-size:14px}
+.trust form :is(.field input,.field select,button) {height:46px}
+.trust small {color:var(--muted);font-size:12px}
+.trust p[role=alert] {color:var(--negative)}
+.trust .trust-success {color:var(--positive);padding:14px;background:var(--positive-soft);border-radius:12px}
+.trust .draft-label{font-size:13px;font-weight:600;color:var(--blue);margin:0 0 14px}
+.trust .legal-version{font-size:13px;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.trust address span,.trust .operator-processing{white-space:pre-line}
+.trust .contact-jump{display:none}
+.trust article p+h2{margin-top:26px}
+.trust article p{font-size:16px}
+.trust article>h2:first-child{margin-top:0}
+@media (max-width:760px) {
+  .trust-layout {grid-template-columns:minmax(0,1fr);gap:34px}
+  .trust .contact-jump{display:inline-block;margin:0 0 22px}
+  .trust h1 {margin-bottom:20px}
+  .trust form :is(.field input,.field select) {font-size:16px}
+}

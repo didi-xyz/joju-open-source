@@ -1,0 +1,14 @@
+{% macro options(selected=None) -%}
+  {%- for code, name in country_options(lang) -%}
+    <option value="{{ code }}"{% if code == selected %} selected{% endif %}>{{ name }}</option>
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro registration() %}
+  {% set label = tr('Company location', 'Firmensitz', 'Pays du siège', 'Paese della sede') %}
+  <label class="field">{{ label }}
+    <select name="country" required autocomplete="country" aria-label="{{ label }}">
+      {{ options(request.form.get('country') or visitor_country() or 'CH') }}
+    </select>
+  </label>
+{% endmacro %}

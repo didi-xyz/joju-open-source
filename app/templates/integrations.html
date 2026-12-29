@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+{% set new_key = tr('Create key', 'Schlüssel erstellen', 'Créer une clé', 'Crea chiave') %}
+{% set revoke = tr('Revoke', 'Widerrufen', 'Révoquer', 'Revoca') %}
+{% set cancel = tr('Cancel', 'Abbrechen', 'Annuler', 'Annulla') %}
+{% set copy = tr('Copy', 'Kopieren', 'Copier', 'Copia') %}
+{% from 'integration_labels.html' import areas, grants with context %}
+{% set rotate = tr('Rotate key','Schlüssel erneuern','Renouveler la clé','Rinnova chiave') %}
+{% set activity = tr('Activity','Aktivität','Activité','Attività') %}
+{% set amount_limit = tr('Limit per transaction','Limit pro Vorgang','Limite par opération','Limite per operazione') %}
+{% set expiry_label = tr('Expires','Läuft ab','Expire le','Scade il') %}
+{% set time_options = [(7, tr('7 days','7 Tage','7 jours','7 giorni')), (30, tr('30 days','30 Tage','30 jours','30 giorni')),
+                       (90, tr('90 days','90 Tage','90 jours','90 giorni')), (365, tr('1 year','1 Jahr','1 an','1 anno'))] %}
+{% set manage = tr('Archive, trash and restore','Archivieren, löschen und wiederherstellen','Archiver, supprimer et restaurer','Archivia, elimina e ripristina') %}
+{% block title %}{{ tr('API keys','API-Schlüssel','Clés API','Chiavi API') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/integrations.css">{% endblock %}
+{% block workspace %}x-data='keySettings({{ keys|tojson }}, {{ grants|tojson }}, {{ profile.currency|tojson }}, {{ operations|tojson }})' @pagehide.window="forget(); $refs.modal.close()"{% endblock %}
+{% block actions %}
+  <button class="btn primary" @click="open()">{{ icon('plus',17) }} {{ new_key }}</button>
+{% endblock %}
+{% block content %}
+<div class="keys-workspace">
+  <div class="keys-row-header">
+    <a class="keys-back" href="/settings">{{ icon('arrow-left',15) }} {{ tr('Settings','Einstellungen','Paramètres','Impostazioni') }}</a>
+    <a class="keys-back" href="/automations#rules">{{ icon('pause',15) }}
+      {% if paused %}{{ tr('API access is paused · Manage','API-Zugriff pausiert · Verwalten','Accès API suspendu · Gérer','Accesso API sospeso · Gestisci') }}
+      {% else %}{{ tr('Pause API access and automations','API-Zugriff und Automationen pausieren','Suspendre l’accès API et les automatisations','Sospendi accesso API e automazioni') }}{% endif %}
+    </a>
+    <a class="keys-back" href="/settings/developers">OAuth 2.0</a>
+    <a class="keys-back" href="/settings/webhooks">{{ icon('webhook',15) }} Webhooks</a>
+    <a class="keys-back" href="/api-docs?lang={{ lang }}">{{ icon('book-open',15) }} {{ tr('API documentation','API-Dokumentation','Documentation API','Documentazione API') }}</a>
+  </div>
+  <div class="keys-columns">
+    <section class="keys-panel">
+      <h2>{{ profile.name }}</h2>
+      <p>{{ tr('Create a separate key for each task. Invoice keys can only access invoices they created.',
+        'Erstelle pro Aufgabe einen Schlüssel. Rechnungsschlüssel haben nur Zugriff auf selbst erstellte Rechnungen.',
+        'Créez une clé par tâche. Chaque clé de facturation accède uniquement aux factures qu’elle a créées.',
+        'Crea una chiave per ogni attività. Ogni chiave di fatturazione accede solo alle fatture che ha creato.') }}</p>
+      <div class="keys-empty" x-cloak x-show="keys.length === 0">
+        {{ icon('key-round',26) }}
+        <strong>{{ tr('No API keys yet','Noch keine API-Schlüssel','Aucune clé API','Nessuna chiave API') }}</strong>
+        <p>{{ tr('Create a separate key for each integration.', 'Erstelle für jede Integration einen eigenen Schlüssel.', 'Créez une clé par intégration.', 'Crea una chiave per ogni integrazione.') }}</p>
+      </div>
+      <template x-for="entry in keys" :key="entry.id">
+        <article class="keys-row">
+          <div class="keys-row-header">
+            <strong x-text="entry.name"></strong>
+            <span class="keys-revoked" x-show="entry.revoked_at || entry.expired"
+                  x-text="entry.revoked_at ? revokedLabel : expiredLabel"></span>
+          </div>
+          <div class="keys-line">
+            <code x-text="entry.prefix + '_…'"></code>
+            <span x-show="entry.can_issue">{{ tr('Drafts and issuing','Entwürfe und Ausstellung','Brouillons et émission','Bozze ed emissione') }}</span>
+            <span x-show="!entry.can_issue && entry.scope === 'invoices'">{{ tr('Drafts only','Nur Entwürfe','Brouillons uniquement','Solo bozze') }}</span>
+            <span x-show="entry.can_manage">{{ manage }}</span>
+            {% for kind in ('expenses','reports','payroll','assistant','receipt_upload','custom','workspace') %}
+            <span x-show="entry.scope === '{{ kind }}'">{{ areas[kind] }}</span>
+            {% endfor %}
+            <span x-show="entry.can_reconcile">{{ tr('Bank reconciliation','Bankabgleich','Rapprochement bancaire','Riconciliazione bancaria') }}</span>
+          </div>
+          <div class="keys-line" x-show="entry.scope==='assistant'" x-text="entry.permissions.map(p => grants[p]).join(' · ')"></div>
+          <details x-show="entry.permissions.length && entry.scope!=='assistant'" class="key-selected">
+            <summary>{{ tr('Allowed operations','Erlaubte Aktionen','Opérations autorisées','Operazioni consentite') }} (<span x-text="entry.permissions.length"></span>)</summary>
+            <template x-for="permission in entry.permissions"><code x-text="operationName(permission)"></code></template>
+          </details>
+          <div class="keys-line">
+            <span>{{ tr('Created','Erstellt','Créée','Creata') }} <time x-text="formatDate(entry.created_at)"></time></span>
+            <span x-show="entry.last_used_at">{{ tr('Last used','Zuletzt verwendet','Dernière utilisation','Ultimo utilizzo') }} <time x-text="formatDate(entry.last_used_at)"></time></span>
+            <span x-show="!entry.last_used_at">{{ tr('Never used','Noch nie verwendet','Jamais utilisée','Mai utilizzata') }}</span>
+            <span x-show="entry.expires_at">{{ expiry_label }} <time x-text="localTime(entry.expires_at)"></time></span>
+            <span x-show="entry.max_amount">{{ amount_limit }} <strong x-text="entry.max_amount ? entry.limit_currency + ' ' + entry.max_amount : ''"></strong></span>
+          </div>
+          <div class="keys-line keys-actions">
+            <button class="btn small" @click="showActivity(entry)" :disabled="busy">{{ activity }}</button>
+            <button class="btn small" @click="open(entry, 'rotate')" x-show="!entry.revoked_at && !entry.prefix.startsWith('oauth_')">{{ rotate }}</button>
+            <button class="btn small" @click="open(entry, 'revoke')" x-show="!entry.revoked_at">{{ revoke }}</button>
+          </div>
+        </article>
+      </template>
+    </section>
+    <section class="keys-panel keys-example">
+      <a class="keys-back" href="/api-docs?lang={{ lang }}#automations">{{ icon('workflow',16) }}
+        {{ tr('Connect an assistant or automation','Assistenten oder Automationen verbinden','Connecter un assistant ou une automatisation','Collega un assistente o un’automazione') }}
+        {{ icon('arrow-up-right',14) }}
+      </a>
+      <div class="keys-row-header">
+        <h2>{{ tr('Create a draft','Entwurf erstellen','Créer un brouillon','Crea una bozza') }}</h2>
+        <button class="btn small" @click="copy(example)">{{ icon('copy',14) }} {{ copy }}</button>
+      </div>
+      <p>{{ tr('Set JOJU_API_KEY on your server. Use a different Idempotency-Key for each new invoice and reuse it for retries.',
+        'Setze JOJU_API_KEY auf deinem Server. Nutze pro Rechnung einen neuen Idempotency-Key und bei Wiederholungen denselben.',
+        'Définissez JOJU_API_KEY sur votre serveur. Utilisez un Idempotency-Key par facture et réutilisez-le pour chaque nouvelle tentative.',
+        'Imposta JOJU_API_KEY sul server. Usa un Idempotency-Key per fattura e riutilizzalo per i tentativi successivi.') }}</p>
+      <pre tabindex="0" x-text="example"></pre>
+      <p>{{ tr('To issue immediately, add "issue": true with a key that permits issuing.',
+        'Zum sofortigen Ausstellen füge "issue": true mit einem dafür berechtigten Schlüssel hinzu.',
+        'Pour émettre la facture immédiatement, ajoutez "issue": true avec une clé autorisée.',
+        'Per emettere subito la fattura, aggiungi "issue": true usando una chiave abilitata.') }}</p>
+      <h3>{{ tr('Use the same key','Mit demselben Schlüssel','Avec la même clé','Con la stessa chiave') }}</h3>
+      <code>GET /api/v1/invoices/{id}</code>
+      <code>GET /api/v1/invoices/{id}/pdf</code>
+      <code>GET · POST /api/v1/invoices/<wbr>{id}/<wbr>reminders</code>
+      <code>GET /api/v1/invoices/{id}/<wbr>reminders/<wbr>{reminder_id}/pdf</code>
+    </section>
+  </div>
+  <dialog x-ref="modal" aria-labelledby="key-modal-title" @close="forget()" @cancel="if(busy) $event.preventDefault()">
+    <form @submit.prevent="submit()">
+      <h2 id="key-modal-title" x-text="heading"></h2>
+      <div x-show="!target && !secret">
+        <label class="field">{{ tr('Key name','Schlüsselname','Nom de la clé','Nome della chiave') }}
+          <input required maxlength="80" x-ref="name" x-model="name" :disabled="!!target || !!secret || busy"
+                 placeholder="{{ tr('e.g. Online store','z. B. Onlineshop','Ex. Boutique en ligne','Es. Negozio online') }}" autocomplete="off">
+        </label>
+        <fieldset class="key-purposes" :disabled="busy || !!target || !!secret">
+          <legend>{{ tr('Choose one purpose','Einen Zweck wählen','Choisissez un usage','Scegli un utilizzo') }}</legend>
+          {% for kind, name in areas.items() if kind != 'payroll' or profile.country == 'CH' %}
+          <label><input type="radio" name="scope" value="{{ kind }}" x-model="scope" @change="resetPermissions()">{{ name }}</label>
+          {% endfor %}
+        </fieldset>
+        <section x-show="scope==='custom' || ['invoices','bank','expenses','reports'].includes(scope)" class="keys-grants">
+          <label x-show="scope!=='custom'" class="keys-checkbox"><input type="checkbox" x-model="restrict" @change="permissions=[]">
+            {{ tr('Limit to selected operations','Auf einzelne Aktionen beschränken','Limiter aux opérations choisies','Limita alle operazioni selezionate') }}</label>
+          <template x-if="selecting">
+            <div>
+              <p x-show="scope==='custom'">{{ tr(
+                'Choose exactly what this key can do across your company. Actions run immediately. Use /api/workspace/v1.',
+                'Wähle erlaubte Aktionen für die ganze Firma. Sie werden sofort ausgeführt. Nutze /api/workspace/v1.',
+                'Choisissez les actions autorisées pour toute l’entreprise. Exécution immédiate via /api/workspace/v1.',
+                'Seleziona le operazioni consentite per tutta l’azienda. Esecuzione immediata tramite /api/workspace/v1.') }}</p>
+              <label class="field">{{ tr('Find an operation','Aktion suchen','Rechercher une opération','Cerca operazione') }}
+                <input type="search" x-model="filter" @keydown.enter.prevent placeholder="GET /invoices">
+              </label>
+              <div class="key-selected keys-line">
+                <strong><span x-text="permissions.length"></span> {{ tr('selected','ausgewählt','sélectionnées','selezionate') }}</strong>
+                <button type="button" class="keys-back" x-show="scope==='custom'" @click="emailPreset()">{{ tr('Invoice email preset','Vorlage für Rechnungsversand','Envoi de factures par e-mail','Invio fatture per e-mail') }}</button>
+                <button type="button" class="keys-back" @click="permissions=[];filter=''">{{ tr('Clear','Leeren','Effacer','Svuota') }}</button>
+              </div>
+              <div class="key-operations">
+                <p x-show="!options.length">{{ tr('No results','Keine Treffer','Aucun résultat','Nessun risultato') }}</p>
+                <template x-for="op in options" :key="op.id">
+                  <label><input type="checkbox" :value="op.id" x-model="permissions">
+                    <span><strong x-text="op.label"></strong><code x-text="op.method+' '+op.path"></code></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+          </template>
+        </section>
+        <section x-show="scope==='workspace' && !target && !secret" class="keys-grants">
+          <p>{{ tr('Can read payroll, change bank details, issue and delete documents, record payments and send company emails without review. Use only on a trusted server. Choose an expiry.',
+            'Kann Löhne lesen, Bankdaten ändern, Dokumente ausstellen und löschen, Zahlungen erfassen und E-Mails ohne Prüfung versenden. Nur auf vertrauenswürdigen Servern einsetzen. Ablaufdatum wählen.',
+            'Peut lire les salaires, modifier les coordonnées bancaires, émettre et supprimer des documents, enregistrer des paiements et envoyer des e-mails sans validation. Serveur de confiance uniquement. Choisissez une expiration.',
+            'Può leggere i salari, cambiare dati bancari, emettere ed eliminare documenti, registrare pagamenti e inviare e-mail senza verifica. Usa solo su un server fidato. Scegli una scadenza.') }}</p>
+          <label><input type="checkbox" :required="scope==='workspace' && !target && !secret" x-model="fullAccess">
+            {{ tr('I authorize full access','Ich erlaube Vollzugriff','J’autorise l’accès complet','Autorizzo l’accesso completo') }}</label>
+        </section>
+        <p x-show="scope==='receipt_upload'">{{ tr('Upload files for review. Cannot browse existing receipts.',
+          'Dateien zur Prüfung hochladen. Kein Zugriff auf bestehende Belege.',
+          'Déposer des fichiers à vérifier. Pas d’accès aux justificatifs existants.',
+          'Carica documenti da verificare. Nessun accesso ai giustificativi esistenti.') }}</p>
+        <section x-show="scope==='assistant'" class="keys-grants">
+          <p>{{ tr('Select only what the connection needs. Read access includes company records created by other users.',
+            'Nur nötige Rechte auswählen. Lesezugriff umfasst auch Firmendaten anderer Benutzer.',
+            'Limitez les droits au strict nécessaire. La lecture inclut les données de l’entreprise saisies par d’autres utilisateurs.',
+            'Concedi solo gli accessi necessari. La lettura include anche i dati aziendali inseriti da altri utenti.') }}</p>
+          {% for writing, label in [(false, tr('Read','Lesen','Lire','Leggi')), (true, tr('Prepare for review','Zur Prüfung vorbereiten','Préparer pour validation','Prepara per la verifica'))] %}
+          <fieldset class="key-purposes" :disabled="busy || scope!=='assistant' || !!secret || !!target">
+            <legend>{{ label }}</legend>
+            <div class="keys-choices">
+              {% for grant, name in grants.items() if grant.endswith('_drafts') == writing %}
+              <label><input type="checkbox" value="{{ grant }}" x-model="permissions">{{ name }}</label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          {% endfor %}
+          <p x-show="permissions.includes('reminder_drafts') && !permissions.includes('invoices')" role="alert">
+            {{ tr('Select Invoices under Read to prepare reminders.', 'Wähle unter Lesen auch Rechnungen für Mahnungen aus.',
+              'Cochez Factures sous Lire pour préparer les rappels.', 'Seleziona Fatture in Leggi per preparare i solleciti.') }}
+          </p>
+          <p x-show="permissions.includes('payment_drafts') && (!permissions.includes('invoices') || !permissions.includes('payments'))" role="alert">
+            {{ tr('Select Invoices and Payments under Read.', 'Wähle unter Lesen Rechnungen und Zahlungen aus.', 'Cochez Factures et Paiements sous Lire.', 'Seleziona Fatture e Pagamenti in Leggi.') }}
+          </p>
+        </section>
+        <label class="keys-checkbox" x-show="scope==='invoices'">
+          <input type="checkbox" x-model="canIssue" :disabled="busy || scope!=='invoices'">
+          {{ tr('Allow this key to issue invoices','Ausstellen von Rechnungen erlauben','Autoriser cette clé à émettre des factures','Consenti a questa chiave di emettere fatture') }}
+          <small>{{ tr('Includes reminders with optional fees.', 'Einschliesslich Mahnungen mit optionaler Gebühr.', 'Inclut les rappels avec frais facultatifs.', 'Include i solleciti con spese facoltative.') }}</small>
+        </label>
+        <label class="keys-checkbox" x-show="scope==='invoices'">
+          <input type="checkbox" x-model="canManage" :disabled="busy || scope!=='invoices'">
+          {{ manage }}
+          <small>{{ tr('Only invoices created by this key.', 'Nur mit diesem Schlüssel erstellte Rechnungen.', 'Seulement les factures créées avec cette clé.', 'Solo le fatture create con questa chiave.') }}</small>
+        </label>
+        <p x-show="scope==='expenses'">{{ tr('View and record company expenses. Excludes payroll and receipt files.', 'Firmenausgaben lesen und erfassen. Ohne Löhne und Belegdateien.', 'Consulter et saisir les dépenses. Salaires et fichiers exclus.', 'Consulta e registra spese. Salari e allegati esclusi.') }}</p>
+        <p x-show="scope==='reports'">{{ tr('Export sales and expenses in PDF and Excel, excluding payroll.', 'Umsatz und Ausgaben ohne Lohnkosten als PDF und Excel exportieren.', 'Exporter ventes et dépenses hors salaires en PDF et Excel.', 'Esporta ricavi e spese esclusi i salari in PDF ed Excel.') }}</p>
+        <p x-show="scope==='payroll'">{{ tr('Confidential. Generates PDFs with saved salary data for any employee. No payroll postings.', 'Vertraulich. Erstellt PDFs mit gespeicherten Lohndaten aller Mitarbeitenden. Keine Buchungen.', 'Confidentiel. Génère des PDF avec les salaires enregistrés du personnel. Aucune écriture.', 'Riservato. Genera PDF con i salari salvati di tutti i dipendenti. Nessuna registrazione contabile.') }}</p>
+        <p x-show="scope==='bank'">{{ tr('See customer names, balances and imports. Record and reverse payments across this company.',
+            'Kundennamen, Salden und Importe einsehen. Zahlungen für die ganze Firma buchen und stornieren.',
+            'Consulter les noms des clients, soldes et imports. Enregistrer et annuler des paiements pour toute l’entreprise.',
+            'Consulta nomi dei clienti, saldi e importazioni. Registra e storna pagamenti per tutta l’azienda.') }}</p>
+        <div x-show="supportsLimit" class="keys-limit">
+          <label class="field">{{ amount_limit }}
+            <input type="number" min="0.001" step="any" inputmode="decimal" x-model="maxAmount"
+                   :disabled="!supportsLimit || busy || !!target || !!secret"
+                   placeholder="{{ tr('No limit','Kein Limit','Sans limite','Nessun limite') }}">
+          </label>
+          <label class="field">{{ tr('Currency','Währung','Devise','Valuta') }}
+            <select x-model="currency" :disabled="!maxAmount || busy">
+              {% for code in currencies %}<option>{{ code }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <p x-show="supportsLimit && maxAmount">{{ tr('Other currencies are blocked. The limit includes tax and reminder fees. Recurring expenses are checked per occurrence.',
+          'Andere Währungen sind gesperrt. Das Limit umfasst Steuern und Mahngebühren. Bei laufenden Ausgaben gilt es pro Buchung.',
+          'Les autres devises sont bloquées. La limite inclut les taxes et frais de rappel. Elle s’applique à chaque dépense récurrente.',
+          'Le altre valute sono bloccate. Il limite include imposte e spese di sollecito. Si applica a ogni singola spesa ricorrente.') }}</p>
+      </div>
+      <div x-show="target && !secret">
+        <strong x-text="target?.name"></strong>
+        <p x-show="mode==='rotate'">{{ tr('The current secret stops working immediately. Update the connected app with the new one. Permissions, existing invoices and retry history stay the same.',
+          'Der alte Schlüssel wird sofort ungültig. Hinterlege den neuen Schlüssel in der verbundenen App. Rechte, Rechnungen und bisherige Aufträge bleiben erhalten.',
+          'L’ancienne clé cesse immédiatement de fonctionner. Installez la nouvelle dans l’application connectée. Les autorisations, factures et historiques sont conservés.',
+          'La vecchia chiave non funzionerà più. Salva quella nuova nell’app collegata. I permessi, le fatture e lo storico restano invariati.') }}</p>
+        <p x-show="mode==='revoke'">{{ tr('Access ends immediately. Your invoices stay in this workspace.',
+          'Der Zugriff endet sofort. Deine Rechnungen bleiben hier verfügbar.',
+          'L’accès prend fin immédiatement. Vos factures restent disponibles ici.',
+          'L’accesso termina subito. Le fatture rimangono disponibili qui.') }}</p>
+      </div>
+      <label class="field keys-expiry" x-show="!secret && mode!=='revoke'">{{ tr('Validity','Gültigkeit','Validité','Validità') }}
+        <select x-model="duration" :required="needsExpiry && !target && !secret" :disabled="busy || !!secret || mode==='revoke'">
+          <option value="" :disabled="!!target?.expired || needsExpiry" x-text="target ? keepExpiry : needsExpiry ? expiryPrompt : noExpiry"></option>
+          {% for days, label in time_options %}<option value="{{ days }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <template x-if="secret">
+        <div>
+          <p>{{ tr('Save this secret now. It will only be shown once. Keep it on your server.',
+            'Speichere den Schlüssel jetzt. Er wird nur einmal angezeigt. Bewahre ihn auf deinem Server auf.',
+            'Enregistrez cette clé maintenant. Elle ne sera affichée qu’une seule fois. Conservez-la sur votre serveur.',
+            'Salva subito questa chiave. Verrà mostrata una sola volta. Conservala sul server.') }}</p>
+          <textarea x-ref="token" :value="secret" aria-label="{{ tr('Secret key','Geheimer Schlüssel','Clé secrète','Chiave segreta') }}" readonly
+                    autocomplete="off" spellcheck="false" rows="3" @focus="$el.select()"></textarea>
+        </div>
+      </template>
+      <p class="keys-error" role="alert" x-show="error" x-text="error"></p>
+      <footer>
+        <button type="button" class="btn" x-show="!secret" @click="$refs.modal.close()" :disabled="busy">{{ cancel }}</button>
+        <button type="button" class="btn" x-show="secret" @click="copy(secret)">{{ icon('copy',14) }} <span x-text="copied ? copiedLabel : copyLabel"></span></button>
+        <button type="submit" class="btn" :class="mode==='revoke' ? 'danger' : 'primary'"
+                :disabled="busy || (!secret && selecting && !permissions.length) || (!secret && scope==='assistant' && (!permissions.length || (permissions.includes('reminder_drafts') && !permissions.includes('invoices')) || (permissions.includes('payment_drafts') && (!permissions.includes('invoices') || !permissions.includes('payments')))))" x-text="action"></button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog x-ref="history" aria-labelledby="history-title">
+    <h2 id="history-title">{{ activity }}</h2>
+    <strong x-text="historyName"></strong>
+    <p>{{ tr('Last 20 actions. Times are local to this device.', 'Letzte 20 Aktionen in Ortszeit dieses Geräts.',
+             '20 dernières actions, heure locale de cet appareil.', 'Ultime 20 azioni, ora locale del dispositivo.') }}</p>
+    <p x-show="!history.length">{{ tr('No activity recorded yet.','Noch keine Aktivitäten erfasst.','Aucune activité enregistrée.','Nessuna attività registrata.') }}</p>
+    <template x-for="(event,i) in history" :key="i">
+      <div class="keys-line keys-event"><time x-text="localTime(event.at)"></time><code x-text="eventLabel(event.operation)"></code></div>
+    </template>
+    <footer><button class="btn primary" @click="$refs.history.close()">{{ tr('Close','Schliessen','Fermer','Chiudi') }}</button></footer>
+  </dialog>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/integrations.js"></script>{% endblock %}

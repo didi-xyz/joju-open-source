@@ -1,0 +1,40 @@
+<dialog class="pr-dialog small" x-ref="historyDelete" aria-labelledby="pr-delete-title"
+        @close="deleting = []" @cancel="if (busy) $event.preventDefault()">
+  <form @submit.prevent>
+    <header>
+      <h2 id="pr-delete-title">
+        <span x-show="deleting.length === 1">{{ delete_slip }}</span>
+        <span x-show="deleting.length > 1">{{ tr('Clear history','Verlauf leeren','Effacer l’historique','Cancella storico') }} (<span x-text="deleting.length"></span>)</span>
+      </h2>
+      <button type="button" class="icon-btn" aria-label="{{ close }}" :disabled="busy" @click="$refs.historyDelete.close()">{{ icon('x',18) }}</button>
+    </header>
+    <b x-text="employees.find(e=>e.id===historyId)?.name"></b>
+    <div class="pr-delete-list">
+      <template x-for="slip in deleting" :key="(slip.generated?'pdf-':'booked-') + slip.id">
+        <div class="pr-money">
+          <span>
+            <span x-text="statementLabel(slip)"></span>
+            <small>
+              <span x-show="slip.generated">{{ tr('PDF only','Nur PDF','PDF seul','Solo PDF') }}</span>
+              <span x-show="slip.voided">{{ cancelled }}</span>
+              · <span x-text="formatDate(slip.created_at)"></span>
+            </small>
+          </span>
+          <strong x-text="formatMoney(slip.payout)"></strong>
+        </div>
+      </template>
+    </div>
+    <p class="pr-caption">{{ tr(
+      'The listed payslips and their email history will be permanently deleted. Recorded expenses and emails already sent stay unchanged.',
+      'Die aufgeführten Abrechnungen und ihr E-Mail-Verlauf werden endgültig gelöscht. Verbuchte Ausgaben und bereits versandte E-Mails bleiben unverändert.',
+      'Les fiches listées et leur historique d’envoi seront définitivement supprimés. Les charges comptabilisées et les e-mails déjà envoyés restent inchangés.',
+      'Le buste paga elencate e lo storico degli invii verranno eliminati definitivamente. Le spese registrate e le email già inviate restano invariate.') }}</p>
+    <p class="pr-error" role="alert" x-show="dialogError" x-text="dialogError"></p>
+    <footer>
+      <button type="button" autofocus class="btn" @click="$refs.historyDelete.close()" :disabled="busy">{{ cancel }}</button>
+      <button type="button" class="btn danger" @click="deleteHistory" :disabled="busy || !deleting.length">
+        {{ icon('trash-2',15) }} {{ tr('Delete','Löschen','Supprimer','Elimina') }}
+      </button>
+    </footer>
+  </form>
+</dialog>

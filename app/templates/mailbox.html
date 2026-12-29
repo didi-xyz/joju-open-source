@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+{% from 'mail_status.html' import entry with context %}
+{% block title %}{{ tr('Company email','Firmen-E-Mail','E-mail professionnel','E-mail aziendale') }}{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/manage.css">
+  {% if box %}<link rel="stylesheet" href="/static/document-mail.css"><link rel="stylesheet" href="/static/mailbox.css">{% endif %}
+{% endblock %}
+{% block scripts %}{% if box %}<script defer src="/static/mailbox.js"></script>{% endif %}{% endblock %}
+{% block actions %}<a class="btn" href="/settings">{{ icon('arrow-left') }} {{ tr('Settings','Einstellungen','Paramètres','Impostazioni') }}</a>{% endblock %}
+{% macro fields(action) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="action" value="{{ action }}">
+<input type="hidden" name="version" value="{{ box.version if box else 0 }}">
+{% if box %}<input type="hidden" name="current_address" value="{{ box.address }}">{% endif %}
+{% endmacro %}
+{% block content %}
+{% set path = url_for('mailbox.settings',workspace=oid) %}
+{% set posted = request.form if error else {} %}
+{% set retry = error == 'templates' %}
+<div class="mg mg-stack" style="max-width:730px;margin-inline:auto;overflow-wrap:anywhere">
+  {% if error %}
+    <p role="alert" class="mg-notice bad">
+    {% if retry %}
+      {{ tr('Check the templates. Use “Insert field” for placeholders, limit repetitions and keep the subject on one line.',
+        'Prüfe die Vorlagen. Verwende «Feld einfügen» für Platzhalter, wenige Wiederholungen und nur eine Betreffzeile.',
+        'Vérifiez les modèles. Utilisez « Insérer un champ », limitez les répétitions et gardez l’objet sur une ligne.',
+        'Verifica i modelli. Usa «Inserisci campo», limita le ripetizioni e scrivi l’oggetto su una riga.') }}
+    {% elif error == 'sent' %}
+      {{ tr('Check the IMAP server, password and Sent folder. Sending settings are unchanged.',
+        'Prüfe IMAP-Server, Passwort und Ordner «Gesendet». Die Versandeinstellungen bleiben unverändert.',
+        'Vérifiez le serveur IMAP, le mot de passe et le dossier des messages envoyés. Les paramètres d’envoi restent inchangés.',
+        'Verifica server IMAP, password e cartella della posta inviata. Le impostazioni di invio restano invariate.') }}
+    {% elif error == 'duplicate' %}
+      {{ tr('This address is already connected.','Diese Adresse ist bereits verbunden.',
+        'Cette adresse est déjà connectée.','Questo indirizzo è già collegato.') }}
+    {% elif error == 'login' %}
+      {{ tr('Your provider rejected the login. Check the email address and app password.',
+        'Dein Anbieter hat die Anmeldung abgelehnt. Prüfe E-Mail-Adresse und App-Passwort.',
+        'Votre fournisseur a refusé la connexion. Vérifiez l’adresse e-mail et le mot de passe d’application.',
+        'Il provider ha rifiutato l’accesso. Verifica e-mail e password per app.') }}
+    {% elif error == 'secure' %}
+      {{ tr('Secure sign-in failed. Check that this SMTP server supports TLS and a mailbox password.',
+        'Sichere Anmeldung fehlgeschlagen. Prüfe, ob der SMTP-Server TLS und die Anmeldung per Passwort unterstützt.',
+        'Connexion sécurisée impossible. Vérifiez si le serveur SMTP accepte TLS et la connexion par mot de passe.',
+        'Accesso sicuro non riuscito. Verifica che il server SMTP supporti TLS e accesso con password.') }}
+    {% elif error == 'server' %}
+      {{ tr('Could not connect. Check the SMTP server and port, then try again.',
+        'Keine Verbindung. Prüfe SMTP-Server und Port und versuche es erneut.',
+        'Connexion impossible. Vérifiez le serveur SMTP et le port, puis réessayez.',
+        'Connessione non riuscita. Verifica server SMTP e porta, poi riprova.') }}
+    {% else %}
+      {{ tr('Check your email address, SMTP hostname and app password.',
+        'Prüfe E-Mail-Adresse, SMTP-Servername und App-Passwort.',
+        'Vérifiez votre adresse e-mail, le nom du serveur SMTP et le mot de passe d’application.',
+        'Verifica indirizzo e-mail, nome del server SMTP e password per app.') }}
+    {% endif %}
+    </p>
+  {% elif request.args.get("saved") %}<p class="mg-notice" role="status">{{ tr('Changes saved','Änderungen gespeichert','Modifications enregistrées','Modifiche salvate') }}</p>{% endif %}
+  {% macro connection_form() %}
+  <form class="mg-stack{% if not box %} mg-card mg-pad{% endif %}" method="post" action="{{ path }}" x-data="{saving:false}" @submit="saving=true">
+    {{ fields('add' if box else 'connect') }}
+    {% if not box %}
+    <h2>{{ tr('Send from your own mailbox','Mit deinem Postfach senden','Envoyer depuis votre messagerie','Invia dalla tua casella') }}</h2>
+    <p>{{ tr('Send invoices, quotes and reminders with PDFs attached. Replies go straight to you.',
+      'Versende Rechnungen, Angebote und Mahnungen mit PDF. Antworten gehen direkt an dich.',
+      'Envoyez factures, devis et rappels en PDF. Les réponses vous parviennent directement.',
+      'Invia fatture, preventivi e solleciti in PDF. Le risposte arrivano a te.') }}</p>
+    {% elif box.allow_staff %}
+    <p class="mg-caption">{{ tr('Staff with sending permission will also be able to use this mailbox.',
+      'Mitarbeitende mit Versandberechtigung können auch dieses Postfach verwenden.',
+      'Les membres autorisés à envoyer des e-mails pourront aussi utiliser cette boîte.',
+      'Il personale autorizzato all’invio potrà usare anche questa casella.') }}</p>
+    {% endif %}
+    {% set attempt = posted if posted.get('action') in ['connect','add'] else {} %}
+    <div class="mg-form">
+      <label class="mg-field wide">{{ tr('Email address','E-Mail-Adresse','Adresse e-mail','Indirizzo e-mail') }}
+        <input type="email" autocomplete="off" name="address" required maxlength="254" placeholder="billing@example.ch" value="{{ attempt.get('address','')[:254] }}"></label>
+      <label class="mg-field">{{ tr('Outgoing server','Postausgangsserver','Serveur sortant','Server in uscita') }} (SMTP)
+        <input name="host" required maxlength="253" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="smtp.example.ch" value="{{ attempt.get('host','')[:253] }}"></label>
+      <label class="mg-field">{{ tr('Port','Port','Port','Porta') }}<select name="port"><option value="587">587 · STARTTLS</option><option value="465" {% if attempt.get('port')=='465' %}selected{% endif %}>465 · TLS</option></select></label>
+      <label class="mg-field wide">{{ tr('App password','App-Passwort','Mot de passe d’application','Password per app') }}
+        <input type="password" autocomplete="new-password" name="secret" required maxlength="512"></label>
+    </div>
+    <p class="mg-caption">{{ tr('Your provider must allow SMTP login with your full email address and a password. Use an app password issued for Joju if available.',
+      'Dein Anbieter muss die SMTP-Anmeldung mit vollständiger E-Mail-Adresse und Passwort erlauben. Verwende nach Möglichkeit ein eigenes App-Passwort für Joju.',
+      'Votre fournisseur doit accepter la connexion SMTP avec votre adresse complète et un mot de passe. Utilisez si possible un mot de passe d’application réservé à Joju.',
+      'Il provider deve consentire l’accesso SMTP con e-mail completa e password. Se disponibile, usa una password per app dedicata a Joju.') }}</p>
+    <p class="mg-caption">{{ tr('Joju verifies the login and encrypts the password. No test email is sent.',
+      'Joju prüft die Anmeldung und speichert das Passwort verschlüsselt. Es wird keine Testmail verschickt.',
+      'Joju vérifie la connexion et chiffre le mot de passe sans envoyer de message test.',
+      'Joju verifica l’accesso e cifra la password senza inviare messaggi di prova.') }}</p>
+    <div><button class="mg-btn primary" :disabled="saving">{{ icon('plug') }}{{ tr('Verify and connect','Prüfen und verbinden','Vérifier et connecter','Verifica e collega') }}</button></div>
+  </form>
+  {% endmacro %}
+  {% if not box %}
+    {{ connection_form() }}
+  {% else %}
+  <section class="mg-card mg-pad mg-stack compact mail-senders">
+    <h2>{{ tr('Sender addresses','Absenderadressen','Adresses d’expédition','Indirizzi mittente') }}</h2>
+    <p class="mg-caption">{{ tr('Choose a sender and edit the recipient before sending an invoice, quote or reminder.',
+      'Wähle vor dem Versand von Rechnungen, Angeboten und Mahnungen Absender und Empfänger aus.',
+      'Choisissez l’expéditeur et modifiez le destinataire avant d’envoyer une facture, un devis ou un rappel.',
+      'Scegli il mittente e modifica il destinatario prima di inviare una fattura, un preventivo o un sollecito.') }}</p>
+    {% for sender in [box] + senders %}
+    {% set primary = loop.first %}
+    {% set renewing = posted.get('action')=='renew' and posted.get('address')==sender.address %}
+    <div class="mail-account">
+      <div>
+        <h3>{{ sender.address }}</h3>
+        <p class="mg-caption">{% if primary %}<strong>{{ tr('Default','Standard','Par défaut','Predefinito') }}</strong> · {% endif %}{{ sender.host }} · {{ sender.port }}</p>
+        {% if sender.sent_host %}
+          <p class="mg-caption">{{ tr('Sent copies enabled','Kopien in «Gesendet» aktiv','Copie des envois activée','Copia nella posta inviata attiva') }} · {{ sender.sent_host }}</p>
+        {% endif %}
+      </div>
+      {% set retry_sent = error == 'sent' and posted.get('address')==sender.address %}
+      <details class="mail-manage" {% if renewing or retry_sent %}open{% endif %}>
+        {% set manage = tr('Manage','Verwalten','Gérer','Gestisci') %}
+        <summary class="mg-link" aria-label="{{ manage }} {{ sender.address }}">{{ manage }} {{ icon('chevron-down',16) }}</summary>
+        <div class="mg-stack compact">
+          {% if not primary %}
+          <form method="post" class="mg-stack compact" action="{{ path }}">
+            {{ fields('default') }}
+            <input type="hidden" name="address" value="{{ sender.address }}">
+            <p class="mg-caption">{{ tr('Scheduled reminders and future payslips will use the new default address.',
+              'Geplante Mahnungen und künftige Lohnabrechnungen werden von der neuen Standardadresse versendet.',
+              'La nouvelle adresse par défaut servira aux rappels planifiés et aux prochaines fiches de salaire.',
+              'I solleciti programmati e le prossime buste paga useranno il nuovo indirizzo predefinito.') }}</p>
+            <div><button class="mg-btn">{{ tr('Set as default','Als Standard festlegen','Définir par défaut','Imposta come predefinito') }}</button></div>
+          </form>
+          {% endif %}
+          <details {% if retry_sent %}open{% endif %}>
+            <summary class="mg-link">{{ tr('Save a copy in Sent','Kopie in «Gesendet» speichern','Copie dans les messages envoyés','Copia nella posta inviata') }} {{ icon('chevron-down',14) }}</summary>
+            <form class="mg-stack compact" method="post" action="{{ path }}">
+              {{ fields('sent_off' if sender.sent_host else 'sent_on') }}
+              <input type="hidden" name="address" value="{{ sender.address }}">
+              <input type="hidden" name="host" value="{{ sender.host }}">
+              {% if sender.sent_host %}
+                <p class="mg-caption">{{ sender.sent_host }} · IMAP 993</p>
+                <div><button class="mg-btn">{{ tr('Stop saving copies','Kopien deaktivieren','Désactiver les copies','Disattiva copie') }}</button></div>
+              {% else %}
+                <p class="mg-caption">{{ tr(
+                  'Save new invoices, quotes and reminders with attachments and Bcc in this mailbox. Leave off if your provider already saves sent mail, as Gmail does.',
+                  'Neue Rechnungen, Angebote und Mahnungen mit Anhängen und Bcc in diesem Postfach speichern. Ausgeschaltet lassen, wenn der Anbieter bereits Kopien speichert, etwa Gmail.',
+                  'Enregistrez les nouvelles factures, devis et rappels avec pièces jointes et Cci. Laissez cette option désactivée si votre fournisseur le fait déjà, comme Gmail.',
+                  'Salva nuove fatture, preventivi e solleciti con allegati e Ccn. Lascia disattivato se il gestore salva già una copia, come Gmail.') }}</p>
+                <label class="mg-field">{{ tr('IMAP server','IMAP-Server','Serveur IMAP','Server IMAP') }} · TLS 993
+                  <input name="sent_host" required maxlength="253" autocapitalize="none" autocomplete="off" spellcheck="false"
+                    value="{{ posted.get('sent_host','')[:253] if retry_sent else trusted_host(sender.host) }}">
+                </label>
+                <label class="mg-field">{{ tr('IMAP password','IMAP-Passwort','Mot de passe IMAP','Password IMAP') }}
+                  <input name="sent_secret" type="password" maxlength="512" autocomplete="new-password">
+                </label>
+                <p class="mg-caption">{{ tr('Leave blank to use your saved login only for','Leer lassen, um die gespeicherten Anmeldedaten nur für diesen Server zu verwenden','Laissez vide pour utiliser les identifiants enregistrés uniquement pour','Lascia vuoto per usare le credenziali salvate solo per') }} <strong>{{ trusted_host(sender.host) }}</strong>.</p>
+                <div><button class="mg-btn">{{ tr('Verify and enable','Prüfen und aktivieren','Vérifier et activer','Verifica e attiva') }}</button></div>
+              {% endif %}
+            </form>
+          </details>
+          <details {% if renewing %}open{% endif %}>
+            <summary class="mg-link">{{ tr('Update app password','App-Passwort ändern','Changer le mot de passe d’application','Aggiorna password per app') }}</summary>
+            <form class="mg-stack compact" method="post" action="{{ path }}" x-data="{saving:false}" @submit="saving=true">
+              {{ fields('renew') }}
+              <input type="hidden" name="address" value="{{ sender.address }}">
+              <input type="hidden" name="host" value="{{ sender.host }}">
+              <p class="mg-caption">{{ tr('Templates and scheduled reminders stay in place. Joju keeps the current password until the new login succeeds.',
+                'Vorlagen und geplante Mahnungen bleiben erhalten. Joju ändert das Passwort erst nach erfolgreicher Anmeldung.',
+                'Les modèles et les rappels prévus restent en place. Joju conserve le mot de passe actuel jusqu’à la réussite du nouvel accès.',
+                'Modelli e solleciti restano attivi. Joju mantiene la password attuale fino alla verifica del nuovo accesso.') }}</p>
+              <label class="mg-field">{{ tr('New app password','Neues App-Passwort','Nouveau mot de passe d’application','Nuova password per app') }}
+                <input type="password" name="secret" autocomplete="new-password" required maxlength="512"></label>
+              <div><button class="mg-btn" :disabled="saving">{{ tr('Verify and save','Prüfen und speichern','Vérifier et enregistrer','Verifica e salva') }}</button></div>
+            </form>
+          </details>
+          {% if primary and senders %}
+          <p class="mg-caption">{{ tr('To disconnect this mailbox, first set another one as default.',
+            'Lege vor dem Trennen ein anderes Postfach als Standard fest.',
+            'Pour déconnecter cette boîte, définissez d’abord une autre adresse par défaut.',
+            'Prima di scollegare questa casella, imposta un altro indirizzo predefinito.') }}</p>
+          {% else %}
+          <details>
+            <summary class="mg-link mg-red">{{ tr('Disconnect','Trennen','Déconnecter','Scollega') }}</summary>
+            <form method="post" action="{{ path }}">
+              {{ fields('disconnect' if primary else 'remove') }}
+              <input type="hidden" name="address" value="{{ sender.address }}">
+              <button class="mg-btn mg-red">{{ tr('Remove mailbox and stop reminders','Postfach entfernen und Mahnungen stoppen','Supprimer la connexion et arrêter les rappels','Rimuovi casella e ferma solleciti') if primary else tr('Remove this mailbox','Postfach entfernen','Retirer cette boîte','Rimuovi casella') }}</button>
+            </form>
+          </details>
+          {% endif %}
+        </div>
+      </details>
+    </div>
+    {% endfor %}
+    <details class="mail-add" {% if posted.get('action')=='add' %}open{% endif %}>
+      <summary class="mg-link">{{ icon('plus') }} {{ tr('Add mailbox','Postfach hinzufügen','Ajouter une boîte mail','Aggiungi casella') }}</summary>
+      {{ connection_form() }}
+    </details>
+  </section>
+  <form id="templates" class="mg-card mg-pad mg-stack compact" method="post" action="{{ path }}">
+    {{ fields('templates') }}
+    <h2>{{ tr('Email templates','E-Mail-Vorlagen','Modèles d’e-mail','Modelli e-mail') }}</h2>
+    <p class="mg-caption">{{ tr(
+      'Blank fields use the default text in the document’s language. Custom text stays the same in every language.',
+      'Leere Felder verwenden den Standardtext in der Dokumentsprache. Eigene Texte werden nicht übersetzt.',
+      'Les champs vides reprennent le texte par défaut dans la langue du document. Vos textes ne sont pas traduits.',
+      'I campi vuoti usano il testo predefinito nella lingua del documento. I tuoi testi non vengono tradotti.') }}</p>
+    {% set standard = tr('Default','Standard','Par défaut','Predefinito') %}
+    {% set custom = tr('Custom','Eigener Text','Personnalisé','Personalizzato') %}
+    {% set insert = tr('Insert field','Feld einfügen','Insérer un champ','Inserisci campo') %}
+    {% set reset = tr('Use defaults','Zurücksetzen','Réinitialiser','Ripristina') %}
+    {% for key,label in [('invoice',tr('Invoices','Rechnungen','Factures','Fatture')), ('quote',tr('Quotes','Angebote','Devis','Preventivi')), ('reminder',tr('Reminders','Mahnungen','Rappels','Solleciti'))] %}
+    {% set current = box.templates.get(key,{}) %}
+    {% set subject = posted.get(key ~ '_subject', current.get('subject','')) %}
+    {% set body = posted.get(key ~ '_body', current.get('body','')) %}
+    <details class="mail-template" data-example='{{ example_message(key, lang, profile.name, profile.currency, date_format)|tojson }}' {% if retry %}open{% endif %}>
+      <summary class="mg-line">
+        <strong>{{ label }}</strong>
+        <span class="mg-caption" data-standard="{{ standard }}" data-custom="{{ custom }}">{{ custom if subject or body else standard }}</span>
+        {{ icon('chevron-down',16) }}
+      </summary>
+      <div class="mg-stack compact">
+        <label class="mg-field">{{ tr('Subject','Betreff','Objet','Oggetto') }}<input name="{{ key }}_subject" maxlength="240" placeholder="{{ standard }}" value="{{ subject }}"></label>
+        <label class="mg-field">{{ tr('Message','Nachricht','Message','Messaggio') }}<textarea name="{{ key }}_body" maxlength="4000" rows="5" placeholder="{{ standard }}">{{ body }}</textarea></label>
+        <div class="mg-between" x-cloak>
+          <select aria-label="{{ insert }}">
+            <option value="" selected disabled>{{ insert }}</option>
+            <option value="{customer}">{{ tr('Customer name','Kundenname','Nom du client','Nome del cliente') }}</option>
+            <option value="{company}">{{ tr('Company name','Firmenname','Nom de l’entreprise','Nome dell’azienda') }}</option>
+            <option value="{title}">{{ tr('Document title','Dokumenttitel','Titre du document','Titolo del documento') }}</option>
+            <option value="{number}">{{ tr('Quote number','Angebotsnummer','Numéro du devis','Numero del preventivo') if key == 'quote' else tr('Invoice number','Rechnungsnummer','Numéro de facture','Numero di fattura') }}</option>
+            <option value="{total}">{{ tr('Total','Gesamtbetrag','Total','Totale') }}</option>
+            {% if key != 'quote' %}<option value="{balance}">{{ tr('Outstanding balance','Offener Betrag','Solde dû','Saldo dovuto') }}</option>{% endif %}
+            <option value="{due}">{{ tr('Valid until','Gültig bis','Valable jusqu’au','Valido fino al') if key == 'quote' else tr('Due date','Fällig am','Date d’échéance','Scadenza') }}</option>
+          </select>
+          <button type="button" class="mg-link" data-reset="{{ reset }}" data-undo="{{ tr('Undo','Rückgängig','Annuler','Annulla') }}" hidden>{{ reset }}</button>
+        </div>
+        <details class="mail-example" open x-cloak>
+          <summary class="mg-link">{{ tr('Preview with sample data','Vorschau mit Beispieldaten','Aperçu avec des données fictives','Anteprima con dati di esempio') }} {{ icon('chevron-down',16) }}</summary>
+          <div class="mg-stack compact"><strong></strong><p></p></div>
+        </details>
+      </div>
+    </details>
+    {% endfor %}
+    <hr class="mg-rule">
+    <label><input type="checkbox" name="staff" {% if (posted.get('staff') == 'on' if retry else box.allow_staff) %}checked{% endif %}> {{ tr(
+      'Let staff use all connected mailboxes for invoices, quotes and reminders in their modules',
+      'Mitarbeitende dürfen Rechnungen, Angebote und Mahnungen ihrer Module über alle verbundenen Postfächer versenden',
+      'Autoriser l’envoi de factures, devis et rappels depuis toutes les boîtes connectées dans les modules autorisés',
+      'Consenti al personale di inviare fatture, preventivi e solleciti dai moduli autorizzati usando tutte le caselle collegate') }}</label>
+    {% if profile.country == 'CH' %}<p class="mg-caption">{{ tr('Only administrators can send payslips. Choose Share on the payslip and confirm the employee email.',
+      'Nur Administratoren können Lohnabrechnungen versenden. Wähle bei der Abrechnung «Teilen» und bestätige die E-Mail-Adresse.',
+      'Seuls les administrateurs peuvent envoyer des fiches de salaire. Choisissez « Partager » sur la fiche et confirmez l’adresse de l’employé.',
+      'Solo gli amministratori possono inviare buste paga. Scegli «Condividi» e conferma l’indirizzo del dipendente.') }}</p>{% endif %}
+    <div><button class="mg-btn primary">{{ icon('check') }} {{ tr('Save','Speichern','Enregistrer','Salva') }}</button></div>
+  </form>
+  {% endif %}
+  {% if pending %}
+  <section class="mg-card mg-pad mg-stack compact">
+    <h2>{{ tr('Scheduled reminders','Geplante Mahnungen','Rappels planifiés','Solleciti programmati') }}</h2>
+    {% for job,number,customer in pending %}
+      <a class="mg-between" href="/invoices/{{ job.invoice_id }}">
+        <span>{{ display_date(job.next_date,date_format) }} · {{ customer.name }}</span>
+        <strong class="mg-link">{{ number }} · {{ tr('Reminder','Mahnung','Rappel','Sollecito') }} {{ job.level }} {{ icon('arrow-right') }}</strong>
+      </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if recent %}
+  <section class="mg-card mg-pad mg-stack compact">
+    <h2>{{ tr('Recent email','Letzte E-Mails','Derniers envois','Ultimi invii') }}</h2>
+    {% for item,number,kind in recent %}
+      <div class="mg-mail-recent">
+        <a class="mg-link" href="/invoices/{{ item.invoice_id }}#email-history">
+          {{ tr('Reminder','Mahnung','Rappel','Sollecito') if item.reminder_id else (tr('Quote','Angebot','Devis','Preventivo') if kind=='quote' else tr('Invoice','Rechnung','Facture','Fattura')) }} {{ number }} {{ icon('arrow-up-right',14) }}
+        </a>
+        {{ entry(item) }}
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

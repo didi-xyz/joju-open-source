@@ -1,0 +1,53 @@
+<section id="sandbox">
+  <link rel="stylesheet" href="/static/api_sandbox.css">
+  <h2>{{ sections.sandbox }}</h2>
+  <p>{{ tr(
+    'Run requests in a private sample company for 30 minutes. No API key needed. Use sample data only. Email and webhooks cannot leave the sandbox.',
+    'Teste Anfragen 30 Minuten lang in einer eigenen Beispielfirma. Kein API-Schlüssel nötig. Nutze nur Testdaten. E-Mails und Webhooks werden nicht versendet.',
+    'Testez vos requêtes dans une entreprise fictive privée pendant 30 minutes, sans clé API. Utilisez uniquement des données fictives. Aucun e-mail ni webhook n’est envoyé.',
+    'Prova le richieste per 30 minuti in un’azienda di esempio privata, senza chiave API. Usa solo dati di prova. Nessun invio di e-mail o webhook.') }}</p>
+  <div class="sb-console" data-invalid="{{ tr('Check the JSON syntax.','Prüfe die JSON-Syntax.','Vérifiez la syntaxe JSON.','Verifica la sintassi JSON.') }}"
+       data-offline="{{ tr('Connection failed. Try again.','Verbindung fehlgeschlagen. Versuche es erneut.','Connexion impossible. Réessayez.','Connessione non riuscita. Riprova.') }}">
+    <div class="sb-toolbar">
+      <label for="sb-example">{{ tr('Example','Beispiel','Exemple','Esempio') }}</label>
+      <select id="sb-example">
+        <option value="read">{{ tr('Read an invoice','Rechnung abrufen','Lire une facture','Leggi una fattura') }}</option>
+        <option value="draft">{{ tr('Create a draft','Entwurf erstellen','Créer un brouillon','Crea una bozza') }}</option>
+        <option value="quotes">{{ tr('List quotes','Angebote auflisten','Lister les devis','Elenca i preventivi') }}</option>
+        <option value="email">{{ tr('Preview an email','E-Mail prüfen','Prévisualiser un e-mail','Anteprima e-mail') }}</option>
+        <option value="send">{{ tr('Issue and send a test invoice','Testrechnung erstellen und senden','Émettre et envoyer une facture test','Emetti e invia una fattura di prova') }}</option>
+        <option value="inbox">{{ tr('Test inbox','Testpostfach','Boîte de test','Posta di prova') }}</option>
+        <option value="events">{{ tr('Webhook events','Webhook-Ereignisse','Événements webhook','Eventi webhook') }}</option>
+        <option value="failure">{{ tr('Simulate a delivery failure','Versandfehler simulieren','Simuler un échec d’envoi','Simula un invio non riuscito') }}</option>
+        <option value="payment">{{ tr('Record a payment','Zahlung erfassen','Enregistrer un paiement','Registra pagamento') }}</option>
+        <option value="expenses">{{ tr('Record an expense','Ausgabe erfassen','Enregistrer une dépense','Registra una spesa') }}</option>
+      </select>
+      <button class="btn primary" type="button" id="sb-run">{{ icon('play',15) }}{{ tr('Run request','Anfrage ausführen','Exécuter','Esegui') }}</button>
+      <button type="button" id="sb-end" hidden>{{ tr('End session','Sitzung beenden','Fermer la session','Chiudi sessione') }}</button>
+    </div>
+    <code id="sb-route"></code>
+    <p id="sb-hint" hidden>{{ tr('Check the test inbox and webhook events in this session after sending.',
+      'Prüfe nach dem Senden das Testpostfach und die Webhook-Ereignisse dieser Sitzung.',
+      'Consultez la boîte de test et les événements webhook de cette session après l’envoi.',
+      'Dopo l’invio, verifica la posta di prova e gli eventi webhook della sessione.') }}</p>
+    <textarea id="sb-body" hidden rows="8" maxlength="32000" aria-label="JSON" spellcheck="false" autocomplete="off"></textarea>
+    <div id="sb-status" role="status"></div>
+    <pre hidden tabindex="0" id="sb-result"></pre>
+  </div>
+  <details>
+    <summary>{{ tr('Test from your own app','Aus deiner Anwendung testen','Tester depuis votre application','Prova dalla tua applicazione') }}</summary>
+    <p>{{ tr('Start a session with an empty JSON object and no credentials. Use the returned token only on the sandbox paths.',
+      'Starte die Sitzung mit einem leeren JSON-Objekt ohne Zugangsdaten. Verwende das Token nur für die Sandbox.',
+      'Démarrez une session avec un objet JSON vide, sans identifiants. Réservez le jeton aux chemins de test.',
+      'Avvia la sessione con un oggetto JSON vuoto senza credenziali. Usa il token solo per la sandbox.') }}</p>
+    <pre tabindex="0">curl {{ public_origin }}/api/sandbox/sessions -H "Content-Type: application/json" -d '{}'</pre>
+    <code class="api-header">GET /api/sandbox/v1/invoices/1<br>Authorization: Bearer &lt;TEST_TOKEN&gt;</code>
+    <p>{{ tr('Try invoice drafts, PDFs, reminders and expenses under','Teste Entwürfe, PDFs, Mahnungen und Ausgaben unter','Testez brouillons, PDF, rappels et dépenses sous','Prova bozze, PDF, solleciti e spese in') }}
+      <code>/api/sandbox/v1</code>.
+      {{ tr('For customers, quotes, payments and email previews use','Für Kunden, Angebote, Zahlungen und E-Mail-Vorschauen nutze','Pour les clients, devis, paiements et aperçus d’e-mails, utilisez','Per clienti, preventivi, pagamenti e anteprime e-mail usa') }}
+      <code>/api/sandbox/workspace/v1</code>.</p>
+    <p>{{ tr('End the session early with','Sitzung vorzeitig beenden mit','Fermez la session avec','Termina in anticipo con') }}
+      <code>DELETE /api/sandbox/sessions</code>. <a href="/api-docs/agents.md">{{ tr('Automation examples','Automationsbeispiele','Exemples d’automatisation','Esempi di automazione') }} {{ icon('arrow-up-right',14) }}</a></p>
+  </details>
+  <script defer src="/static/api_sandbox.js"></script>
+</section>

@@ -1,0 +1,79 @@
+{% set number_label = tr('Invoice number','Rechnungsnummer','Numéro de facture','Numero fattura') %}
+{% set amount_label = tr('Open balance','Offener Betrag','Solde à payer','Saldo dovuto') %}
+{% set deadline_label = tr('New payment deadline','Neue Zahlungsfrist','Nouveau délai de paiement','Nuova scadenza') %}
+{% set example_label = tr('Example','Beispiel','Exemple','Esempio') %}
+<section class="reminder-tool">
+  <h1>{{ tr('Write a payment reminder','Mahnung schreiben','Rédiger un rappel de paiement','Scrivi un sollecito di pagamento') }}<span>.</span></h1>
+  <p class="reminder-lead">{{ tr(
+    'Choose a template and fill in the invoice details. Review the message in your email app before sending.',
+    'Wähle eine Vorlage und ergänze die Rechnungsdaten. In deiner E-Mail-App kannst du die Mahnung prüfen und versenden.',
+    'Choisissez un modèle et ajoutez les détails de la facture. Relisez le message dans votre messagerie avant de l’envoyer.',
+    'Scegli un modello e inserisci i dati della fattura. Controlla il messaggio nella tua app di posta prima di inviarlo.'
+  ) }}</p>
+  <div class="reminder-sheet">
+    <div class="reminder-fields" hidden>
+      <fieldset>
+        <legend>{{ tr('Reminder','Vorlage','Modèle','Modello') }}</legend>
+        {% for letter in letters %}
+          <label>
+            <input type="radio" name="reminder-stage" value="{{ loop.index0 }}" {% if loop.first %}checked{% endif %}>
+            <span>{{ letter.label }}</span>
+          </label>
+        {% endfor %}
+      </fieldset>
+      <label class="field">{{ number_label }}
+        <input id="reminder-number" type="text" maxlength="48" placeholder="{{ example.number }}" autocomplete="off" spellcheck="false" required>
+      </label>
+      <div class="reminder-balance">
+        <label class="field">{{ amount_label }}
+          <input id="reminder-amount" type="text" inputmode="decimal" maxlength="20" placeholder="864.80" autocomplete="off" aria-describedby="reminder-error" required>
+        </label>
+        <label class="field">{{ tr('Currency','Währung','Devise','Valuta') }}
+          <select id="reminder-currency">{% for code in ['CHF','EUR','GBP','USD'] %}<option>{{ code }}</option>{% endfor %}</select>
+        </label>
+      </div>
+      <p id="reminder-error" role="alert" hidden>{{ tr('Enter a positive amount such as 864.80.', 'Gib einen positiven Betrag wie 864.80 ein.', 'Saisissez un montant positif, par exemple 864,80.', 'Inserisci un importo positivo, ad esempio 864.80.') }}</p>
+      <label class="field">{{ deadline_label }}
+        <input id="reminder-deadline" type="date" autocomplete="off" required>
+      </label>
+      <p class="reminder-privacy">{{ icon('lock-keyhole',15) }} {{ tr(
+        'Your entries stay in this tab until you copy or open the message.',
+        'Deine Eingaben bleiben in diesem Tab, bis du den Text kopierst oder die E-Mail öffnest.',
+        'Vos données restent dans cet onglet jusqu’à la copie ou à l’ouverture du message.',
+        'I dati restano in questa scheda finché non copi o apri il messaggio.'
+      ) }}</p>
+    </div>
+    <div class="reminder-preview">
+      <p id="reminder-status" role="status" data-example="{{ example_label }}"
+         data-preview="{{ tr('Preview','Vorschau','Aperçu','Anteprima') }}">{{ example_label }}</p>
+      <div id="reminder-letters">
+        {% for letter in letters %}
+          <article>
+            <h2 data-pattern="{{ letter.subject }}">{{ letter.subject.format(**example) }}</h2>
+            <p data-pattern="{{ letter.body }}">{{ letter.body.format(**example) }}</p>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="reminder-actions" hidden>
+        <button id="reminder-copy" class="btn" type="button">{{ icon('copy',16) }} <span>{{ tr('Copy text','Text kopieren','Copier le texte','Copia testo') }}</span></button>
+        <a id="reminder-mail" class="btn primary" aria-disabled="true" role="link">{{ icon('mail',17) }} {{ tr('Open email app','E-Mail öffnen','Ouvrir la messagerie','Apri app di posta') }}</a>
+      </div>
+      <p id="reminder-feedback" role="status" data-copied="{{ tr('Text copied','Text kopiert','Texte copié','Testo copiato') }}"
+        data-manual="{{ tr('Select the text and copy it manually.','Markiere den Text und kopiere ihn manuell.','Sélectionnez le texte et copiez-le manuellement.','Seleziona il testo e copialo manualmente.') }}"></p>
+    </div>
+  </div>
+  <div class="reminder-next">
+    <h2>{{ tr('Before you send','Vor dem Versand','Avant l’envoi','Prima dell’invio') }}</h2>
+    <p>{{ tr(
+      'Check for recent payments, including partial payments. Add your signature and attach the original invoice so the recipient has the payment details.',
+      'Prüfe die letzten Zahlungseingänge und ziehe Teilzahlungen ab. Ergänze deine Signatur und hänge die ursprüngliche Rechnung mit den Zahlungsdaten an.',
+      'Vérifiez les derniers versements et déduisez les acomptes reçus. Ajoutez votre signature et joignez la facture originale avec les coordonnées de paiement.',
+      'Verifica gli ultimi pagamenti e sottrai eventuali acconti. Aggiungi la firma e allega la fattura originale con i dati per il pagamento.'
+    ) }}</p>
+    {% if session.get('_user_id') %}
+      <a href="/">{{ tr('Back to workspace','Zurück zur Übersicht','Retour à mon espace','Torna al tuo spazio') }} {{ icon('arrow-right',16) }}</a>
+    {% else %}
+      <a href="/register?lang={{ lang }}">{{ tr('Track payments and create PDF reminders in Joju','Zahlungen in Joju prüfen und Mahnungen als PDF erstellen','Suivre les paiements et créer des rappels PDF dans Joju','Controlla i pagamenti e crea solleciti PDF in Joju') }} {{ icon('arrow-right',16) }}</a>
+    {% endif %}
+  </div>
+</section>

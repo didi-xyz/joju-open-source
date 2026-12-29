@@ -1,0 +1,149 @@
+<dialog class="rc-dialog rc-review" x-ref="detail" aria-labelledby="receipt-title" @close="draft=null" @click.self="$el.close()">
+  <template x-if="draft">
+  <form @submit.prevent="save($event.submitter?.value === 'expense')">
+    <div class="rc-side">
+      <header><h2 id="receipt-title" x-text="draft.filename"></h2>
+        <a :href="'/receipts/'+draft.id+'/original'" class="icon-btn" aria-label="{{ tr('Download original','Original herunterladen','Télécharger l’original','Scarica originale') }}">{{ icon('download',18) }}</a>
+        <button type="button" class="icon-btn" @click="$refs.detail.close()" aria-label="{{ close }}">{{ icon('x',17) }}</button>
+      </header>
+      <a :href="imageUrl" target="_blank" rel="noopener" class="rc-paper">
+        <img :src="imageUrl" :alt="draft.filename">
+      </a>
+      <div class="rc-pager" x-show="draft.pages>1">
+        <button type="button" class="btn" :disabled="sheet<=1" @click="sheet--" aria-label="{{ tr('Previous page','Vorherige Seite','Page précédente','Pagina precedente') }}">←</button>
+        <span x-text="sheet+' / '+draft.pages"></span>
+        <button type="button" class="btn" :disabled="sheet>=draft.pages" @click="sheet++" aria-label="{{ tr('Next page','Nächste Seite','Page suivante','Pagina successiva') }}">→</button>
+      </div>
+    </div>
+    <div class="rc-data">
+      <div class="rc-detected"><strong>{{ tr('Receipt details','Belegdetails','Détails','Dettagli') }}</strong>
+        <small x-text="sourceName(draft.source)"></small>
+      </div>
+      {% if not staff %}
+      <p class="rc-uploader">{{ uploaded_label }} · <strong x-text="draft.uploader"></strong></p>
+      {% endif %}
+      <fieldset :disabled="draft.archived || saving || {{ 'false' if writable else 'true' }}">
+        <label class="field rc-both">{{ merchant }}<input type="text" x-model="draft.merchant" maxlength="160"></label>
+        <div class="rc-both rc-date-group">
+          <label class="field rc-both">{{ tr('Purchase date','Kaufdatum','Date d’achat','Data di acquisto') }}
+            <input type="date" x-model="draft.day" @change="setDay($el.value)">
+          </label>
+          {% if uploads %}
+          <button type="button" class="text-btn rc-both" x-show="!draft.day && !draft.archived && !draft.period" @click="findDate()">
+            {{ icon('scan-line',16) }} {{ tr('Look for the date again','Datum erneut suchen','Relire la date','Cerca di nuovo la data') }}
+          </button>
+          {% endif %}
+          <label class="field">{{ year_label }}
+            <input type="number" step="1" inputmode="numeric" min="1000" max="9999" x-model="editYear" @input="setMonth()" :required="!!editMonth">
+          </label>
+          <label class="field">{{ month_label }}
+            <select x-model="editMonth" @change="setMonth()" :required="!!editYear">
+              <option value="">{{ unfiled }}</option>
+              {% for m in range(1,13) %}<option value="{{ '%02d'|format(m) }}">{{ months[m]|capitalize }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label class="field">{{ total }}<input inputmode="decimal" x-model="draft.amount"></label>
+        <label class="field">{{ tr('Currency','Währung') }}
+          <select x-model="draft.currency"><option value="">—</option>{% for code in currencies %}<option>{{ code }}</option>{% endfor %}</select>
+        </label>
+        <label class="field">{{ tr('VAT amount','MWST-Betrag','Montant TVA','Importo IVA') }}<input inputmode="decimal" x-model="draft.vat"></label>
+        <label class="field">{{ category }}
+          <select x-model="draft.category">{% for slug, label in categories.items() %}<option value="{{ slug }}">{{ label }}</option>{% endfor %}</select>
+        </label>
+        <label class="field rc-both">{{ tr('Note','Notiz','Note','Nota') }}<textarea x-model="draft.note" maxlength="1000" rows="2"></textarea></label>
+      </fieldset>
+      {% if can('expenses') %}
+      <p x-show="draft.has_expense">{{ tr('Edits here won’t change the linked expense.',
+        'Änderungen hier wirken sich nicht auf die verknüpfte Ausgabe aus.',
+        'Les modifications ici ne changent pas la dépense liée.',
+        'Le modifiche qui non cambiano la spesa collegata.') }}</p>
+      {% endif %}
+      <p class="rc-error" role="alert" x-show="modalError" x-text="modalError"></p>
+      {% if writable %}
+      <footer>
+        <button type="button" class="btn rc-delete-btn" x-show="draft.can_delete !== false"
+                @click="askToDelete()" :disabled="saving"
+                aria-label="{{ tr('Delete receipt','Beleg löschen','Supprimer le justificatif','Elimina giustificativo') }}">
+          {{ icon('trash-2',15) }}{{ tr('Delete','Löschen','Supprimer','Elimina') }}
+        </button>
+        <button type="button" class="btn" @click="archive()" :disabled="saving" x-text="draft.archived?tr('Restore','Wiederherstellen','Restaurer','Ripristina'):tr('Archive','Archivieren','Archiver','Archivia')"></button>
+        <button class="btn primary" x-show="!draft.archived" :disabled="saving">{{ icon('check',16) }} {{ tr('Save receipt','Beleg speichern','Enregistrer','Salva ricevuta') }}</button>
+        {% if can('expenses') %}
+        <button type="submit" value="expense" class="btn rc-expense" x-show="!draft.archived && !draft.has_expense" :disabled="saving || working">
+          {{ tr('Save and prepare expense','Speichern und Ausgabe vorbereiten','Enregistrer et préparer la dépense','Salva e prepara la spesa') }} {{ icon('arrow-right',16) }}
+        </button>
+        {% endif %}
+      </footer>
+      {% endif %}
+    </div>
+  </form>
+  </template>
+</dialog>
+{% if writable %}
+<dialog class="rc-dialog rc-delete" x-ref="deleteDialog" aria-labelledby="rc-delete-title"
+        aria-describedby="rc-delete-file rc-delete-impact rc-delete-copies" @cancel="if (saving) $event.preventDefault()">
+  <header>
+    <h2 id="rc-delete-title">{{ tr('Delete this receipt?','Diesen Beleg löschen?','Supprimer ce justificatif ?','Eliminare questo giustificativo?') }}</h2>
+  </header>
+  <strong id="rc-delete-file" x-text="draft?.filename"></strong>
+  <p id="rc-delete-impact">{{ tr('This permanently removes the original file and its details from this company. You can’t undo this.',
+    'Die Originaldatei und alle Belegdetails werden endgültig aus dieser Firma gelöscht. Das lässt sich nicht rückgängig machen.',
+    'Le fichier original et ses détails seront définitivement supprimés de cette entreprise. Cette action est irréversible.',
+    'Il file originale e i suoi dettagli saranno eliminati definitivamente da questa azienda. Questa azione è irreversibile.') }}</p>
+  <p id="rc-delete-copies">{{ tr('Existing backups and exports may still contain a copy.',
+    'Bestehende Sicherungen und Exporte können weiterhin eine Kopie enthalten.',
+    'Les sauvegardes et exports existants peuvent encore contenir une copie.',
+    'I backup e le esportazioni esistenti potrebbero contenere una copia.') }}</p>
+  <button class="text-btn rc-keep" type="button" x-show="!draft?.archived" @click="$refs.deleteDialog.close();archive()" :disabled="saving">
+    {{ icon('archive',16) }}{{ tr('Archive instead','Stattdessen archivieren','Archiver à la place','Archivia invece') }}
+  </button>
+  <p class="rc-error" x-show="deleteError" x-text="deleteError" role="alert"></p>
+  <footer>
+    <button type="button" class="btn" autofocus @click="$refs.deleteDialog.close()" :disabled="saving">{{ tr('Cancel','Abbrechen','Annuler','Annulla') }}</button>
+    <button type="button" class="btn danger" @click="deleteReceipt()" :disabled="saving">
+      {{ tr('Delete permanently','Endgültig löschen','Supprimer définitivement','Elimina definitivamente') }}
+    </button>
+  </footer>
+</dialog>
+{% endif %}
+<dialog class="rc-dialog rc-export" x-ref="exportDialog" aria-labelledby="export-title" @click.self="$el.close()">
+ <form @submit.prevent="download($event.submitter.value)">
+  <header><h2 id="export-title">{{ tr('Export receipts','Belege exportieren','Exporter les justificatifs','Esporta giustificativi') }}</h2>
+    <button type="button" class="icon-btn" @click="$refs.exportDialog.close()" aria-label="{{ close }}">{{ icon('x',16) }}</button>
+  </header>
+  {% if role in ('owner','viewer') %}
+  <p class="rc-uploader" x-show="uploader">{{ uploaded_label }} · <strong x-text="uploaderName(uploader)"></strong></p>
+  {% endif %}
+  <label class="field">{{ tr('Period','Zeitraum','Période','Periodo') }}
+    <select x-model="scope">
+      <option value="all">{{ tr('All years','Alle Jahre','Toutes les années','Tutti gli anni') }}</option>
+      <option value="unfiled">{{ unfiled }}</option>
+      <template x-for="y in years" :key="y"><option :value="y" x-text="y"></option></template>
+      <option value="custom">{{ tr('Custom dates','Eigener Zeitraum','Période personnalisée','Date personalizzate') }}</option>
+      <option value="archive" x-show="counts.archive || scope==='archive'">{{ tr('Archive only','Nur Archiv','Archives uniquement','Solo archivio') }}</option>
+    </select>
+  </label>
+  <p x-show="scope==='all' && counts.unfiled">{{ tr('Includes unfiled receipts.', 'Enthält auch nicht zugeordnete Belege.', 'Inclut les justificatifs à classer.', 'Include i giustificativi da classificare.') }}</p>
+  <div class="rc-pair" x-show="scope==='custom'">
+    <label class="field">{{ tr('From','Von','Du','Dal') }}<input type="date" :required="scope==='custom'" x-model="from"></label>
+    <label class="field">{{ tr('To','Bis','Au','Al') }}<input type="date" :required="scope==='custom'" :min="from" x-model="to"></label>
+  </div>
+  <p x-show="scope==='custom'">{{ tr('Receipts without an exact day are included if their month overlaps the dates.',
+    'Belege ohne genauen Tag sind enthalten, wenn ihr Monat den Zeitraum berührt.',
+    'Les justificatifs sans jour précis sont inclus si leur mois chevauche la période.',
+    'I giustificativi senza giorno preciso sono inclusi se il mese coincide anche in parte con il periodo.') }}</p>
+  <p>{{ tr('The ZIP includes originals by year and month and an Excel index.',
+    'ZIP mit Originalen nach Jahr und Monat und Excel-Liste.',
+    'Le ZIP contient les originaux par année et mois et un index Excel.',
+    'Lo ZIP include gli originali per anno e mese e un indice Excel.') }}
+    <span x-show="counts.archive && scope!=='archive'">{{ tr('Archived receipts are excluded.',
+      'Archivierte Belege sind ausgeschlossen.', 'Les archives sont exclues.', 'I documenti archiviati sono esclusi.') }}</span>
+  </p>
+  <p class="rc-error" role="alert" x-show="modalError" x-text="modalError"></p>
+  <footer>
+    <button class="btn" value="xlsx" :disabled="saving">{{ icon('file-spreadsheet',16) }} Excel</button>
+    <button class="btn primary" value="zip" :disabled="saving">{{ icon('download',16) }} {{ tr('Originals + Excel','Originale + Excel','Originaux + Excel','Originali + Excel') }}</button>
+  </footer>
+ </form>
+</dialog>

@@ -1,0 +1,41 @@
+{% import 'brand.html' as brand with context -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  {{ brand.head(self.title() ~ ' · Owner') }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="owner-bar">
+    <nav aria-label="Owner navigation">
+      <div class="owner-mark">{{ brand.wordmark(url_for('admin.dashboard')) }}<span>Owner</span></div>
+      {% if g.platform_owner %}
+      <div class="owner-nav">
+        <a href="{{ url_for('admin.dashboard') }}" {% if request.endpoint in ('admin.dashboard', 'admin.user_detail') %}aria-current="page"{% endif %}>Users</a>
+        <a href="{{ url_for('admin.live') }}" {% if request.endpoint == 'admin.live' %}aria-current="page"{% endif %}>Live &amp; usage</a>
+        <a href="{{ url_for('admin.privacy') }}" {% if request.endpoint == 'admin.privacy' %}aria-current="page"{% endif %}>Contact</a>
+        <a href="{{ url_for('admin.security') }}" {% if request.endpoint == 'admin.security' %}aria-current="page"{% endif %}>Security</a>
+        <form method="post" action="{{ url_for('admin.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button>Sign out</button>
+        </form>
+      </div>
+      {% else %}
+        <a href="/" class="owner-home">Back to Joju</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="admin-content">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="owner-notice{% if category=='error' %} owner-alert{% endif %}" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if g.platform_owner %}
+    <footer class="owner-foot">Owner session · Locks after 15 minutes of inactivity</footer>
+  {% endif %}
+</body>
+</html>

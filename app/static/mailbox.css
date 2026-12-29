@@ -1,0 +1,43 @@
+.mail-account {
+  position: relative;
+  border-top: 1px solid var(--mg-line);
+  padding-top: 12px;
+}
+.mail-account > div { padding-right: 110px; }
+.mail-manage > summary { position: absolute; right: 0; top: 14px; }
+.mail-manage[open] > summary svg { transform: rotate(180deg); }
+.mail-manage > div {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 9px;
+  background: var(--mg-soft);
+}
+.mail-add form { margin-top: 10px; }
+.mail-senders .mg-btn { max-width: 100%; white-space: normal; }
+@media (max-width: 500px) {
+  .mail-account > div { padding-right: 0; }
+  .mail-manage > summary { position: static; }
+  .mail-manage > div { margin-top: 0; }
+}
+.mail-add, .mail-template {
+  border-top: 1px solid var(--mg-line);
+  padding-top: 8px;
+}
+.mail-senders summary, .mail-template summary {
+  cursor: pointer;
+  min-height: 38px;
+}
+.mail-senders summary::-webkit-details-marker, .mail-template summary::-webkit-details-marker { display: none; }
+.mail-template > summary strong { margin-right: auto; }
+.mail-template[open] > summary { margin-bottom: 10px; }
+.mail-template[open] > summary svg, .mail-example[open] > summary svg { transform: rotate(180deg); }
+.mail-template select { width: auto; max-width: 100%; }
+.mail-template button { min-height: 38px; }
+.mail-template [hidden] { display: none; }
+.mail-example > div {
+  background: var(--mg-soft);
+  border-radius: 9px;
+  padding: 16px;
+  font-size: 13px;
+}
+.mail-example p { white-space: pre-wrap; }

@@ -1,0 +1,68 @@
+<section id="sync">
+  <h2>{{ sections.sync }}</h2>
+  <code class="api-header">GET /api/workspace/v1/customers?search=Alpine%20AG<br>GET /api/workspace/v1/products?sku=DESIGN<br>GET /api/workspace/v1/invoices?state=issued&amp;updated_since=2026-12-01T00:00:00Z&amp;sort=updated_at&amp;limit=50&amp;offset=0</code>
+  <p>{{ tr(
+    'Use search to find candidates. Match customers or products by external_id and products by sku. Check the result before billing. Use the numeric Joju ID for subsequent reads.',
+    'Suche mit search nach Treffern. Ordne Kunden und Produkte über external_id zu, Produkte auch über sku. Prüfe den Treffer vor der Abrechnung. Verwende für spätere Abrufe die numerische Joju-ID.',
+    'Cherchez avec search. Identifiez clients et produits par external_id ou les produits par sku. Vérifiez le résultat avant facturation. Réutilisez ensuite l’identifiant numérique Joju.',
+    'Trova le corrispondenze con search. Identifica clienti e prodotti con external_id o i prodotti con sku. Verifica prima della fatturazione e usa poi l’ID numerico Joju.') }}</p>
+  <details>
+    <summary>{{ tr('Import and update a catalog','Katalog importieren und aktualisieren','Importer et actualiser un catalogue','Importa e aggiorna il catalogo') }}</summary>
+    <code class="api-header">POST /api/workspace/v1/customers/upsert<br>POST /api/workspace/v1/products/bulk</code>
+    <p>{{ tr(
+      'Both resources support /upsert for one record and /bulk for an items array of up to 100 records. Supply external_id on each record or sku on products. If any item fails, fix the batch before retrying. No partial import is saved.',
+      'Beide Ressourcen unterstützen /upsert für einen Datensatz und /bulk für ein items-Array mit bis zu 100 Einträgen. Gib jeweils external_id oder bei Produkten sku an. Bei Fehlern korrigiere die ganze Liste. Es wird kein Teilimport gespeichert.',
+      'Les deux ressources acceptent /upsert pour une fiche et /bulk pour un tableau items de 100 fiches au maximum. Indiquez external_id ou, pour les produits, sku. Corrigez le lot entier en cas d’erreur. Aucun import partiel n’est enregistré.',
+      'Entrambe le risorse accettano /upsert per un record e /bulk per un elenco items fino a 100 record. Indica external_id o, per i prodotti, sku. In caso di errore correggi tutto il lotto. Nessuna importazione parziale viene salvata.') }}</p>
+  </details>
+  <details>
+    <summary>{{ tr('Pagination and incremental sync','Seiten und inkrementeller Abgleich','Pagination et synchronisation incrémentale','Paginazione e sincronizzazione incrementale') }}</summary>
+    <p>{{ tr(
+      'Workspace customers, products, invoices and payments return JSON arrays. Set limit (1–100) and offset (0–1000000). Read X-Total-Count and follow X-Next-Offset until absent. Use sort=-updated_at for newest first.',
+      'Kunden, Produkte, Rechnungen und Zahlungen der Firmen-API liefern JSON-Arrays. Sende limit (1–100) und offset (0–1000000). Lies X-Total-Count und folge X-Next-Offset, bis der Header fehlt. sort=-updated_at zeigt neue Einträge zuerst.',
+      'Clients, produits, factures et paiements de l’API entreprise renvoient des tableaux JSON. Utilisez limit (1–100) et offset (0–1000000). Lisez X-Total-Count puis suivez X-Next-Offset jusqu’à son absence. sort=-updated_at trie les nouveautés en premier.',
+      'Clienti, prodotti, fatture e pagamenti dell’API aziendale restituiscono array JSON. Usa limit (1–100) e offset (0–1000000). Leggi X-Total-Count e segui X-Next-Offset finché manca. Usa sort=-updated_at per i più recenti.') }}</p>
+    <p>{{ tr(
+      'updated_since includes the timestamp supplied. Use ISO 8601 with a time zone. Sort by updated_at, deduplicate by ID and save the watermark only after every page succeeds.',
+      'updated_since schliesst den angegebenen Zeitpunkt ein. Verwende ISO 8601 mit Zeitzone. Sortiere nach updated_at, entferne Duplikate per ID und speichere den Zeitstand erst nach erfolgreichem Abschluss aller Seiten.',
+      'updated_since inclut l’instant indiqué. Utilisez ISO 8601 avec fuseau horaire. Triez par updated_at, dédupliquez par ID et enregistrez le dernier horodatage après le succès de toutes les pages.',
+      'updated_since include l’istante specificato. Usa ISO 8601 con fuso orario. Ordina per updated_at, elimina i duplicati per ID e salva la data solo quando tutte le pagine sono riuscite.') }}</p>
+  </details>
+</section>
+<section id="recovery">
+  <h2>{{ sections.recovery }}</h2>
+  <p>{{ tr(
+    'Log X-Request-ID, HTTP status and code. The error field explains the failure. Keep tokens and personal data out of logs.',
+    'Protokolliere X-Request-ID, HTTP-Status und code. Das Feld error erklärt den Fehler. Halte Tokens und Personendaten aus den Protokollen fern.',
+    'Journalisez X-Request-ID, le statut HTTP et code. Le champ error explique l’échec. Excluez jetons et données personnelles des journaux.',
+    'Registra X-Request-ID, stato HTTP e code. Il campo error spiega il problema. Escludi token e dati personali dai log.') }}</p>
+  <pre class="api-output" tabindex="0"><code>{"error":"Unknown sort field.","code":"validation_error","request_id":"4a38e12c32ce42a9af7d98a73a90fc52"}</code></pre>
+  <dl class="api-fields">
+    {{ row('401 · 403','Check the Bearer token, expiry, company and exact operation permission. Never broaden access automatically.',
+      'Prüfe Bearer-Token, Ablaufdatum, Firma und das genaue Recht. Erweitere Rechte nie automatisch.',
+      'Vérifiez le jeton Bearer, l’expiration, l’entreprise et le droit exact. N’élargissez jamais les accès automatiquement.',
+      'Verifica token Bearer, scadenza, azienda e permesso esatto. Non ampliare automaticamente gli accessi.') }}
+    {{ row('409','Reload the record and compare versions. Check for a reused Idempotency-Key with changed JSON.',
+      'Lade den Datensatz neu und vergleiche Versionen. Prüfe, ob der Idempotency-Key bereits mit anderem JSON verwendet wurde.',
+      'Relisez la fiche et comparez les versions. Vérifiez si la même Idempotency-Key a servi avec un JSON différent.',
+      'Rileggi il record e confronta le versioni. Controlla se Idempotency-Key è già stata usata con JSON diverso.') }}
+    {{ row('400 · 422','Correct the body or query using the operation schema before retrying.',
+      'Korrigiere Inhalt oder Parameter anhand des Schemas vor dem nächsten Versuch.',
+      'Corrigez le corps ou les paramètres selon le schéma avant tout nouvel essai.',
+      'Correggi corpo o parametri secondo lo schema prima di riprovare.') }}
+    {{ row('429','Limits depend on the endpoint. Wait at least Retry-After seconds. Add random delay and reduce concurrency.',
+      'Limits gelten je Endpunkt. Warte mindestens die Sekunden aus Retry-After. Streue weitere Anfragen zeitlich und reduziere parallele Aufrufe.',
+      'Les limites dépendent de l’opération. Attendez au moins les secondes indiquées par Retry-After. Décalez les appels et réduisez leur concurrence.',
+      'I limiti dipendono dall’operazione. Attendi almeno i secondi indicati da Retry-After. Distribuisci le richieste e riduci quelle simultanee.') }}
+    {{ row('5xx · Timeout','Retry reads with increasing delays. For uncertain writes, first check the document, payment or delivery history.',
+      'Wiederhole Lesezugriffe mit längeren Pausen. Prüfe bei unklaren Änderungen zuerst Dokument, Zahlungen oder Versandverlauf.',
+      'Espacez les nouvelles lectures. Pour une écriture incertaine, vérifiez le document, les paiements ou les envois.',
+      'Ripeti le letture con attese crescenti. Per scritture incerte verifica prima il documento, i pagamenti o gli invii.') }}
+  </dl>
+  <h3>{{ tr('Idempotency','Idempotenz','Idempotence','Idempotenza') }}</h3>
+  <p>{{ tr(
+    'Where supported, generate an Idempotency-Key per business action. Keep the same credential, path, header and JSON for retries. Use distinct keys for issuing, delivery and payment. Never replay a write blindly.',
+    'Verwende für unterstützte Aktionen je einen Idempotency-Key. Wiederhole mit identischem Zugang, Pfad, Header und JSON. Verwende getrennte Schlüssel für Ausstellung, Versand und Zahlung. Prüfe Änderungen vor jeder Wiederholung.',
+    'Si disponible, créez une Idempotency-Key par opération. Réessayez avec les mêmes identifiants, chemin, en-tête et JSON. Utilisez des clés distinctes pour émission, envoi et paiement. Vérifiez avant toute réécriture.',
+    'Dove supportato, genera un Idempotency-Key per operazione. Riusa credenziali, percorso, intestazione e JSON identici. Usa chiavi distinte per emissione, invio e pagamento. Verifica prima di ripetere una scrittura.') }}</p>
+</section>

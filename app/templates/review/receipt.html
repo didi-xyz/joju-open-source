@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <style>
+    {{ fonts|safe }}
+    @page { size: A4; margin: 23mm; }
+    body { font: 11pt/1.46 Inter, sans-serif; color: #162f32; overflow-wrap: anywhere; }
+    header { border-top: 4px solid #086353; padding: 6mm 0; }
+    h1 { font-size: 22pt; color: #086353; margin: 0 0 3mm; }
+    h2 { font-size: 11pt; margin: 0; }
+    dt { margin-top: 5mm; font-size: 9pt; color: #536865; }
+    dd { margin: 0; font-weight: 500; }
+    section { padding: 5mm; background: #e5f3ed; margin: 9mm 0; }
+    footer { font-size: 9pt; margin-top: 10mm; color: #536865; }
+    code { font-size: 8pt; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ tr('Quote accepted','Angebot angenommen','Devis accepté','Preventivo accettato') }}</h1>
+    <h2>{{ doc.number }} · {{ doc.currency }} {{ total }}</h2>
+  </header>
+  <dl>
+    <dt>{{ tr('Issued by','Ausgestellt von','Émis par','Emesso da') }}</dt>
+    <dd>{{ doc.business.name }}</dd>
+    <dt>{{ tr('Customer', 'Kunde', 'Client', 'Cliente') }}</dt>
+    <dd>{{ doc.customer.name }}</dd>
+    <dt>{{ tr('Typed signature', 'Getippte Unterschrift', 'Signature saisie', 'Firma digitata') }}</dt>
+    <dd>{{ signer.name }}<br>{{ signer.email }}</dd>
+    <dt>{{ tr('Accepted online','Online angenommen','Accepté en ligne','Accettato online') }}</dt>
+    <dd>{{ timestamp }}</dd>
+  </dl>
+  <section>{{ signer.consent }}</section>
+  <p>{{ tr('Original quote PDF','Originalangebot als PDF','PDF du devis original','PDF del preventivo originale') }} · SHA-256<br><code>{{ signer.sha256 }}</code></p>
+  <footer>{{ tr(
+    'Joju recorded acceptance via a private link. The signer supplied the name and email. Joju did not independently verify identity.',
+    'Joju hat die Annahme über einen privaten Link erfasst. Name und E-Mail sind Selbstangaben. Joju hat die Identität nicht unabhängig geprüft.',
+    'Joju a enregistré l’acceptation via un lien privé. Le signataire a déclaré son nom et son e-mail. Joju n’a pas vérifié son identité de façon indépendante.',
+    'Joju ha registrato l’accettazione tramite link privato. Il firmatario ha indicato nome ed e-mail. Joju non ha verificato l’identità in modo indipendente.') }}</footer>
+</body>
+</html>

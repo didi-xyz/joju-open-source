@@ -1,0 +1,13 @@
+{% set company = business|default(true) %}
+<div class="legal-check">
+  <label>
+    <input type="checkbox" name="accept_terms" required value="{{ legal_edition(company) }}">
+    <span>{{ tr('I accept the','Ich akzeptiere die','J’accepte les','Accetto le') }}
+      <a target="_blank" rel="noopener noreferrer" href="/terms?lang={{ lang }}">{{ tr('Terms of Use','Nutzungsbedingungen','conditions d’utilisation','condizioni d’uso') }}</a>{% if company %}
+      {{ tr('and, where applicable, the','und, soweit anwendbar, den','et, le cas échéant, l’','e, se applicabile, l’') }}
+      <a target="_blank" rel="noopener noreferrer" href="/dpa?lang={{ lang }}">{{ tr('Data Processing Agreement','Auftragsbearbeitungsvertrag','accord de traitement des données','accordo sul trattamento dei dati') }}</a>{% endif %}.</span>
+  </label>
+  <p>{{ tr('How we use your data','So verwenden wir deine Daten','Utilisation de vos données','Come usiamo i tuoi dati') }} ·
+    <a target="_blank" rel="noopener noreferrer" href="/privacy?lang={{ lang }}">{{ tr('Privacy policy','Datenschutzerklärung','Politique de confidentialité','Informativa sulla privacy') }}</a>
+  </p>
+</div>

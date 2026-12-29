@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="{{ r.language }}">
+{% set w = r.w %}
+<head>
+  <meta charset="utf-8">
+  <title>{{ w.report }} · {{ r.company }}</title>
+  <style>
+    {{ styles|safe }}
+    @page {
+      size:A4; margin:17mm 16mm 18mm;
+      @bottom-left {content:"joju    /    {{ r.start }} – {{ r.end }}    /    {{ r.currency }}"; font:500 8pt Inter; color:#526c69}
+      @bottom-right {content:counter(page) "  /  " counter(pages); font:500 8pt Inter; color:#526c69}
+    }
+    body {font:400 9pt/1.38 Inter,sans-serif; margin:0; color:#173734; font-variant-numeric:tabular-nums}
+    header {border-top:3pt solid #086353; padding:5mm 0 1mm; overflow-wrap:anywhere}
+    header aside {float:right; text-align:right; font-weight:500; color:#526c69}
+    h1 {font-size:20pt; letter-spacing:-.7pt; margin:0; line-height:1.25}
+    h2 {font-size:11pt; font-weight:600; margin:5mm 0 1mm; break-after:avoid}
+    p {margin:1mm 0}
+    table {width:100%; border-collapse:collapse; table-layout:fixed; break-inside:avoid}
+    tr {break-inside:avoid}
+    th,td {padding:1mm 2mm; border-bottom:.5pt solid #d5e4df; text-align:right; overflow-wrap:anywhere}
+    th {font-weight:500; color:#476460; font-size:8pt; background:#f1f6f4}
+    th:first-child,td:first-child {text-align:left; width:32%}
+    td:last-child {font-weight:600}
+    .summary th {background:#086353; color:white}
+    .summary td {padding-block:1.7mm}
+    .difference td {font-weight:700; color:#086353; background:#e5f3ed; font-size:11pt}
+    .loss {color:#a14522}
+    .notes {margin-top:5mm; padding:2mm 3mm; border-left:2pt solid #91c5b2; break-inside:avoid;
+            font-size:8.3pt; line-height:1.4; color:#48635f}
+    .notes p {margin:.5mm 0}
+  </style>
+</head>
+<body>
+  <header>
+    <aside>{{ r.day(r.start) }} – {{ r.day(r.end) }}<br>{{ r.currency }}</aside>
+    <h1>{{ w.title }}</h1>
+    <p>{{ r.company }}</p>
+  </header>
+  <h2>{{ w.report }}</h2>
+  <table class="summary">
+    <thead><tr><th>{{ w.amounts }}</th><th>{{ w.gross }}</th><th>{{ w.tax }}</th><th>{{ w.net }}</th></tr></thead>
+    <tbody>
+      {% for name, group in [(w.revenue, r.income), (w.cost, r.costs)] %}
+        <tr><td>{{ name }}</td><td>{{ r.money(group.gross) }}</td><td>{{ r.money(group.tax) }}</td><td>{{ r.money(group.net) }}</td></tr>
+      {% endfor %}
+      <tr class="difference"><td colspan="3">{{ w.result }}</td><td>{{ r.money(r.result) }}</td></tr>
+    </tbody>
+  </table>
+  {% if r.categories %}
+  <h2>{{ w.categories }}</h2>
+  <table>
+    <thead><tr><th>{{ w.category }}</th><th>{{ w.gross }}</th><th>{{ w.tax }}</th><th>{{ w.net }}</th></tr></thead>
+    <tbody>
+      {% for category, group in r.categories %}
+        <tr><td>{{ category }}</td><td>{{ r.money(group.gross) }}</td><td>{{ r.money(group.tax) }}</td><td>{{ r.money(group.net) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <h2>{{ w.months }}</h2>
+  <table>
+    <thead><tr><th>{{ w.month }}</th><th>{{ w.revenue }}</th><th>{{ w.cost }}</th><th>{{ w.result }}</th></tr></thead>
+    <tbody>
+      {% for m in r.months %}
+        <tr><td>{{ m.label }}</td><td>{{ r.money(m.income) }}</td><td>{{ r.money(m.costs) }}</td>
+          <td {% if m.result < 0 %}class="loss"{% endif %}>{{ r.money(m.result) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if r.taxes %}
+  <h2>{{ w.taxes }}</h2>
+  <table>
+    <thead><tr><th>{{ w.tax_name }}</th><th>{{ w.rate }}</th><th>{{ w.tax }}</th></tr></thead>
+    <tbody>
+      {% for name, rate, value in r.taxes %}
+        <tr><td>{{ name }}</td><td>{{ rate }}%</td><td>{{ r.money(value) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="notes">{% for note in r.notes %}<p>{{ note }}</p>{% endfor %}</div>
+</body>
+</html>

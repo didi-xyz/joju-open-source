@@ -1,0 +1,107 @@
+{% import 'brand.html' as brand with context %}
+{% import 'public.html' as public with context %}
+{% set title = tr('Automation recipes','Automatisierungsvorlagen','Modèles d’automatisation','Modelli di automazione') %}
+{% set week = tr('Weekly review','Wochenübersicht','Revue hebdomadaire','Controllo settimanale') %}
+{% set tools = tr('Bank and Stripe','Bank und Stripe','Banque et Stripe','Banca e Stripe') %}
+{% set intro = tr(
+  'Every Monday, check overdue invoices and last week’s payments in n8n, Make or Zapier. Both queries are read-only.',
+  'Prüfe jeden Montag überfällige Rechnungen und Zahlungen der Vorwoche mit n8n, Make oder Zapier. Beide Abfragen lesen nur Daten.',
+  'Chaque lundi, vérifiez les factures échues et les paiements de la semaine précédente avec n8n, Make ou Zapier. Les deux requêtes sont en lecture seule.',
+  'Ogni lunedì verifica le fatture scadute e i pagamenti della settimana precedente con n8n, Make o Zapier. Le due richieste sono in sola lettura.') %}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{ brand.head(title,page_description=intro) }}
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/public.css">
+  <link rel="stylesheet" href="/static/api_docs.css">
+</head>
+<body class="public-page">
+{{ public.header('/automation-recipes') }}
+<main class="api-docs" id="main">
+  <nav class="api-index" aria-label="{{ title }}">
+    <strong>{{ icon('calendar-check',18) }} {{ title }}</strong>
+    <a href="#weekly">{{ week }}</a>
+    <a href="#n8n">n8n</a>
+    <a href="#make">Make</a>
+    <a href="#zapier">Zapier</a>
+    <a href="#bank">{{ tools }}</a>
+    <a href="/api-docs?lang={{ lang }}">{{ tr('API documentation','API-Dokumentation','Documentation API','Documentazione API') }}</a>
+  </nav>
+  <article>
+    <section id="weekly">
+      <h1>{{ week }}<span>.</span></h1>
+      <p class="api-lead">{{ intro }}</p>
+      <p>{{ tr(
+        'In Settings → API keys, create one assistant key per connection. Grant only invoice and payment reads. Save the Authorization header as a private credential with the value Bearer followed by a space and the key.',
+        'Erstelle unter Einstellungen → API-Schlüssel pro Verbindung einen Assistentenschlüssel. Erlaube nur Lesezugriff auf Rechnungen und Zahlungen. Speichere den Header Authorization als geschützte Zugangsdaten mit dem Wert Bearer, einem Leerzeichen und dem Schlüssel.',
+        'Dans Paramètres → Clés API, créez une clé assistant par connexion. Autorisez uniquement la lecture des factures et des paiements. Dans les identifiants privés, enregistrez l’en-tête Authorization avec la valeur Bearer, une espace et la clé.',
+        'In Impostazioni → Chiavi API crea una chiave assistente per ogni connessione. Consenti solo la lettura di fatture e pagamenti. Nelle credenziali private salva l’intestazione Authorization con il valore Bearer, uno spazio e la chiave.') }}</p>
+      <dl class="api-fields">
+        <div><dt>{{ tr('Overdue invoices','Überfällige Rechnungen','Factures échues','Fatture scadute') }}</dt><dd><code>GET {{ public_origin }}/api/v1/assistant/records/invoices?status=overdue&amp;limit=100</code></dd></div>
+        <div><dt>{{ tr('Payments and reversals','Zahlungen und Stornos','Paiements et annulations','Pagamenti e storni') }}</dt><dd><code>GET {{ public_origin }}/api/v1/assistant/records/payments?start=2026-01-05&amp;end=2026-01-11&amp;limit=100</code></dd></div>
+      </dl>
+      <p>{{ tr(
+        'Use Monday at 08:00 in Europe/Zurich. Replace the sample payment dates with the previous Monday and Sunday, inclusive. Map invoice number, currency and totals.balance. For payments, keep the signed amount and reverses_id. Separate totals by currency.',
+        'Wähle Montag um 08:00 Uhr in Europe/Zurich. Ersetze die Beispieldaten durch Montag und Sonntag der Vorwoche, jeweils inklusive. Übernimm Rechnungsnummer, Währung und totals.balance. Behalte bei Zahlungen das Vorzeichen und reverses_id. Summiere nach Währung.',
+        'Programmez le lundi à 08:00, Europe/Zurich. Remplacez les dates par le lundi et le dimanche de la semaine précédente inclus. Reprenez le numéro de facture, la devise et totals.balance. Pour les paiements, gardez le signe du montant et reverses_id. Séparez les totaux par devise.',
+        'Programma il lunedì alle 08:00, Europe/Zurich. Sostituisci le date con il lunedì e la domenica della settimana precedente inclusi. Usa numero fattura, valuta e totals.balance. Per i pagamenti mantieni il segno dell’importo e reverses_id. Separa i totali per valuta.') }}</p>
+      <p>{{ tr(
+        'Read items. If next has a value, repeat the same request with after set to that value until next is null. Update existing payment rows by id to avoid duplicates. Keep the output private and recheck the balance in Joju before sending reminders.',
+        'Lies items aus. Hat next einen Wert, wiederhole die Abfrage mit diesem Wert in after, bis next null ist. Aktualisiere Zahlungen anhand der id, um Duplikate zu verhindern. Halte die Ausgabe privat und prüfe den Saldo vor dem Mahnen in Joju.',
+        'Lisez items. Si next a une valeur, répétez la requête avec cette valeur dans after jusqu’à ce que next soit null. Mettez à jour chaque paiement par id pour éviter les doublons. Gardez le résultat privé et vérifiez le solde dans Joju avant tout rappel.',
+        'Leggi items. Se next ha un valore, ripeti la richiesta con quel valore in after finché next è null. Aggiorna i pagamenti per id per evitare duplicati. Mantieni i risultati privati e verifica il saldo in Joju prima dei solleciti.') }}</p>
+    </section>
+    <section id="n8n">
+      <h2>n8n</h2>
+      <p>{{ tr(
+        'Import the workflow file. Assign your Header Auth credential to both HTTP Request nodes. Run it manually and inspect both outputs. Pagination and dates are included. Connect a private destination before publishing. The template starts inactive and sends no messages.',
+        'Importiere die Datei und wähle für beide HTTP Request-Knoten deine Header Auth-Zugangsdaten. Starte manuell und prüfe beide Ausgaben. Seitenwechsel und Daten sind eingerichtet. Verbinde vor der Aktivierung ein privates Ziel. Die Vorlage ist deaktiviert und versendet keine Nachrichten.',
+        'Importez le fichier et associez vos identifiants Header Auth aux deux nœuds HTTP Request. Lancez un test manuel et vérifiez les sorties. Les dates et la pagination sont incluses. Reliez une destination privée avant publication. Le modèle est désactivé et n’envoie aucun message.',
+        'Importa il file e collega le credenziali Header Auth a entrambi i nodi HTTP Request. Avvia un test manuale e verifica i risultati. Date e paginazione sono incluse. Collega una destinazione privata prima della pubblicazione. Il modello è disattivato e non invia messaggi.') }}</p>
+      <div class="api-resources"><a class="schema-link" href="/static/api/joju_weekly.json" download>{{ icon('download',17) }} joju_weekly.json</a></div>
+    </section>
+    <section id="make">
+      <h2>Make</h2>
+      <p>{{ tr(
+        'Schedule a weekly scenario with a router and two HTTP → Make a request modules. Choose API key authentication in Credentials, select GET and paste one URL per module. Enable JSON parsing and cursor pagination. Use items for results, next for the cursor and after for the query parameter.',
+        'Plane ein wöchentliches Szenario mit Router und zwei Modulen HTTP → Make a request. Wähle unter Credentials die API-Schlüssel-Authentifizierung, GET und je eine URL pro Modul. Aktiviere JSON und Cursor-Paginierung. Nutze items für Ergebnisse, next als Cursor und after als Abfrageparameter.',
+        'Planifiez un scénario hebdomadaire avec un routeur et deux modules HTTP → Make a request. Dans Credentials, choisissez la clé API, puis GET et une URL par module. Activez le traitement JSON et la pagination par curseur avec items pour les résultats, next pour le curseur et after pour le paramètre.',
+        'Pianifica uno scenario settimanale con un router e due moduli HTTP → Make a request. In Credentials scegli la chiave API, GET e un URL per modulo. Attiva JSON e paginazione con cursore. Usa items per i risultati, next per il cursore e after per il parametro.') }}</p>
+      <p><a href="https://apps.make.com/http">Make · HTTP</a></p>
+    </section>
+    <section id="zapier">
+      <h2>Zapier</h2>
+      <p>{{ tr(
+        'Use Schedule by Zapier → Every Week. In API by Zapier, choose Static Headers and restrict the connection to ' ~ public_host ~ '. Add an API Request action for each GET. Test both. If next has a value, fetch the remaining pages before using any totals, or use the n8n template.',
+        'Nutze Schedule by Zapier → Every Week. Wähle in API by Zapier Static Headers und beschränke die Verbindung auf ' ~ public_host ~ '. Füge pro GET eine API Request-Aktion hinzu und teste beide. Falls next einen Wert hat, lade vor dem Summieren alle weiteren Seiten oder nutze die n8n-Vorlage.',
+        'Utilisez Schedule by Zapier → Every Week. Dans API by Zapier, choisissez Static Headers et limitez la connexion à ' ~ public_host ~ '. Ajoutez une action API Request pour chaque GET et testez les deux. Si next a une valeur, récupérez les pages restantes avant de calculer les totaux ou utilisez le modèle n8n.',
+        'Usa Schedule by Zapier → Every Week. In API by Zapier scegli Static Headers e limita la connessione a ' ~ public_host ~ '. Aggiungi un’azione API Request per ogni GET e verifica entrambe. Se next ha un valore, scarica le altre pagine prima dei totali o usa il modello n8n.') }}</p>
+      <p><a href="https://help.zapier.com/hc/en-us/articles/44391660158733-How-to-get-started-with-API-by-Zapier">API by Zapier</a></p>
+    </section>
+    <section id="bank">
+      <h2>{{ tools }}</h2>
+      <p>{{ tr(
+        'Use Python 3.11+ with local time zone data. Store keys in your private environment. For CAMT, set JOJU_BANK_KEY and choose a folder containing only this company’s bank XML. The watcher uploads these files to Joju for preview only.',
+        'Nutze Python ab 3.11 mit Zeitzonendaten. Hinterlege Schlüssel als private Umgebungsvariablen. Setze JOJU_BANK_KEY und wähle einen Ordner nur für Bank-XML dieser Firma. Das Programm lädt die Dateien zur Vorschau in Joju hoch.',
+        'Utilisez Python 3.11+ avec les données de fuseau horaire. Gardez les clés dans votre environnement privé. Définissez JOJU_BANK_KEY et choisissez un dossier réservé aux fichiers XML bancaires de cette entreprise. La surveillance les transmet à Joju uniquement pour aperçu.',
+        'Usa Python 3.11+ con dati sui fusi orari. Conserva le chiavi nell’ambiente privato. Imposta JOJU_BANK_KEY e scegli una cartella dedicata agli XML bancari dell’azienda. Il monitoraggio li invia a Joju solo per l’anteprima.') }}</p>
+      <p><code>python joju_reconcile.py camt ./CAMT --watch</code></p>
+      <p>{{ tr(
+        'For Stripe, including TWINT through Stripe, set STRIPE_READ_KEY to a restricted read key and JOJU_ASSISTANT_KEY to a key with invoice reads. Set joju_invoice_id in the PaymentIntent metadata. Compare exact matches with the original charges. No money is moved.',
+        'Für Stripe, auch mit TWINT, setze STRIPE_READ_KEY auf einen eingeschränkten Leseschlüssel und JOJU_ASSISTANT_KEY auf einen Schlüssel mit Rechnungsleserecht. Setze joju_invoice_id in den PaymentIntent-Metadaten. Vergleiche Treffer mit den Originalzahlungen. Es fliesst kein Geld.',
+        'Pour Stripe, y compris TWINT via Stripe, définissez STRIPE_READ_KEY avec une clé restreinte en lecture et JOJU_ASSISTANT_KEY avec un accès en lecture aux factures. Ajoutez joju_invoice_id aux métadonnées PaymentIntent. Comparez les résultats aux paiements originaux. Aucun transfert de fonds.',
+        'Per Stripe, incluso TWINT tramite Stripe, imposta STRIPE_READ_KEY con una chiave di lettura limitata e JOJU_ASSISTANT_KEY con accesso in lettura alle fatture. Imposta joju_invoice_id nei metadati PaymentIntent. Verifica le corrispondenze con i pagamenti originali. Non viene trasferito denaro.') }}</p>
+      <p><code>python joju_reconcile.py stripe --days 7</code></p>
+      <div class="api-resources"><a class="schema-link" href="/static/api/joju_reconcile.py" download>{{ icon('download',17) }} joju_reconcile.py</a></div>
+    </section>
+  </article>
+</main>
+{{ public.footer() }}
+<script src="/static/vendor/lucide.js"></script>
+<script src="/static/public.js"></script>
+</body>
+</html>

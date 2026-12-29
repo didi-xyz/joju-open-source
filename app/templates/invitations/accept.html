@@ -1,0 +1,70 @@
+{% import 'brand.html' as brand with context -%}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set heading = tr('Team invitation', 'Einladung zum Team', 'Invitation à rejoindre l’équipe', 'Invito a unirti al team') %}
+  {{ brand.head(heading) }}
+  <script src="/static/invitations.js"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/auth.css">
+  <link rel="stylesheet" href="/static/invitations.css">
+</head>
+<body>
+<main class="access">
+  <div class="auth-wrap" x-data="invitationAcceptance()">
+    <header class="flex items-center justify-between">
+      {{ brand.wordmark('/') }}
+      {{ brand.theme_switch() }}
+    </header>
+    <div class="auth-body">
+      <h1>{{ heading }}</h1>
+      <p role="status" x-show="!mode">{{ tr('Checking invitation…', 'Einladung wird geprüft…', 'Vérification de l’invitation…', 'Verifica dell’invito…') }}</p>
+      <p role="alert" x-cloak class="auth-error" x-show="error" x-text="error"></p>
+      <div x-show="mode === 'different'" x-cloak>
+        <p>{{ tr('This invitation is for another account. Sign out to continue.', 'Diese Einladung ist für ein anderes Konto. Melde dich ab, um fortzufahren.', 'Cette invitation est destinée à un autre compte. Déconnectez-vous pour continuer.', 'Questo invito è per un altro account. Esci per continuare.') }}</p>
+        <button class="btn primary" :disabled="busy" @click="signOut()">{{ tr('Switch account', 'Konto wechseln', 'Changer de compte', 'Cambia account') }}</button>
+      </div>
+      <div x-show="['login','register','confirm','code'].includes(mode)" x-cloak>
+        <p class="invite-company" x-text="company"></p>
+        <p><strong x-text="role"></strong> · <span x-text="access"></span></p>
+        <form @submit.prevent="accept($el)" method="post">
+          <label class="field">{{ tr('Email address','E-Mail-Adresse') }}<input type="email" :value="email" readonly autocomplete="username"></label>
+          <label class="field" x-show="mode === 'register'">
+            {{ tr('Your name','Dein Name') }}
+            <input x-model="name" type="text" maxlength="160" autocomplete="name" :required="mode === 'register'">
+          </label>
+          <label class="field" x-show="mode === 'login' || mode === 'register'">
+            <span x-show="mode === 'register'">{{ tr('Create a password','Passwort festlegen','Créer un mot de passe','Crea una password') }}</span>
+            <span x-show="mode === 'login'">{{ tr('Password','Passwort') }}</span>
+            <input x-model="password" type="password" :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+                   :required="mode === 'login' || mode === 'register'" :minlength="mode === 'register' ? 10 : 1" maxlength="256"
+                   :placeholder="mode === 'register' ? tr('At least 10 characters','Mindestens 10 Zeichen') : ''">
+          </label>
+          <template x-if="mode === 'register'">
+            <div>{% with business=false %}{% include 'accept_terms.html' %}{% endwith %}</div>
+          </template>
+          <button class="btn primary" :disabled="busy">
+            <span x-show="mode === 'code'">{{ tr('Email me a verification code','Bestätigungscode per E-Mail senden','Recevoir un code par e-mail','Ricevi un codice via email') }}</span>
+            <span x-show="mode === 'confirm'">{{ tr('Accept invitation','Einladung annehmen','Accepter l’invitation','Accetta invito') }}</span>
+            <span x-show="mode === 'register'">{{ tr('Create account and accept','Konto erstellen und annehmen','Créer un compte et accepter','Crea account e accetta') }}</span>
+            <span x-show="mode === 'login'">{{ tr('Sign in and accept','Anmelden und annehmen','Se connecter et accepter','Accedi e accetta') }}</span>
+            {{ icon('arrow-right',17) }}
+          </button>
+        </form>
+      </div>
+      <a href="/" class="free-link">{{ tr('Back to joju','Zurück zu joju','Retour à joju','Torna a joju') }}</a>
+      {% with open_separately=true %}{% include 'legal_links.html' %}{% endwith %}
+    </div>
+  </div>
+</main>
+<script src="/static/vendor/lucide.js"></script>
+<script type="application/json" id="translations">{{ translations|tojson }}</script>
+<script src="/static/app.js"></script>
+<script defer src="/static/vendor/alpine.js"></script>
+</body>
+</html>

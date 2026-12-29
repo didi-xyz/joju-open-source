@@ -1,0 +1,42 @@
+<section id="reference">
+  <div class="api-legend">
+    <h2>{{ sections.reference }}</h2>
+    <div class="api-resources"><span>OpenAPI 3.1</span>
+      <a href="/openapi.json" class="schema-link">{{ icon('file-json',16) }}{{ tr('Scoped API','Bereichs-API','API ciblée','API per ambito') }}</a>
+      <a href="/api-docs/workspace.json" class="schema-link">{{ icon('file-json',16) }}{{ tr('Workspace API','Firmen-API','API entreprise','API aziendale') }}</a>
+    </div>
+  </div>
+  <div id="api-explorer" hidden>
+    <search class="api-filters">
+      <label>{{ icon('search',18) }}
+        <input type="search" id="api-search" autocomplete="off" spellcheck="false" maxlength="160"
+          aria-label="{{ tr('Find an endpoint','Endpunkt suchen','Rechercher un endpoint','Cerca un endpoint') }}"
+          placeholder="{{ tr('Endpoints, fields, permissions, guides','Pfade, Felder, Rechte, Anleitungen','Endpoints, champs, droits, guides','Endpoint, campi, permessi, guide') }}">
+      </label>
+      <select id="api-source" aria-label="API">
+        <option value="">{{ tr('All APIs','Alle APIs','Toutes les API','Tutte le API') }}</option>
+        <option value="scoped">{{ tr('Scoped API','Bereichs-API','API ciblée','API per ambito') }}</option>
+        <option value="workspace">{{ tr('Workspace API','Firmen-API','API entreprise','API aziendale') }}</option>
+      </select>
+      <select id="api-method" aria-label="{{ tr('HTTP method','HTTP-Methode','Méthode HTTP','Metodo HTTP') }}">
+        <option value="">{{ tr('All methods','Alle Methoden','Méthodes','Metodi') }}</option>
+      </select>
+    </search>
+    <div class="api-count">
+      <span role="status" id="api-count"></span>
+      <button id="api-reset" hidden>{{ tr('Reset filters','Filter zurücksetzen','Effacer les filtres','Azzera filtri') }}</button>
+    </div>
+    <p id="api-load-error" hidden>
+      {{ tr('Some endpoints could not be loaded.', 'Einige Endpunkte konnten nicht geladen werden.', 'Certains endpoints sont indisponibles.', 'Alcuni endpoint non sono disponibili.') }}
+      <button id="api-reload">{{ tr('Try again','Erneut versuchen','Réessayer','Riprova') }}</button>
+    </p>
+    <div id="api-guide-matches" hidden></div>
+    <div id="api-operations"></div>
+    <div class="api-pages" hidden>
+      <button id="api-prev">{{ icon('arrow-left',15) }}{{ tr('Previous','Zurück','Précédent','Indietro') }}</button>
+      <span id="api-page"></span>
+      <button id="api-next">{{ tr('Next','Weiter','Suivant','Avanti') }}{{ icon('arrow-right',15) }}</button>
+    </div>
+  </div>
+  <noscript>{{ tr('Open either OpenAPI document above to browse its endpoints.', 'Öffne die OpenAPI-Dateien für die vollständige Liste.', 'Ouvrez les fichiers OpenAPI pour consulter les opérations.', 'Apri i documenti OpenAPI per consultare le operazioni.') }}</noscript>
+</section>

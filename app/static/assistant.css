@@ -1,0 +1,16 @@
+.ar-list { overflow-wrap: anywhere; }
+.ar-proposal { border-top: 1px solid var(--line); }
+.ar-proposal summary { display:flex; align-items:center; gap:10px; justify-content:space-between; padding:14px 20px; cursor:pointer; }
+.ar-proposal summary::-webkit-details-marker { display:none; }
+.ar-proposal[open] summary { background:var(--soft); }
+.ar-proposal[open] summary svg { transform:rotate(180deg); }
+.ar-meta { display:block; margin-top:3px; }
+.ar-body { padding:16px 20px; }
+.ar-item { border-top:1px solid var(--line); padding-top:10px; flex-wrap:wrap; }
+.ar-note { white-space:pre-wrap; }
+.ar-actions { justify-content:flex-end; flex-wrap:wrap; }
+@media (max-width:580px) {
+  .ar-proposal summary,.ar-body { padding:12px; }
+  .ar-proposal summary { display:block; }
+  .ar-proposal summary .mg-line { margin-top:8px; justify-content:space-between; }
+}

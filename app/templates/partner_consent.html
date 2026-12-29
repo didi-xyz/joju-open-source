@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joju · OAuth</title><link rel="stylesheet" href="/static/mcp_consent.css"></head>
+<body><main>
+<img src="/static/brand/joju.svg" width="80" height="40" alt="joju">
+<h1>{{ tr('Connect','Verbinden','Connecter','Collega') }} <bdi>{{ oauth_app.name }}</bdi></h1>
+<p>{{ tr('Third-party app','Externe App','Application tierce','App di terzi') }}</p>
+<code>{{ oauth_app.redirect_uri }}</code>
+{% if proof %}
+  <h2><bdi>{{ company }}</bdi></h2>
+  <p>{{ tr('This app can run the following operations immediately for up to 90 days. Revoke access under API keys.',
+        'Die App kann folgende Aktionen sofort bis zu 90 Tage lang ausführen. Widerruf unter API-Schlüssel.',
+        'Pendant 90 jours au maximum, cette application peut effectuer directement les opérations suivantes. Révocation dans Clés API.',
+        'L’app potrà eseguire subito queste operazioni per un massimo di 90 giorni. Revoca l’accesso in Chiavi API.') }}</p>
+  {% for op in operations %}
+  <div class="connection"><strong>{{ op.label }}</strong><code>{{ op.method }} {{ op.path }}</code></div>
+  {% endfor %}
+  <form method="post" action="/api/oauth/authorize?workspace={{ oid }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="proof" value="{{ proof }}">
+    <button name="decision" value="deny">{{ tr('Deny','Ablehnen','Refuser','Rifiuta') }}</button>
+    <button class="allow" name="decision" value="allow">{{ tr('Allow access','Zugriff erlauben','Autoriser','Consenti') }}</button>
+  </form>
+{% else %}
+  <p>{{ tr('Sign in as an administrator in another tab, then return here.','Melde dich in einem anderen Tab als Administrator an und kehre zurück.','Connectez-vous comme administrateur dans un autre onglet puis revenez ici.','Accedi come amministratore in una nuova scheda e poi torna qui.') }}</p>
+  <a href="/login?lang={{ lang }}" target="_blank" rel="noopener noreferrer">{{ tr('Sign in','Anmelden','Connexion','Accedi') }} ↗</a>
+  <a class="allow" href="{{ request.full_path }}">{{ tr('Continue','Weiter','Continuer','Continua') }}</a>
+{% endif %}
+</main></body></html>

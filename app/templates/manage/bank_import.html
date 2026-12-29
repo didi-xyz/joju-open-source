@@ -1,0 +1,169 @@
+{% set history = tr('Import history', 'Importverlauf', 'Historique des imports', 'Cronologia importazioni') %}
+{% set upload = tr('Upload statement', 'Kontoauszug hochladen', 'Importer un relevé', 'Carica estratto conto') %}
+{% set close = tr('Close', 'Schliessen', 'Fermer', 'Chiudi') %}
+{% set match = tr('Choose invoice', 'Rechnung wählen', 'Choisir une facture', 'Scegli fattura') %}
+{% set selected = tr('Selected', 'Ausgewählt', 'Sélectionnés', 'Selezionati') %}
+{% set posted = tr('Recorded', 'Verbucht', 'Enregistrés', 'Registrati') %}
+{% set excess = tr('Not applied', 'Nicht verbucht', 'Non imputé', 'Non registrato') %}
+<section class="bank-import mg-card" x-data="bankImport()" aria-labelledby="bank-title" :aria-busy="busy">
+  <div class="bank-header mg-between" tabindex="-1" x-ref="bankHeader" aria-labelledby="bank-title">
+    <div class="mg-line">
+      <span class="mg-avatar square">{{ icon('landmark') }}</span>
+      <div>
+        <h2 id="bank-title">{{ tr('Bank reconciliation', 'Bankabgleich', 'Rapprochement bancaire', 'Riconciliazione bancaria') }}</h2>
+        <p class="mg-caption" x-show="!batch && !pastImports">
+          {{ tr('Use a statement from your business account.', 'Verwende einen Auszug deines Geschäftskontos.', 'Utilisez un relevé de votre compte professionnel.', 'Usa un estratto del conto aziendale.') }}
+          CAMT.053 / CAMT.054 · XML · {{ '5 Mo' if lang == 'fr' else '5 MB' }}
+        </p>
+        <p class="mg-caption" x-show="batch" x-text="[batch?.kind, batch?.account, batch?.currency].filter(Boolean).join(' · ')"></p>
+        <p class="mg-caption" x-show="pastImports">{{ history }}</p>
+      </div>
+    </div>
+    <div class="mg-actions">
+      <button class="bank-history mg-btn" x-show="!reviewing && !pastImports" :disabled="busy" @click="showImports()">
+        {{ icon('history') }} {{ history }}
+      </button>
+      <button class="mg-btn primary" x-ref="bankUpload" x-show="!batch" :disabled="busy" @click="$refs.bankFile.click()">
+        {{ icon('upload') }} {{ upload }}
+      </button>
+      <input type="file" id="bank-file" hidden x-ref="bankFile" accept=".xml,application/xml,text/xml"
+             aria-label="{{ upload }}" :disabled="busy" @change="openFile($event.target)">
+      <button class="mg-btn bank-close" x-show="batch || pastImports" :disabled="busy" @click="closeBank()">
+        <span x-show="reviewing">{{ tr('Cancel', 'Abbrechen', 'Annuler', 'Annulla') }}</span>
+        <span x-show="!reviewing">{{ close }}</span>
+      </button>
+    </div>
+  </div>
+  <div x-show="pastImports" class="bank-list" aria-label="{{ history }}">
+    <p class="mg-empty mg-caption" x-show="!pastImports?.length">{{ tr('No imports yet', 'Noch keine Importe', 'Aucun import', 'Nessuna importazione') }}</p>
+    <template x-for="entry in pastImports || []" :key="entry.id">
+      <button class="mg-row bank-history-row" @click="showImport(entry.id)" :disabled="busy">
+        <span class="mg-grow">
+          <strong x-text="timestamp(entry.created_at)"></strong>
+          <span class="mg-caption" x-text="[entry.kind, entry.account, entry.currency].filter(Boolean).join(' · ')"></span>
+        </span>
+        <span>{{ posted }} <strong x-text="entry.applied_count + ' / ' + entry.count"></strong></span>
+        {{ icon('chevron-right') }}
+      </button>
+    </template>
+    <button class="mg-row mg-link" x-show="older" :disabled="busy" @click="loadOlder()">
+      {{ tr('Older imports', 'Ältere Importe', 'Imports précédents', 'Importazioni precedenti') }}
+    </button>
+  </div>
+  <div x-show="batch" class="bank-list" x-ref="bankList" aria-labelledby="bank-heading">
+    <div class="mg-between mg-bar">
+      <div>
+        <h3 id="bank-heading">
+          <span x-show="reviewing">{{ tr('Review payments', 'Zahlungen prüfen', 'Vérifier les paiements', 'Verifica i pagamenti') }}</span>
+          <span x-show="batch?.id">{{ posted }} · <span x-text="batch?.created_at && timestamp(batch.created_at)"></span></span>
+        </h3>
+        <p class="mg-caption" x-show="reviewing">{{ tr('Only selected transactions will be recorded.', 'Nur ausgewählte Buchungen werden übernommen.', 'Seules les opérations sélectionnées seront enregistrées.', 'Verranno registrati solo i movimenti selezionati.') }}</p>
+        <p class="mg-caption" x-show="batch?.skipped">
+          {{ tr('Other bank entries excluded', 'Andere Bankbuchungen ausgelassen', 'Autres écritures exclues', 'Altri movimenti esclusi') }} · <span x-text="batch?.skipped"></span>
+        </p>
+      </div>
+      <select class="bank-filter" x-model="bankFilter" @change="bankPage = 1; $nextTick(() => refreshIcons())"
+              aria-label="{{ tr('Filter transactions', 'Buchungen filtern', 'Filtrer les opérations', 'Filtra movimenti') }}">
+        <option value="" x-text="tr('All', 'Alle', 'Toutes', 'Tutti') + ' (' + transactions.length + ')'"></option>
+        <option value="selected" x-text="(reviewing ? '{{ selected }}' : '{{ posted }}') + ' (' + selectedRows.length + ')'"></option>
+        <option value="other" x-text="'{{ excess }} (' + (transactions.length - selectedRows.length) + ')'"></option>
+      </select>
+    </div>
+    <p class="mg-empty mg-caption" x-show="!displayed.length">{{ tr('No transactions', 'Keine Buchungen', 'Aucune opération', 'Nessun movimento') }}</p>
+    <template x-for="item in bankRows" :key="item.index">
+      <article class="bank-row" :data-index="item.index">
+        <label class="bank-toggle" x-show="reviewing && canSelect(item)">
+          <input type="checkbox" class="bank-select" :checked="item.selected" :disabled="busy || stale"
+                 @click.prevent="toggleEntry(item)" :aria-label="selectLabel(item)">
+        </label>
+        <div class="bank-date">
+          <strong class="mg-amount" :class="{'mg-red': item.reversal}"
+                  x-text="formatMoney((item.reversal ? '-' : '') + item.amount, item.currency)"></strong>
+          <time class="mg-caption" :datetime="item.date" x-text="formatDate(item.date)"></time>
+        </div>
+        <div class="bank-details">
+          <strong dir="auto" x-text="item.payer"></strong>
+          <span dir="auto" class="mg-caption" x-text="item.description"></span>
+          <span dir="ltr" class="bank-ref" x-text="item.reference"></span>
+        </div>
+        <div class="bank-result">
+          <span class="mg-status" :data-status="item.status" x-text="labels[item.status]"></span>
+          <a class="mg-link" x-show="item.number && item.invoice_id" :href="'/invoices/' + item.invoice_id" target="_blank"
+             rel="noopener" x-text="[item.number, item.customer].filter(Boolean).join(' · ')"></a>
+          <strong x-show="item.number && !item.invoice_id" x-text="[item.number, item.customer].filter(Boolean).join(' · ')"></strong>
+          <span class="mg-caption" x-show="item.selected && (item.status === 'partial' || item.reversal)">
+            {{ tr('Balance after', 'Danach offen', 'Solde après opération', 'Saldo residuo') }} · <span x-text="formatMoney(item.remaining, item.currency)"></span>
+          </span>
+          <span class="mg-caption" x-show="item.reversal && item.selected">
+            {{ tr('Invoice adjustment', 'Rechnungskorrektur', 'Ajustement de facture', 'Rettifica fattura') }} · <span x-text="formatMoney(item.applied, item.currency)"></span>
+          </span>
+          <div class="bank-excess" x-show="item.status === 'overpaid'">
+            <p x-show="reviewing || item.selected"><span x-text="reviewing ? tr('Apply only', 'Nur verbuchen', 'Imputer uniquement', 'Registra solo') : '{{ posted }}'"></span>
+              · <span x-text="formatMoney(item.selected ? item.applied : item.balance, item.currency)"></span></p>
+            <p>{{ excess }} · <span x-text="formatMoney(item.excess, item.currency)"></span></p>
+          </div>
+          <span class="mg-caption" x-show="!reviewing && !item.selected">{{ excess }}</span>
+        </div>
+        <button class="mg-btn bank-match" x-show="reviewing && canMatch(item)" :disabled="busy || stale"
+                @click="openPicker(item)" aria-haspopup="dialog">
+          <span x-show="!item.selected && item.status !== 'overpaid'">{{ match }}</span>
+          <span x-show="item.selected || item.status === 'overpaid'">{{ tr('Change', 'Ändern', 'Modifier', 'Modifica') }}</span>
+        </button>
+      </article>
+    </template>
+    <div class="mg-between mg-pagination" x-show="bankPages > 1">
+      <button class="mg-btn icon" @click="bankJump(bankPage - 1)" :disabled="busy || bankPage <= 1"
+              aria-label="{{ tr('Previous page', 'Vorherige Seite') }}">{{ icon('chevron-left') }}</button>
+      <span class="mg-caption" aria-live="polite" x-text="bankPage + ' / ' + bankPages"></span>
+      <button class="mg-btn icon" @click="bankJump(bankPage + 1)" :disabled="busy || bankPage >= bankPages"
+              aria-label="{{ tr('Next page', 'Nächste Seite') }}">{{ icon('chevron-right') }}</button>
+    </div>
+    <div class="mg-between bank-footer">
+      <div role="status">
+        <strong x-text="(reviewing ? '{{ selected }}' : '{{ posted }}') + ' · ' + selectedRows.length + ' / ' + transactions.length"></strong>
+        <strong class="mg-amount" x-show="selectedRows.length" x-text="' · ' + selectedAmount"></strong>
+        <p class="mg-caption" x-show="selectedRows.some(item => item.reversal)">
+          {{ tr('Includes reversals', 'Inklusive Stornierungen', 'Annulations incluses', 'Storni inclusi') }} · <span x-text="selectedRows.filter(item => item.reversal).length"></span>
+        </p>
+      </div>
+      <button class="mg-btn primary bank-confirm" x-show="reviewing && !stale" :disabled="busy || !selectedRows.length"
+              @click="confirmBank()">{{ icon('check') }} {{ tr('Confirm selected', 'Auswahl bestätigen', 'Confirmer la sélection', 'Conferma selezione') }}</button>
+      <button class="mg-btn primary" x-show="stale" :disabled="busy" @click="previewBank()">
+        {{ icon('refresh-cw') }} {{ tr('Refresh preview', 'Vorschau aktualisieren', 'Actualiser l’aperçu', 'Aggiorna anteprima') }}
+      </button>
+      <button class="mg-btn" x-show="!reviewing" @click="closeBank()">{{ close }}</button>
+    </div>
+  </div>
+  <dialog class="mg-dialog bank-picker" x-ref="bankPicker" @close="matching = null"
+          @click.self="$refs.bankPicker.close()" aria-labelledby="bank-choose">
+    <header class="mg-bar">
+      <div class="mg-between">
+        <h2 id="bank-choose">{{ match }}</h2>
+        <button class="mg-btn icon quiet" aria-label="{{ close }}" @click="$refs.bankPicker.close()">{{ icon('x') }}</button>
+      </div>
+      <p class="mg-caption" x-text="matching && [formatMoney(matching.amount, matching.currency), matching.payer, matching.reference].filter(Boolean).join(' · ')"></p>
+      <p class="bank-excess" x-show="matching?.status === 'possible_duplicate'">{{ tr('A similar payment exists. Check the payment history first.', 'Eine ähnliche Zahlung existiert. Prüfe zuerst den Zahlungsverlauf.', 'Un paiement similaire existe. Vérifiez d’abord l’historique des paiements.', 'Esiste un pagamento simile. Verifica prima la cronologia dei pagamenti.') }}</p>
+      <label class="mg-field mg-space">
+        {{ tr('Invoice number or customer', 'Rechnungsnummer oder Kunde', 'Numéro de facture ou client', 'Numero fattura o cliente') }}
+        <input type="search" x-model="query" x-ref="bankQuery" autocomplete="off" @input="choiceLimit = 20">
+      </label>
+    </header>
+    <template x-for="invoice in candidates.slice(0, choiceLimit)" :key="invoice.id">
+      <button class="mg-row bank-option" @click="chooseInvoice(invoice.id)">
+        <span class="mg-grow">
+          <strong x-text="invoice.number"></strong>
+          <span class="mg-caption" x-text="invoice.customer"></span>
+        </span>
+        <span>
+          <span class="mg-caption">{{ tr('Open balance', 'Offener Betrag', 'Solde ouvert', 'Saldo aperto') }}</span>
+          <strong x-text="formatMoney(invoice.balance, invoice.currency)"></strong>
+          <span class="bank-excess" x-show="minor(matching?.amount, 4) > minor(invoice.balance, 4)">
+            {{ tr('Apply balance only', 'Nur offenen Betrag buchen', 'Imputer le solde uniquement', 'Registra solo il saldo') }}
+          </span>
+        </span>
+      </button>
+    </template>
+    <p class="mg-empty mg-caption" x-show="!candidates.length">{{ tr('No open invoices found in this currency.', 'Keine offenen Rechnungen in dieser Währung gefunden.', 'Aucune facture ouverte dans cette devise.', 'Nessuna fattura aperta in questa valuta.') }}</p>
+    <button class="mg-row mg-link" x-show="candidates.length > choiceLimit" @click="choiceLimit += 20">{{ tr('Show more', 'Mehr anzeigen', 'Afficher plus', 'Mostra altro') }}</button>
+  </dialog>
+</section>

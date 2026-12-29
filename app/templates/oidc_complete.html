@@ -1,0 +1,33 @@
+{% extends "auth.html" %}
+{% set registering = true %}
+{% block auth_title %}{{ tr('Finish creating your account', 'Konto fertig einrichten', 'Finaliser votre inscription', 'Completa la registrazione') }}{% endblock %}
+{% block auth_body %}
+  <h1>{{ tr('Your business', 'Dein Unternehmen', 'Votre entreprise', 'La tua azienda') }}</h1>
+  <p>{% if pending.trusted %}
+    {{ tr('Your business name appears on your invoices.', 'Dein Firmenname steht auf deinen Rechnungen.', 'Le nom de votre entreprise figure sur vos factures.', 'Il nome della tua azienda apparirà sulle tue fatture.') }}
+  {% else %}
+    {{ tr('Check your email address. We’ll send a verification code.', 'Prüfe deine E-Mail-Adresse. Wir senden dir einen Bestätigungscode.', 'Vérifiez votre adresse e-mail. Nous vous enverrons un code de vérification.', 'Controlla il tuo indirizzo e-mail. Ti invieremo un codice di verifica.') }}
+  {% endif %}</p>
+  {% for message in get_flashed_messages() %}
+    <p class="auth-error" role="alert">{{ tr(message) }}</p>
+  {% endfor %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">{{ tr('Your name', 'Dein Name', 'Votre nom', 'Il tuo nome') }}
+      <input required name="name" maxlength="160" autocomplete="name" value="{{ request.form.get('name', pending.name) }}">
+    </label>
+    <label class="field">{{ tr('Business name', 'Firmenname', 'Nom de l’entreprise', 'Nome dell’azienda') }}
+      <input required name="company" maxlength="160" autocomplete="organization" value="{{ request.form.get('company', '') }}">
+    </label>
+    {{ country.registration() }}
+    <label class="field">{{ tr('Email address', 'E-Mail-Adresse', 'Adresse e-mail', 'Indirizzo e-mail') }}
+      <input required type="email" name="email" autocomplete="email" maxlength="254"
+             value="{{ pending.email if pending.trusted else request.form.get('email', pending.email) }}"{% if pending.trusted %} readonly{% endif %}>
+    </label>
+    {% include 'accept_terms.html' %}
+    <button class="btn primary">
+      {{ tr('Create account', 'Konto erstellen', 'Créer un compte', 'Crea account') if pending.trusted else tr('Send code', 'Code senden', 'Envoyer le code', 'Invia codice') }} {{ icon('arrow-right',17) }}
+    </button>
+  </form>
+  <p class="alternate"><a href="/login?lang={{ lang }}">{{ tr('Back to sign in', 'Zurück zur Anmeldung', 'Retour à la connexion', 'Torna all’accesso') }}</a></p>
+{% endblock %}

@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% set path = url_for('webhooks.settings',workspace=oid) %}
+{% set labels = dict(invoice=tr('Invoices','Rechnungen','Factures','Fatture'),
+                     quote=tr('Quotes','Angebote','Devis','Preventivi'),
+                     payment=tr('Payments','Zahlungen','Paiements','Pagamenti'),
+                     customer=tr('Customers','Kunden','Clients','Clienti'),
+                     product=tr('Products','Artikel','Articles','Articoli'),
+                     email=tr('Email','E-Mail','E-mail','Email'),
+                     credit_note=tr('Credit notes','Gutschriften','Avoirs','Note di credito'),
+                     refund=tr('Refunds','Rückerstattungen','Remboursements','Rimborsi'),
+                     expense=tr('Expenses','Ausgaben','Dépenses','Spese')) %}
+{% set statuses = dict(pending=tr('Queued','Vorgemerkt','En attente','In coda'),
+                       sending=tr('Sending','Versand läuft','Envoi en cours','Invio in corso'),
+                       delivered=tr('Delivered','Zugestellt','Remis','Consegnato'),
+                       failed=tr('Failed','Fehlgeschlagen','Échec','Non riuscito')) %}
+{% block title %}Webhooks{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/manage.css">
+  <link rel="stylesheet" href="/static/webhooks.css">
+{% endblock %}
+{% block scripts %}<script defer src="/static/webhooks.js"></script>{% endblock %}
+{% block actions %}
+  <a class="btn" href="/settings/api">{{ icon('arrow-left') }} {{ tr('API keys','API-Schlüssel','Clés API','Chiavi API') }}</a>
+{% endblock %}
+{% macro fields(action, hook=none) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="{{ action }}">
+  {% if hook %}
+    <input type="hidden" name="endpoint" value="{{ hook.id }}">
+    <input type="hidden" name="version" value="{{ hook.version }}">
+  {% endif %}
+{% endmacro %}
+{% macro events(selected) %}
+  <div class="wh-groups">
+    {% for group, names in groups.items() %}
+      <details class="wh-group">
+        <summary>{{ labels[group] }} <span class="mg-caption" aria-live="polite"></span></summary>
+        <div class="mg-between">
+          <button type="button" class="mg-link" data-select hidden>{{ tr('Select all','Alle auswählen','Tout sélectionner','Seleziona tutto') }}</button>
+          <button type="button" class="mg-link" data-clear hidden>{{ tr('Clear','Auswahl löschen','Tout désélectionner','Deseleziona tutto') }}</button>
+        </div>
+        {% for name in names %}
+          {% set topic = group ~ '.' ~ name %}
+          <label><input type="checkbox" name="event" value="{{ topic }}" {% if topic in selected %}checked{% endif %}>
+            <code>{{ topic }}</code></label>
+        {% endfor %}
+      </details>
+    {% endfor %}
+  </div>
+{% endmacro %}
+{% block content %}
+<div class="mg mg-stack wh-settings">
+  {% if problem %}
+    <p role="alert" class="mg-notice bad">
+    {% if problem == 'duplicate' %}
+      {{ tr('URL already in use or limit of 10 endpoints reached.', 'URL bereits in Verwendung oder Limit von 10 Endpunkten erreicht.',
+            'URL déjà utilisée ou limite de 10 points de terminaison atteinte.', 'URL già in uso o limite di 10 endpoint raggiunto.') }}
+    {% elif problem == 'pending' %}
+      {{ tr('A test is already queued.', 'Ein Test steht bereits an.', 'Un test est déjà en attente.', 'C’è già un test in coda.') }}
+    {% else %}
+      {{ tr('Use a public HTTPS hostname on port 443 and select at least one event.',
+            'Verwende einen öffentlichen HTTPS-Host auf Port 443 und wähle mindestens ein Ereignis.',
+            'Utilisez un hôte HTTPS public sur le port 443 et sélectionnez au moins un événement.',
+            'Usa un host HTTPS pubblico sulla porta 443 e seleziona almeno un evento.') }}
+    {% endif %}
+    </p>
+  {% elif request.args.get('done') in ('test','retry','replay') %}
+    <p role="status" class="mg-notice">{{ tr('Queued. Refresh to check delivery.', 'Vorgemerkt. Aktualisiere die Seite, um die Zustellung zu prüfen.',
+      'En attente. Actualisez la page pour vérifier l’envoi.', 'In coda. Aggiorna la pagina per verificare l’invio.') }}</p>
+  {% elif request.args.get('done') in ('events','delete') %}
+    <p role="status" class="mg-notice">{{ tr('Changes saved','Änderungen gespeichert','Modifications enregistrées','Modifiche salvate') }}</p>
+  {% endif %}
+  {% if paused %}
+    <p class="mg-notice">{{ tr('Automations paused. Webhooks will wait.', 'Automatisierungen pausiert. Webhooks warten.',
+      'Automatisations suspendues. Les webhooks restent en attente.', 'Automazioni in pausa. I webhook restano in attesa.') }}</p>
+  {% endif %}
+  {% if secret %}
+    <section class="mg-card mg-pad mg-stack compact wh-secret" role="status">
+      <h2>{{ tr('Signing secret','Signaturschlüssel','Secret de signature','Segreto di firma') }} · #{{ secret_for }}</h2>
+      <p>{{ tr('Save this secret in your receiver now. It appears only once. Next, send a test.',
+        'Speichere diesen Schlüssel jetzt beim Empfänger. Er wird nur einmal angezeigt. Sende danach einen Test.',
+        'Enregistrez ce secret sur votre serveur. Il ne sera affiché qu’une fois. Envoyez ensuite un test.',
+        'Salva il segreto sul server di destinazione. Viene mostrato una sola volta. Poi invia un test.') }}</p>
+      <code id="webhook-secret" tabindex="0">{{ secret }}</code>
+      <div><button type="button" class="mg-btn" data-copy-secret hidden
+          data-copied="{{ tr('Copied','Kopiert','Copié','Copiato') }}"
+          data-selected="{{ tr('Text selected','Text ausgewählt','Texte sélectionné','Testo selezionato') }}">
+        {{ icon('copy') }} <span aria-live="polite">{{ tr('Copy secret','Schlüssel kopieren','Copier le secret','Copia segreto') }}</span>
+      </button></div>
+    </section>
+  {% endif %}
+  {% for hook in endpoints %}
+    <section class="mg-card mg-pad mg-stack compact">
+      <div class="mg-between">
+        <h2>{{ hook.host }} · #{{ hook.id }}</h2>
+        {% if hook.id not in owners %}
+        <span class="mg-caption">{{ tr('Owner access changed. Remove this endpoint and create a new one.', 'Administratorzugriff geändert. Entferne diesen Endpunkt und erstelle einen neuen.',
+          'Accès administrateur modifié. Supprimez cette destination et créez-en une nouvelle.', 'Accesso amministratore modificato. Rimuovi questo endpoint e creane uno nuovo.') }}</span>
+        {% elif hook.active %}
+        <strong class="wh-active">{{ tr('Active','Aktiv','Actif','Attivo') }}</strong>
+        {% else %}
+        <strong>{{ tr('Test required','Test erforderlich','Test requis','Test richiesto') }}</strong>
+        {% endif %}
+      </div>
+      {% if hook.id in owners %}
+      {% if not hook.active %}
+      <p class="mg-caption">{{ tr('A successful response (HTTP 2xx) to webhook.test activates delivery.',
+          'Eine erfolgreiche Antwort (HTTP 2xx) auf webhook.test aktiviert den Versand.',
+          'Une réponse positive (HTTP 2xx) à webhook.test active les envois.',
+          'Una risposta positiva (HTTP 2xx) a webhook.test attiva gli invii.') }}</p>
+      {% endif %}
+      <form method="post" action="{{ path }}">
+        {{ fields('test',hook) }}
+        <button class="mg-btn{% if not hook.active %} primary{% endif %}" {% if paused or hook.id not in owners %}disabled{% endif %}>
+          {{ icon('send') }} {{ tr('Send test','Test senden','Envoyer un test','Invia test') }}</button>
+      </form>
+      <details>
+        <summary>{{ tr('Events','Ereignisse','Événements','Eventi') }} ({{ hook.events|length }})</summary>
+        <form method="post" action="{{ path }}">
+          {{ fields('events',hook) }}
+          {{ events(hook.events) }}
+          <button class="mg-btn primary">{{ tr('Save','Speichern','Enregistrer','Salva') }}</button>
+        </form>
+      </details>
+      {% endif %}
+      <details>
+        <summary>{{ tr('Security and removal','Sicherheit und Entfernen','Sécurité et suppression','Sicurezza e rimozione') }}</summary>
+        {% if hook.id in owners %}
+        <form method="post" action="{{ path }}" class="mg-stack compact">
+          {{ fields('rotate',hook) }}
+          <label><input type="checkbox" required>
+            {{ tr('Invalidate the old secret immediately and require a new test.',
+              'Bisherigen Schlüssel sofort sperren und einen neuen Test verlangen.',
+              'Invalider le secret actuel immédiatement et demander un nouveau test.',
+              'Invalida subito il segreto attuale e richiedi un nuovo test.') }}</label>
+          <div><button class="mg-btn">{{ tr('Rotate secret','Schlüssel erneuern','Renouveler le secret','Rinnova segreto') }}</button></div>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ path }}" class="mg-stack compact">
+          {{ fields('delete',hook) }}
+          <label><input type="checkbox" required>
+            {{ tr('Remove this endpoint, its history and pending deliveries.',
+              'Diesen Endpunkt mit Verlauf und ausstehenden Zustellungen entfernen.',
+              'Supprimer cette destination, son historique et les envois en attente.',
+              'Rimuovi questo endpoint, la cronologia e gli invii in attesa.') }}</label>
+          <div><button class="mg-btn danger">{{ tr('Remove','Entfernen','Supprimer','Rimuovi') }}</button></div>
+        </form>
+      </details>
+    </section>
+  {% endfor %}
+  {% if endpoints|length < limit %}
+  <details class="mg-card mg-pad" {% if not endpoints or problem=='invalid' %}open{% endif %}>
+    <summary>{{ tr('Add endpoint','Endpunkt hinzufügen','Ajouter une destination','Aggiungi endpoint') }}</summary>
+    <form method="post" action="{{ path }}" class="mg-stack compact">
+      {{ fields('create') }}
+      <p>{{ tr('Receive signed notifications with record IDs. Connect a public HTTPS URL you control and choose which events to receive.',
+        'Erhalte signierte Nachrichten mit Datensatz-IDs. Verbinde deine öffentliche HTTPS-URL und wähle Ereignisse aus.',
+        'Recevez des notifications signées avec les identifiants des enregistrements. Indiquez votre URL HTTPS publique et choisissez les événements.',
+        'Ricevi notifiche firmate con gli ID dei record. Inserisci il tuo URL HTTPS pubblico e scegli gli eventi.') }}</p>
+      <label class="mg-field">{{ tr('Destination URL','Ziel-URL','URL de destination','URL di destinazione') }}
+        <input name="url" type="url" placeholder="https://example.ch/joju" maxlength="2048" autocomplete="off" spellcheck="false" required>
+      </label>
+      {{ events(request.form.getlist('event') if problem else []) }}
+      <div><button class="mg-btn primary">{{ icon('plus') }} {{ tr('Create webhook','Webhook erstellen','Créer un webhook','Crea webhook') }}</button></div>
+    </form>
+  </details>
+  {% endif %}
+  <div>
+    <a class="mg-link" href="/api-docs?lang={{ lang }}#webhooks" target="_blank" rel="noopener">{{ icon('book-open') }}
+      {{ tr('Verify a signature','Signatur prüfen','Vérifier une signature','Verifica una firma') }}</a>
+  </div>
+  {% if endpoints %}
+  <section class="mg-card mg-pad">
+    <div class="mg-between">
+      <h2>{{ tr('Recent deliveries','Letzte Zustellungen','Envois récents','Invii recenti') }}</h2>
+      <a href="{{ path }}" class="mg-link">{{ icon('refresh-cw') }} {{ tr('Refresh','Aktualisieren','Actualiser','Aggiorna') }}</a>
+    </div>
+    <p class="mg-caption">{{ tr('Up to six attempts. Records expire after 30 days.', 'Bis zu sechs Versuche. Einträge verfallen nach 30 Tagen.',
+        'Jusqu’à six tentatives. L’historique expire après 30 jours.', 'Fino a sei tentativi. La cronologia scade dopo 30 giorni.') }}</p>
+    {% for row in history if row.endpoint_id in endpoint_map %}
+    {% set hook = endpoint_map[row.endpoint_id] %}
+    <div class="wh-delivery mg-between">
+      <div>
+        <strong>{{ row.event_type }}</strong> · #{{ row.endpoint_id }}
+        <p class="mg-caption">{{ stamp(row.created_at) }} · {{ statuses[row.status] }} ({{ row.attempts }}/6)
+          {% if row.last_code %} · HTTP {{ row.last_code }}{% endif %}</p>
+        {% if row.replays %}<p class="mg-caption">{{ tr('Replays','Wiederholungen','Renvois','Reinvii') }} · {{ row.replays }}</p>{% endif %}
+        <code>{{ row.event_id }}</code>
+      </div>
+      {% if row.status in ('failed','delivered') and not paused and hook.id in owners and (row.event_type=='webhook.test' or (hook.active and row.event_type in hook.events)) %}
+      <form method="post" action="{{ path }}">
+        {{ fields('retry' if row.status == 'failed' else 'replay',hook) }}
+        <input type="hidden" name="attempt" value="{{ row.id }}">
+        <button class="mg-btn">{{ tr('Retry','Erneut versuchen','Réessayer','Riprova') if row.status == 'failed' else tr('Replay','Erneut senden','Renvoyer','Reinvia') }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

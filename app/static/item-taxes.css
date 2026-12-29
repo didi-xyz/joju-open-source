@@ -1,0 +1,71 @@
+.item-taxes {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.item-tax-head, .item-tax-choices, .item-tax-choices label, .item-tax-default {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.item-tax-default {
+  align-self: end;
+  min-height: 41px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.item-tax-head { justify-content: space-between; min-height: 28px; }
+.item-tax-head button { color: var(--blue); font-weight: 560; flex: none; min-height: 28px; }
+.item-tax-head button:hover { text-decoration: underline; }
+.item-tax-choices {
+  flex-wrap: wrap;
+  margin-top: 4px;
+  max-height: 15rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.item-tax-choices label {
+  max-width: 100%;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  padding: 6px 10px;
+  min-height: 36px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--secondary);
+}
+.item-tax-choices label:has(:checked) {
+  background: var(--tint);
+  border-color: var(--accent-edge);
+  color: var(--emphasis);
+  font-weight: 560;
+}
+.item-tax-choices label:has(:disabled) { opacity: .6; cursor: default; }
+.item-taxes p { color: var(--warning); margin-top: 6px; }
+.sum-box > div > span { overflow-wrap: anywhere; }
+.sum-box strong { flex-shrink: 0; }
+.editor-dialog form:has(.item-tax-default) { padding-bottom: 0; }
+.editor-dialog form:has(.item-tax-default) .modal-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-block: 12px;
+  margin-top: 12px;
+}
+@media (max-width: 620px) {
+  .editor-dialog form:has(.item-tax-default) .modal-actions .btn.primary {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .mg-dialog form:has(.item-tax-default) .mg-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mg-dialog form:has(.item-tax-default) footer { position: sticky; }
+  .item-tax-choices label { min-height: 42px; }
+  .item-tax-head { line-height: 1.4; }
+  .item-tax-head button { min-height: 36px; }
+}

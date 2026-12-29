@@ -1,0 +1,110 @@
+{% set offline = offline|default(false) %}
+{% set report_title = tr('Work report','Arbeitsrapport','Rapport de travail','Rapporto di lavoro') %}
+{% set project = tr('Project','Projekt','Projet','Progetto') %}
+{% set customer = tr('Customer','Kunde','Client','Cliente') %}
+{% set company = tr('Your name or company','Dein Name oder Firma','Votre nom ou entreprise','Il tuo nome o la tua azienda') %}
+{% set day = tr('Date','Datum','Date','Data') %}
+{% set job = tr('Work performed','Tätigkeit','Travaux effectués','Attività svolta') %}
+{% set start = tr('Start','Von','Début','Inizio') %}
+{% set stop = tr('End','Bis','Fin','Fine') %}
+{% set pause = tr('Break (min)','Pause (Min.)','Pause (min)','Pausa (min)') %}
+{% set time_label = tr('Hours','Stunden','Heures','Ore') %}
+{% set hourly = tr('Hourly rate (CHF)','Stundensatz (CHF)','Tarif horaire (CHF)','Tariffa oraria (CHF)') %}
+{% set net = tr('Excl. VAT','Ohne MWST','Hors TVA','IVA esclusa') %}
+<section class="wr" aria-labelledby="wr-title">
+  <div class="wr-top">
+    <div>
+      <h1 id="wr-title">{{ report_title }}</h1>
+      <p>{{ tr('Enter your hours and breaks. Print a copy for signing or save a PDF.',
+        'Erfasse Arbeitszeiten und Pausen. Speichere den Rapport als PDF oder drucke ihn zur Unterschrift aus.',
+        'Saisissez les horaires et les pauses. Enregistrez le PDF ou imprimez le rapport pour signature.',
+        'Inserisci orari e pause. Salva il PDF o stampa il rapporto per la firma.') }}</p>
+    </div>
+    <button type="button" class="wr-button" id="wr-blank">{{ tr('Print blank form','Leere Vorlage drucken','Imprimer le modèle vierge','Stampa modello vuoto') }}</button>
+  </div>
+  <noscript>{{ tr('Enable JavaScript to calculate hours.','Aktiviere JavaScript zur Stundenberechnung.','Activez JavaScript pour le calcul des heures.','Attiva JavaScript per calcolare le ore.') }}</noscript>
+  <form class="wr-card" autocomplete="off" id="wr-form" method="post"
+      {% if not offline %}action="/free?lang={{ lang }}" target="_blank" rel="noopener"{% endif %}>
+    {% if not offline %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+    <div class="wr-fields">
+      <label>{{ company }}<input name="business" maxlength="100"></label>
+      <label>{{ customer }}<input name="customer" maxlength="100"></label>
+      <label>{{ project }}<input name="project" maxlength="100"></label>
+    </div>
+    <template id="wr-template">
+      <div class="wr-row">
+        <label>{{ day }}<input name="day" type="date" required min="0001-01-01" max="9999-12-31"></label>
+        <label>{{ job }}<input name="activity" maxlength="100"></label>
+        <label>{{ start }}<input name="start" type="time" required></label>
+        <label>{{ stop }}<input name="end" type="time" required></label>
+        <label>{{ pause }}<input name="pause" inputmode="numeric" type="text" maxlength="4" placeholder="0" pattern="[0-9]{1,4}"></label>
+        <div class="wr-duration">{{ time_label }}<strong>–</strong></div>
+        <button type="button" class="wr-remove" aria-label="{{ tr('Remove entry','Eintrag löschen','Supprimer la ligne','Elimina riga') }}">×</button>
+      </div>
+    </template>
+    <div id="wr-rows"></div>
+    <div class="wr-edit">
+      <button id="wr-add" type="button">＋ {{ tr('Add entry','Eintrag hinzufügen','Ajouter une ligne','Aggiungi riga') }}</button>
+      <button id="wr-example" type="button">{{ tr('Try an example','Beispiel laden','Charger un exemple','Carica un esempio') }}</button>
+    </div>
+    <p role="alert" id="wr-error" hidden>{{ tr('Use same-day times. End must follow start and the break must be shorter than the shift.',
+      'Die Endzeit muss am gleichen Tag nach dem Start liegen. Die Pause muss kürzer als der Einsatz sein.',
+      'La fin doit suivre le début le même jour. La pause doit être plus courte que la durée du travail.',
+      'La fine deve seguire l’inizio nello stesso giorno. La pausa deve essere più breve del turno.') }}</p>
+    <p role="alert" id="wr-overlap" hidden>{{ tr('Two entries overlap on the same day. Check the dates and times.',
+      'Zwei Einträge überschneiden sich am selben Tag. Prüfe Datum und Uhrzeit.',
+      'Deux périodes se chevauchent. Vérifiez les dates et les heures.',
+      'Due periodi si sovrappongono. Verifica date e orari.') }}</p>
+    <div class="wr-totals">
+      <label>{{ hourly }}<input name="rate" type="text" maxlength="8" inputmode="decimal" placeholder="{{ tr('Optional','Optional','Facultatif','Facoltativa') }}" pattern="[0-9]{1,5}([.,][0-9]{1,2})?"></label>
+      <div aria-live="polite">
+        <div>{{ tr('Total hours','Arbeitszeit','Durée totale','Tempo totale') }}<strong id="wr-hours">–</strong></div>
+        <div>{{ net }}<strong id="wr-net">–</strong></div>
+      </div>
+    </div>
+    <p id="wr-rate-error" role="alert" hidden>{{ tr('Enter a positive hourly rate, e.g. 95.50.','Gib einen positiven Stundensatz ein, z. B. 95.50.',
+      'Indiquez un tarif positif, par exemple 95,50.','Inserisci una tariffa positiva, ad esempio 95,50.') }}</p>
+    <div class="wr-actions">
+      <button class="wr-button wr-primary" id="wr-print" type="button">{{ tr('Print / Save PDF','Drucken / PDF speichern','Imprimer / PDF','Stampa / Salva PDF') }}</button>
+      {% if not offline %}
+        <button type="submit" class="wr-button" id="wr-invoice">{{ tr('Invoice these hours','Stunden abrechnen','Facturer ces heures','Fattura le ore') }} →</button>
+      {% else %}
+        <a class="wr-button" href="{{ public_origin }}/work-report?lang={{ lang }}&amp;utm_source=github" target="_blank" rel="noopener noreferrer">{{ tr('Online version with invoicing','Online-Version mit Rechnung','Version en ligne avec facturation','Versione online con fatturazione') }} ↗</a>
+      {% endif %}
+    </div>
+    <p class="wr-note">{% if offline %}{{ tr('Offline version. Your entries stay on this page. The online version opens a blank report.',
+        'Offline-Version. Die Angaben bleiben auf dieser Seite. Die Online-Version öffnet einen leeren Rapport.',
+        'Version hors ligne. Vos données restent sur cette page. La version en ligne ouvre un rapport vide.',
+        'Versione offline. I dati restano su questa pagina. La versione online apre un rapporto vuoto.') }}
+      {% else %}{{ tr('No account or saved draft. Your entries stay here until you choose to invoice them. Enter a rate to open the editor in a new tab and add VAT if needed.',
+        'Ohne Konto und ohne Speicherung. Erst beim Abrechnen überträgst du deine Angaben. Mit Stundensatz öffnet sich der Rechnungseditor in einem neuen Tab. Dort kannst du die MWST ergänzen.',
+        'Sans compte ni sauvegarde. Vos données restent ici jusqu’à la facturation. Indiquez un tarif pour ouvrir la facture dans un nouvel onglet et ajouter la TVA si nécessaire.',
+        'Senza account né salvataggio. I dati restano qui fino alla fatturazione. Inserisci una tariffa per aprire la fattura in una nuova scheda e aggiungere l’IVA se serve.') }}
+      {% endif %}
+    </p>
+  </form>
+  <aside class="wr-help">
+    <h2>{{ tr('How are the hours billed?','Wie werden die Stunden abgerechnet?','Comment les heures sont-elles facturées ?','Come vengono fatturate le ore?') }}</h2>
+    <p>{{ tr('From 08:00 to 12:00 with a 15-minute break, you bill 3 h 45 min. At CHF 100 per hour that is CHF 375.00 before VAT. We add up the minutes before rounding the total to the nearest cent.',
+      'Von 08:00 bis 12:00 Uhr mit 15 Minuten Pause bleiben 3 h 45 min. Bei CHF 100 pro Stunde sind das CHF 375.00 ohne MWST. Die Minuten werden addiert und erst der Gesamtbetrag auf Rappen gerundet.',
+      'De 08:00 à 12:00 avec 15 minutes de pause, vous facturez 3 h 45 min. À 100 CHF l’heure, cela donne 375.00 CHF hors TVA. Les minutes sont additionnées avant d’arrondir le montant total au centime.',
+      'Dalle 08:00 alle 12:00 con 15 minuti di pausa si fatturano 3 h 45 min. A CHF 100 l’ora sono CHF 375.00 IVA esclusa. I minuti vengono sommati prima di arrotondare il totale al centesimo.') }}</p>
+    {% if not offline and not session.get('_user_id') %}
+    <a href="/register?lang={{ lang }}">{{ tr('Create an account to track hours across projects','Konto erstellen und Stunden pro Projekt erfassen','Créer un compte pour suivre les heures par projet','Crea un account per registrare le ore per progetto') }} →</a>
+    {% endif %}
+  </aside>
+</section>
+<section id="wr-paper" aria-hidden="true">
+  <h1>{{ report_title }}</h1>
+  <div class="wr-print-meta">
+    {% for label in [company, customer, project] %}<div>{{ label }}<strong></strong></div>{% endfor %}
+  </div>
+  <table>
+    <thead><tr>{% for label in [day, job, start, stop, pause, time_label] %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="wr-print-end">
+    <div class="wr-print-total"><span>{{ hourly }} <strong></strong></span><span>{{ time_label }} <strong></strong></span><span>{{ net }} <strong></strong></span></div>
+    <div class="wr-sign"><span>{{ tr('Date and signature','Datum und Unterschrift','Date et signature','Data e firma') }}</span><span>{{ tr('Customer signature','Unterschrift Kunde','Signature du client','Firma del cliente') }}</span></div>
+  </div>
+</section>

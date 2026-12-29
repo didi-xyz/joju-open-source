@@ -1,0 +1,17 @@
+{% extends "auth.html" %}
+{% block auth_title %}{{ tr('Review terms','Bedingungen prüfen','Consulter les conditions','Verifica le condizioni') }}{% endblock %}
+{% block auth_body %}
+<h1>{{ self.auth_title() }}</h1>
+<p>{{ tr('Review the current terms before continuing to your workspace.', 'Bitte prüfe die aktuellen Bedingungen, bevor du weiterarbeitest.', 'Veuillez consulter les conditions actuelles avant de poursuivre.', 'Prima di continuare, verifica le condizioni attuali.') }}</p>
+{% if error %}<p class="auth-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% include 'accept_terms.html' %}
+  <button class="btn primary">{{ tr('Accept and continue','Akzeptieren und weiter','Accepter et continuer','Accetta e continua') }}</button>
+</form>
+<a class="free-link" href="/account">{{ tr('Export data or close account','Daten exportieren oder Konto löschen','Exporter les données ou fermer le compte','Esporta dati o chiudi account') }}</a>
+<form method="post" action="/logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn">{{ tr('Sign out','Abmelden','Déconnexion','Esci') }}</button>
+</form>
+{% endblock %}

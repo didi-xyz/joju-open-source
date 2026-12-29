@@ -1,0 +1,139 @@
+<dialog class="pj-dialog" x-ref="entryDialog" aria-labelledby="pj-entry-heading">
+  <form @submit.prevent="saveEntry">
+    <header>
+      <h2 id="pj-entry-heading"><span x-show="!entry.id">{{ manual }}</span><span x-show="entry.id">{{ edit_entry }}</span></h2>
+      {{ dismiss('entryDialog') }}
+    </header>
+    <label class="field">{{ project_label }}
+      <select x-model="entry.project_id" x-ref="entryProject" required>
+        <template x-for="p in projects" :key="p.id">
+          <option :value="String(p.id)" :disabled="p.status !== 'active' && p.id != entry.project_id" x-text="p.name"></option>
+        </template>
+      </select>
+    </label>
+    {% if role == 'owner' %}
+    <label class="field" x-show="canAssign">{{ employee }}
+      <select x-ref="entryEmployee" x-model="entry.user_id" :disabled="!canAssign" required aria-label="{{ employee }}">
+        <template x-if="entry.originalUser && !assignees.some(p => p.id === entry.originalUser)">
+          <option :value="String(entry.originalUser)" x-text="entry.employee" disabled></option>
+        </template>
+        <template x-for="person in assignees" :key="person.id">
+          <option :value="String(person.id)" x-text="personLabel(person)"></option>
+        </template>
+      </select>
+    </label>
+    <p x-show="!canAssign">{{ employee }} · <strong x-text="entry.employee"></strong> · {{ tr('Timer','Timer','Minuteur','Timer') }}</p>
+    {% endif %}
+    <div class="pj-split">
+      {{ day('entry.day', date, true) }}
+      <label class="field">{{ duration }}
+        <input aria-label="{{ duration }}" type="text" x-model="entry.duration" required maxlength="14" placeholder="1:30">
+      </label>
+    </div>
+    <p>{{ tr('90 minutes = 1:30 or 1.5 hours','90 Minuten = 1:30 oder 1,5 Stunden','90 minutes = 1:30 ou 1,5 heure','90 minuti = 1:30 o 1,5 ore') }}</p>
+    <label class="field">{{ description }}<textarea x-model="entry.description" maxlength="1000" rows="3"></textarea></label>
+    <label class="pj-check"><input type="checkbox" x-model="entry.billable">{{ billable }}</label>
+    {{ actions('entryDialog',save) }}
+  </form>
+</dialog>
+{% if manager %}
+<dialog class="pj-dialog" x-ref="projectDialog" aria-labelledby="pj-project-heading">
+  <form @submit.prevent="saveProject">
+    <header>
+      <h2 id="pj-project-heading"><span x-show="!project.id">{{ new_project }}</span><span x-show="project.id">{{ tr('Edit project','Projekt bearbeiten','Modifier le projet','Modifica progetto') }}</span></h2>
+      {{ dismiss('projectDialog') }}
+    </header>
+    <label class="field">{{ project_name }}<input type="text" x-model="project.name" maxlength="160" required autofocus></label>
+    <label class="field">{{ customer }}<input type="text" x-model="project.customer" maxlength="160"></label>
+    <div class="pj-split">
+      <label class="field">{{ budget }}<input type="text" x-model="project.hours" inputmode="decimal" maxlength="12" placeholder="40"></label>
+      <label class="field">{{ tr('Status','Status','Statut','Stato') }}
+        <select x-model="project.status">
+          {% for state in ['active','paused','completed'] %}
+          <option value="{{ state }}" x-text="status('{{ state }}')"></option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <p>{{ tr('Team members can record time on active projects. They only see the project name and their own hours.',
+      'Mitarbeitende können auf aktiven Projekten Zeit erfassen. Sie sehen nur den Projektnamen und ihre eigenen Stunden.',
+      'Les employés peuvent saisir du temps sur les projets actifs. Ils voient uniquement le nom du projet et leurs propres heures.',
+      'I dipendenti possono registrare il tempo sui progetti attivi. Vedono solo il nome del progetto e le proprie ore.') }}</p>
+    {{ actions('projectDialog',save) }}
+  </form>
+</dialog>
+<dialog class="pj-dialog" x-ref="billing" aria-labelledby="pj-bill-heading" @close="stopCustomerSearch"
+        @cancel="if (choosingCustomer) { $event.preventDefault(); stopCustomerSearch(); $refs.customerToggle.focus() }">
+  <form @submit.prevent="invoice">
+    <header><h2 id="pj-bill-heading">{{ draft }}</h2>{{ dismiss('billing') }}</header>
+    <div class="pj-preview"><span x-text="selected?.name"></span><b x-text="duration(available)"></b></div>
+    {% set later = tr('Choose in draft','Im Entwurf auswählen','Choisir dans le brouillon','Scegli nella bozza') %}
+    {% set name_only = tr('Name only','Nur Name','Nom seul','Solo nome') %}
+    <section class="pj-customer">
+      <div>
+        <b>{{ tr('Invoice customer','Rechnungsempfänger','Destinataire de la facture','Destinatario della fattura') }}</b>
+        <button type="button" class="text-btn" @click="toggleCustomers" x-ref="customerToggle"
+                :aria-expanded="choosingCustomer" aria-controls="pj-customer-options" :disabled="saving">
+          <span x-show="!choosingCustomer && !customer">{{ tr('Choose customer','Kunden auswählen','Choisir un client','Scegli cliente') }}</span>
+          <span x-show="!choosingCustomer && customer">{{ tr('Change','Ändern','Modifier','Modifica') }}</span>
+          <span x-show="choosingCustomer">{{ close }}</span>
+        </button>
+      </div>
+      <div x-show="!choosingCustomer" aria-live="polite">
+        <span x-text="customer?.name || selected?.customer || '{{ later }}'"></span>
+        <p x-show="customer" x-text="customer && contactLabel(customer)"></p>
+        <p x-show="!customer && selected?.customer">{{ name_only }}</p>
+      </div>
+      <div id="pj-customer-options" x-show="choosingCustomer">
+        {% set search = tr('Search customers','Kunden suchen','Rechercher un client','Cerca clienti') %}
+        <input type="search" aria-label="{{ search }}" placeholder="{{ search }}" autocomplete="off" maxlength="160"
+               x-ref="customerSearch" @input="searchCustomers($el.value)" @keydown.enter.prevent>
+        <div class="pj-matches" :aria-busy="searching">
+          <p x-show="searching" role="status">{{ tr('Searching…','Suche läuft…','Recherche…','Ricerca…') }}</p>
+          <p x-show="searchError" class="pj-error" role="alert" x-text="searchError"></p>
+          <p x-show="!searching && !searchError && !matches.length" role="status">{{ tr('No matching customers','Keine passenden Kunden','Aucun client trouvé','Nessun cliente trovato') }}</p>
+          <template x-for="c in matches" :key="c.id">
+            <button type="button" @click="useCustomer(c)">
+              <span x-text="c.name"></span>
+              <small x-text="contactLabel(c)"></small>
+            </button>
+          </template>
+          <button type="button" @click="useCustomer(null)">
+            <span x-text="selected?.customer || '{{ later }}'"></span>
+            <small x-show="selected?.customer">{{ name_only }}</small>
+          </button>
+        </div>
+      </div>
+    </section>
+    <div class="pj-split">
+      <label class="field"><span>{{ tr('Hourly rate','Stundensatz','Tarif horaire','Tariffa oraria') }} (<span x-text="billingCurrency"></span>)</span>
+        <input x-model="rate" x-ref="hourlyRate" inputmode="decimal" maxlength="14" required autofocus>
+      </label>
+      <label class="field">{{ tr('Tax','Steuer','Taxe','Imposta') }} (%)<input x-model="tax" inputmode="decimal" maxlength="7" required></label>
+    </div>
+    <p class="pj-hint" x-show="tax === companyTax && companyTaxes.length"
+       x-text="companyTaxes.map(t => t.name + ' ' + t.rate + '%').join(' + ')"></p>
+    <div class="pj-report">
+      <label class="pj-check"><input type="checkbox" x-model="timesheet" @change="includeEmployees=false">
+        {{ tr('Attach daily hours to the invoice PDF','Stundenrapport ans Rechnungs-PDF anhängen','Joindre le relevé journalier au PDF','Allega le ore giornaliere al PDF') }}
+      </label>
+      <div x-show="timesheet">
+        <label class="pj-check"><input type="checkbox" x-model="includeEmployees" :disabled="!timesheet">
+          {{ tr('Show employee names in the report','Mitarbeiter im Stundenrapport anzeigen','Afficher les noms des collaborateurs','Mostra i nomi dei collaboratori') }}
+        </label>
+        <p x-show="!includeEmployees">{{ tr('Customers see daily totals only.','Kunden sehen nur die Tagessummen.',
+          'Le client voit uniquement les totaux journaliers.','Il cliente vede solo i totali giornalieri.') }}</p>
+        <p x-show="includeEmployees">{{ tr('Customers see hours by day and employee. Internal notes stay private.',
+          'Kunden sehen die Stunden pro Tag und Mitarbeiter. Interne Notizen bleiben privat.',
+          'Le client voit les heures par jour et par collaborateur. Les notes internes restent privées.',
+          'Il cliente vede le ore per giorno e collaboratore. Le note interne restano private.') }}</p>
+      </div>
+    </div>
+    <p>{{ tr('This draft combines the filtered, unbilled hours into one line. Linked entries will be locked. Review the customer and amount before issuing.',
+      'Der Entwurf fasst die gefilterten, offenen Stunden in einer Position zusammen. Verknüpfte Einträge werden gesperrt. Kunde und Betrag vor der Ausstellung prüfen.',
+      'Le brouillon regroupe les heures filtrées à facturer en une ligne. Les saisies liées seront verrouillées. Vérifiez le client et le montant avant émission.',
+      'La bozza raggruppa le ore filtrate da fatturare in una voce. Le ore collegate verranno bloccate. Controlla cliente e importo prima di emettere la fattura.') }}</p>
+    {{ actions('billing',draft) }}
+  </form>
+</dialog>
+{% endif %}

@@ -1,0 +1,18 @@
+<article lang="{{ lang }}">
+  <header>
+    <p class="issuer">{{ doc.business.name }} · {{ doc.number }}</p>
+    <h1 tabindex="-1">{{ tr('Quote accepted','Angebot angenommen','Devis accepté','Preventivo accettato') }}</h1>
+    <p>{{ doc.currency }} {{ total }}</p>
+  </header>
+  <p>{{ tr(
+    'Save your signed copy now. This download is available for up to one hour while this page stays open.',
+    'Speichere jetzt deine unterschriebene Kopie. Der Download ist auf dieser offenen Seite bis zu einer Stunde verfügbar.',
+    'Enregistrez votre copie signée. Le téléchargement reste disponible pendant une heure au maximum si cette page reste ouverte.',
+    'Salva la copia firmata. Il download resta disponibile fino a un’ora finché questa pagina rimane aperta.') }}</p>
+  <form method="post" action="/shared/quote/pdf" data-pdf>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="token">
+    <input type="hidden" name="receipt" value="{{ receipt }}">
+    <button class="btn primary">{{ tr('Download signed PDF', 'Unterschriebenes PDF herunterladen', 'Télécharger le PDF signé', 'Scarica il PDF firmato') }}</button>
+  </form>
+</article>

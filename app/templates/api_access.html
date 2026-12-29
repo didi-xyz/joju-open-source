@@ -1,0 +1,41 @@
+{% from 'integration_labels.html' import areas with context %}
+<table class="api-grants">
+  <thead><tr>
+    <th scope="col">{{ tr('Key type','Schlüsseltyp','Type de clé','Tipo di chiave') }}</th>
+    <th scope="col">{{ tr('Use it for','Einsatz','Utilisation','Utilizzo') }}</th>
+    <th scope="col">{{ tr('Choose permissions','Berechtigungen wählen','Droits à choisir','Permessi da scegliere') }}</th>
+  </tr></thead>
+  <tbody>
+  {% for scoped, purpose, rights in [
+    (true,areas.invoices,tr(
+      'Create and read this key’s invoices. Enable issuing or management only if needed.',
+      'Rechnungen dieses Schlüssels erstellen und lesen. Ausstellung oder Verwaltung nur bei Bedarf freigeben.',
+      'Créez et lisez les factures de cette clé. Activez l’émission ou la gestion si nécessaire.',
+      'Crea e leggi le fatture di questa chiave. Abilita emissione o gestione solo se necessario.')),
+    (true,[areas.expenses,areas.reports,areas.payroll,sections['bank-imports'],areas.receipt_upload]|join(' · '),tr(
+      'One purpose per key. Restrict the methods within that purpose. Previewing and confirming bank payments are separate rights.',
+      'Pro Schlüssel ein Zweck. Begrenze die Methoden im gewählten Bereich. Vorschau und Buchung von Bankzahlungen sind getrennte Rechte.',
+      'Un usage par clé. Limitez les méthodes de cet usage. La prévisualisation et la confirmation bancaire sont deux droits distincts.',
+      'Un ambito per chiave. Limita i metodi disponibili. Anteprima e registrazione degli incassi sono permessi distinti.')),
+    (true,areas.assistant,tr(
+      'Choose assistant actions and limits. These use action names instead of HTTP operation IDs.',
+      'Wähle Aktionen und Limits. Es gelten Aktionsnamen anstelle von HTTP-Operations-IDs.',
+      'Choisissez les actions et limites. Les droits utilisent des noms d’action au lieu des identifiants HTTP.',
+      'Scegli azioni e limiti. I permessi usano nomi di azione al posto degli ID delle operazioni HTTP.')),
+    (false,areas.custom,tr(
+      'Select individual operations on company records. For a read-only catalog use get_customers and get_products.',
+      'Gib einzelne Aktionen für Firmendaten frei. Für reinen Lesezugriff auf den Katalog genügen get_customers und get_products.',
+      'Autorisez les opérations nécessaires sur les données de l’entreprise. Pour lire le catalogue, sélectionnez get_customers et get_products.',
+      'Seleziona le singole operazioni sui dati aziendali. Per il catalogo in sola lettura scegli get_customers e get_products.')),
+    (false,areas.workspace,tr(
+      'All Workspace operations, including deletion, payroll and delivery. Reserve for trusted internal services.',
+      'Alle Firmen-Operationen einschliesslich Löschen, Löhnen und Versand. Nur für vertrauenswürdige interne Dienste.',
+      'Toutes les opérations, dont la suppression, les salaires et les envois. À réserver aux services internes de confiance.',
+      'Tutte le operazioni, incluse eliminazione, paghe e invio. Riserva questo accesso ai servizi interni fidati.'))
+  ] %}
+    <tr><th scope="row">{{ tr('Scoped','Bereich','Ciblée','Per ambito') if scoped else 'Workspace' }}
+      <code>{{ '/api/v1' if scoped else '/api/workspace/v1' }}</code></th>
+      <td>{{ purpose }}</td><td>{{ rights }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

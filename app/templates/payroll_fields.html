@@ -1,0 +1,144 @@
+{% macro amount(field, label, base='person', rate=false, required=false, hint='0.00') %}
+<label class="field">{{ label }} {{ '%' if rate else 'CHF' }}
+  <input type="text" inputmode="decimal" x-model="{{ base }}.{{ field }}" name="{{ field }}" maxlength="14"
+         {% if required %}required{% endif %} :placeholder="{{ "'0.00'" if hint == '0.00' else hint }}" autocomplete="off">
+</label>
+{% endmacro %}
+
+{% macro pay_fields(base) %}
+<div class="pr-pay-fields">
+  <label class="field">{{ tr('Pay type','Lohnart','Type de salaire','Tipo di paga') }}
+    <select x-model="{{ base }}.pay_type">
+      <option value="monthly">{{ tr('Fixed salary','Festlohn','Salaire fixe','Salario fisso') }}</option>
+      <option value="hourly">{{ hourly }}</option>
+    </select>
+  </label>
+  <template x-if="{{ base }}.pay_type === 'monthly'">
+    {% if base=='sheet' %}
+    <label class="field">
+      <span x-text="customPeriod ? '{{ tr('Period total','Lohn im Zeitraum','Total de la période','Totale del periodo') }} CHF' : '{{ salary }} CHF'"></span>
+      <input type="text" inputmode="decimal" x-model="sheet.salary" maxlength="14" required placeholder="0.00">
+    </label>
+    {% else %}{{ amount('salary',salary,base,required=true) }}{% endif %}
+  </template>
+  <template x-if="{{ base }}.pay_type === 'hourly'">{{ amount('hourly_rate',hourly,base,required=true) }}</template>
+  {% if base=='person' %}
+  <template x-if="person.pay_type === 'hourly'">
+    <label class="field">{{ tr('Usual hours','Übliche Stunden','Heures habituelles','Ore abituali') }}
+      <input type="text" inputmode="decimal" x-model="person.hours" maxlength="8" placeholder="0">
+    </label>
+  </template>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro extra_fields(base) %}
+  {% for key, title in [
+    ('supplement',tr('Pay supplement','Lohnzulage','Complément de salaire','Supplemento salariale')),
+    ('allowances',allowances), ('reimbursement',reimbursement)] %}
+    {{ amount(key,title,base,hint='defaults.' ~ key if base=='adjust' else '0.00') }}
+  {% endfor %}
+  <div class="wide pr-extras">
+    <template x-for="(item,index) in {{ base }}.additions" :key="item.uid">
+      <div class="pr-extra">
+        <input type="text" class="pr-extra-name" x-model="item.label" required maxlength="80"
+               aria-label="{{ tr('Item name','Bezeichnung','Libellé','Descrizione') }}"
+               placeholder="{{ tr('Item name','Bezeichnung','Libellé','Descrizione') }}">
+        <select x-model="item.kind" aria-label="{{ tr('Item type','Art','Type de ligne','Tipo di voce') }}">
+          <option value="supplement">{{ tr('Supplement','Lohnzulage','Complément','Supplemento') }}</option>
+          <option value="allowance">{{ tr('Allowance','Zulage','Indemnité','Indennità') }}</option>
+          <option value="expense">{{ tr('Expense','Spesen','Frais','Spese') }}</option>
+        </select>
+        <input type="text" inputmode="decimal" required maxlength="14" x-model="item.amount"
+               aria-label="{{ tr('Amount in CHF','Betrag in CHF','Montant en CHF','Importo in CHF') }}" placeholder="CHF">
+        <button type="button" class="icon-btn" @click="{{ base }}.additions.splice(index,1)"
+                aria-label="{{ tr('Remove item','Position entfernen','Supprimer la ligne','Rimuovi voce') }}">{{ icon('x',16) }}</button>
+      </div>
+    </template>
+    <div class="pr-add" x-show="{{ base }}.additions.length < 30">
+      <button type="button" class="pr-link" @click="addPayItem({{ base }}, 'allowance', $el)">
+        {{ icon('plus',15) }}{{ tr('Add allowance','Zulage hinzufügen','Ajouter une indemnité','Aggiungi indennità') }}
+      </button>
+      <button type="button" class="pr-link" @click="addPayItem({{ base }}, 'expense', $el)">
+        {{ icon('plus',15) }}{{ tr('Add expense','Spesen hinzufügen','Ajouter des frais','Aggiungi spese') }}
+      </button>
+    </div>
+    <small x-show="{{ base }}.additions.length">{{ tr(
+      'Supplements increase gross pay and the OASI base. Allowances increase gross pay only. Expenses are added to net pay.',
+      'Lohnzulagen erhöhen Bruttolohn und AHV-Basis. Zulagen erhöhen nur den Bruttolohn. Spesen kommen zum Nettolohn hinzu.',
+      'Les compléments augmentent le brut et la base AVS. Les indemnités augmentent uniquement le brut. Les frais s’ajoutent au net.',
+      'I supplementi aumentano il lordo e la base AVS. Le indennità aumentano solo il lordo. Le spese si aggiungono al netto.') }}</small>
+  </div>
+  <label class="pr-check wide">
+    <input type="checkbox" x-model="{{ base }}.thirteenth">
+    <span>{{ tr('Add 1/12 of base pay for the 13th salary','13. Monatslohn anteilig auszahlen (1/12 des Grundlohns)',
+      'Verser 1/12 du salaire de base pour le 13ᵉ mois','Versa 1/12 della paga base per la tredicesima') }}</span>
+  </label>
+  <template x-if="{{ base }}.pay_type==='hourly'">
+    <div class="wide pr-grid">
+      {{ amount('vacation_rate',tr('Vacation pay','Ferienentschädigung','Indemnité de vacances','Indennità di vacanza'),base,rate=true,hint='defaults.vacation_rate' if base=='adjust' else '0.00') }}
+      {{ amount('holiday_rate',tr('Public holiday pay','Feiertagsentschädigung','Indemnité jours fériés','Indennità giorni festivi'),base,rate=true,hint='defaults.holiday_rate' if base=='adjust' else '0.00') }}
+      <small class="wide">{{ tr(
+        'Both rates use hourly pay before supplements. Only include vacation pay here for eligible irregular work.',
+        'Beide Sätze gelten auf dem Grundlohn. Ferien nur bei zulässiger Auszahlung für unregelmässige Arbeit eintragen.',
+        'Les deux taux s’appliquent au salaire de base. Indiquez les vacances seulement si leur versement est autorisé pour un travail irrégulier.',
+        'Entrambe le aliquote si applicano alla paga base. Indica le vacanze solo se il pagamento è consentito per il lavoro irregolare.') }}</small>
+    </div>
+  </template>
+{% endmacro %}
+
+{% macro payslip_note(base) %}
+<label class="field pr-payslip-note">{{ note }}
+  <textarea maxlength="600" rows="2" x-model="{{ base }}.note" placeholder="{{ tr(
+    'e.g. Payment will reach your account on 25 April.',
+    'Z. B. Die Überweisung erfolgt am 25. April.',
+    'Ex. Le virement sera effectué le 25 avril.',
+    'Es. Il bonifico sarà effettuato il 25 aprile.') }}"></textarea>
+</label>
+{% endmacro %}
+
+{% macro expense_lines(model) %}
+<template x-for="(expense,index) in {{ model }}.expenses" :key="index">
+  <div class="pr-money"><span x-text="expense.label"></span><strong x-text="formatAmount(expense.amount)"></strong></div>
+</template>
+<div class="pr-money" x-show="Number({{ model }}.reimbursement) && !{{ model }}.expenses?.length">
+  <span>{{ reimbursement }}</span><strong x-text="formatAmount({{ model }}.reimbursement)"></strong>
+</div>
+{% endmacro %}
+
+{% macro rules_editor(base) %}
+<div class="pr-rules">
+  <template x-for="(rule, index) in {{ base }}.deductions" :key="rule.uid">
+    <div class="pr-rule">
+      <template x-if="rule.code !== 'custom'"><span x-text="ruleNames[rule.code]"></span></template>
+      <template x-if="rule.code === 'custom'">
+        <input type="text" required maxlength="80" x-model="rule.label" class="pr-rule-name"
+               aria-label="{{ tr('Deduction name','Name des Abzugs','Libellé de la retenue','Nome della trattenuta') }}"
+               placeholder="{{ tr('Name','Name','Nom','Nome') }}">
+      </template>
+      <div class="pr-rule-value">
+        <input type="text" inputmode="decimal" required x-model="rule.value" maxlength="14" placeholder="0.00"
+               :aria-label="ruleNames[rule.code] || rule.label || '{{ tr('Amount','Betrag','Montant','Importo') }}'">
+        <select x-model="rule.kind" aria-label="{{ tr('Deduction type','Abzugsart','Type de retenue','Tipo di trattenuta') }}">
+          <option value="percent">%</option><option value="fixed">CHF</option>
+        </select>
+      </div>
+      <button type="button" class="icon-btn" aria-label="{{ tr('Remove deduction','Abzug entfernen','Retirer la retenue','Rimuovi trattenuta') }}"
+              @click="{{ base }}.deductions.splice(index,1)">{{ icon('x',16) }}</button>
+    </div>
+  </template>
+  <div class="pr-add" x-show="{{ base }}.deductions.length < 30">
+    <button type="button" class="pr-link" @click="addRule({{ base }},'custom')">
+      {{ icon('plus',15) }}{{ tr('Add deduction','Abzug hinzufügen','Ajouter une retenue','Aggiungi trattenuta') }}
+    </button>
+    <select x-show="{{ base }}.deductions.filter(r => r.code!=='custom').length < 6"
+            aria-label="{{ tr('Standard deductions','Standardabzüge','Retenues usuelles','Trattenute comuni') }}"
+            @change="addRule({{ base }},$el.value); $el.value=''">
+      <option value="">{{ tr('Standard deductions','Standardabzüge','Retenues usuelles','Trattenute comuni') }}</option>
+      {% for code, title in rules.items() %}
+      <option value="{{ code }}" :disabled="{{ base }}.deductions.some(r => r.code==='{{ code }}')">{{ title }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+{% endmacro %}

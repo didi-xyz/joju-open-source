@@ -1,0 +1,425 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'detail' %}
+{% set quote = kind == 'quote' %}
+{% block title %}{{ tr('Quote details', 'Angebotsdetails') if quote else tr('Invoice details', 'Rechnungsdetails') }}{% endblock %}
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="/static/document.css">
+  <link rel="stylesheet" href="/static/document-mail.css">
+  {% if not quote %}<link rel="stylesheet" href="/static/reminders.css">{% endif %}
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  {% if role != 'viewer' %}<script src="/static/document-mail.js"></script>{% endif %}
+  {% if not quote %}<script src="/static/reminders.js"></script>{% endif %}
+  {% if not quote and can('payments') %}<script src="/static/credit-notes.js"></script>{% endif %}
+{% endblock %}
+{% block topbar %}
+  <a class="mg-link mg-detail-back" href="{{ '/quotes' if quote else '/invoices' }}">
+    {{ icon('arrow-left', 16) }} <span>{{ tr('All quotes', 'Alle Angebote') if quote else tr('All invoices', 'Alle Rechnungen') }}</span>
+  </a>
+{% endblock %}
+{% block body %}
+  {% macro share_button(reminder=false) %}
+    {% if role != 'viewer' %}
+      {% set target = 'latestReminder' if reminder else '' %}
+      {% set options = tr('Reminder email draft','E-Mail-Entwurf für Mahnung','Brouillon de rappel','Bozza per il sollecito') if reminder else tr('Email or share','E-Mail oder teilen','E-mail ou partage','E-mail o condividi') %}
+      {% set send_label = tr('Email reminder','Mahnung senden','Envoyer le rappel','Invia sollecito') if reminder else tr('Send email','E-Mail senden','Envoyer par e-mail','Invia e-mail') %}
+      {% set alternatives = tr('Other sharing options','Weitere Optionen zum Teilen','Autres options de partage','Altre opzioni di condivisione') %}
+      <div class="mg-share-actions" x-data="documentSharing()" :class="{'mg-share-split': nativePicker || canEmail(record)}"
+           x-show="{% if reminder %}showPayment && !paymentSinceReminder{% else %}issued || (record.state === 'draft' && record.filing !== 'trash'){% endif %}">
+        {% if mail_connected %}
+        <button class="mg-btn primary mg-send" x-show="canEmail(record)" :disabled="busy" aria-haspopup="dialog"
+                aria-label="{{ send_label }}" @click="composeEmail({{ target }})">
+          {{ icon('send') }}<span>{{ send_label }}</span>
+          <span class="mg-send-short">{{ tr('Send','Senden','Envoyer','Invia') }}</span>
+        </button>
+        {% endif %}
+        <button class="mg-btn{% if not reminder and not quote %} primary{% endif %}" x-show="!canEmail(record)"
+                @click="shareNow({{ target }})" :disabled="busy" :aria-busy="preparingShare">
+          {{ icon('share-2') }} {{ tr('Share reminder','Mahnung teilen','Partager le rappel','Condividi sollecito') if reminder else tr('Share','Teilen','Partager','Condividi') }}
+        </button>
+        <button class="mg-btn mg-share-options" :class="{primary: canEmail(record) || {{ (not reminder and not quote)|tojson }}}"
+                x-show="nativePicker || canEmail(record)" @click="shareOptions({{ target }})" :disabled="busy"
+                aria-haspopup="dialog" :title="canEmail(record) ? '{{ alternatives }}' : '{{ options }}'"
+                :aria-label="canEmail(record) ? '{{ alternatives }}' : '{{ options }}'">{{ icon('chevron-down',16) }}</button>
+      </div>
+    {% endif %}
+  {% endmacro %}
+  <template x-if="record">
+    <div{% if not quote %} x-data="invoiceReminders()"{% endif %}>
+      <div class="mg-head mg-document-head">
+        <div class="mg-line mg-doc-title">
+          <div class="mg-actions">
+            <h1 x-text="record.number"></h1>
+            {{ ui.status('record') }}
+            <span class="mg-caption" x-show="record.filing === 'archived'">{{ tr('Archived','Archiviert','Archivé','Archiviato') }}</span>
+            <span class="mg-caption" x-show="record.filing === 'trash'">{{ tr('Trash','Papierkorb','Corbeille','Cestino') }}</span>
+          </div>
+          <div class="mg-line mg-doc-tools">
+            <a class="mg-btn icon quiet" href="/invoices/{{ invoice_id }}/pdf?inline=1" target="_blank" rel="noopener" title="{{ tr('Print', 'Drucken') }}" aria-label="{{ tr('Print', 'Drucken') }}">{{ icon('printer') }}</a>
+            {% if role != 'viewer' %}
+              <button class="mg-btn icon quiet" @click="duplicate(record.id)" :disabled="busy" title="{{ tr('Duplicate', 'Duplizieren') }}" aria-label="{{ tr('Duplicate', 'Duplizieren') }}">{{ icon('copy') }}</button>
+            {% endif %}
+            {{ ui.filingButtons('record') }}
+          </div>
+        </div>
+        <div class="mg-actions mg-document-actions">
+          <a class="mg-btn" href="/invoices/{{ invoice_id }}/pdf" title="{{ tr('Download PDF', 'PDF herunterladen') }}">{{ icon('download') }} PDF</a>
+          {{ share_button() }}
+          {% if quote and can('invoices') %}
+            <template x-if="record.linked_invoice">
+              <a class="mg-btn primary" :href="url(record.linked_invoice)">
+                {{ tr('Invoice','Rechnung','Facture','Fattura') }} <span x-text="record.linked_invoice.number"></span> {{ icon('arrow-right') }}
+              </a>
+            </template>
+          {% endif %}
+          {% if role != 'viewer' %}
+            <a class="mg-btn primary" x-show="record.status === 'draft' && record.filing === 'active'" href="/invoices/{{ invoice_id }}/edit">{{ icon('pencil') }} {{ tr('Edit draft', 'Entwurf bearbeiten') }}</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="mg-split mg-detail">
+        <section class="mg-stack compact">
+          <p class="mg-notice bad" x-show="warning" x-text="warning"></p>
+          {% if not quote %}{% include 'manage/reminder_history.html' %}{% endif %}
+          <div class="mg-paper" x-init="watchPreview($el)">
+            <div x-html="previewHTML"></div>
+            <details class="mg-attachments" open x-show="record.attachments.some(f => f.append_to_pdf)">
+              <summary>{{ tr('Attachments','Anhänge','Pièces jointes','Allegati') }}
+                <span x-text="record.attachments.filter(f => f.append_to_pdf).length"></span>
+              </summary>
+              {% with doc='record' %}{% include 'attachment_preview.html' %}{% endwith %}
+            </details>
+          </div>
+        </section>
+        <div class="mg-stack mg-document-sidebar">
+          <section class="mg-card mg-pad mg-stack mg-document-summary">
+            <div class="mg-line">
+              {{ ui.avatar('record.customer?.name') }}
+              <div>
+                {% if can('customers') %}
+                <a class="mg-link" x-show="record.customer?.id" :href="'/customers/' + record.customer?.id" x-text="record.customer?.name"></a>
+                <strong x-show="!record.customer?.id" x-text="record.customer?.name || tr('No customer','Kein Kunde')"></strong>
+                {% else %}<strong x-text="record.customer?.name"></strong>{% endif %}
+                <p class="mg-caption" x-text="record.customer?.email"></p>
+              </div>
+            </div>
+            <dl class="mg-data">
+              <div><dt>{{ tr('Issue date', 'Ausgestellt') }}</dt><dd x-text="formatDate(record.issue_date)"></dd></div>
+              <div><dt>{{ tr('Valid until', 'Gültig bis') if quote else tr('Due date', 'Fällig') }}</dt><dd x-text="formatDate(record.due_date)"></dd></div>
+              <div><dt>{{ tr('Delivery', 'Versand') }}</dt><dd x-text="statuses[record.delivery_status] || tr('Not sent','Nicht gesendet')"></dd></div>
+              {% if email_history %}
+                {% from 'mail_status.html' import document_status with context %}
+                {% set latest = email_history[0] %}
+                <div class="mg-mail-{{ latest.status }}">
+                  <dt>{{ tr('Last email','Letzte E-Mail','Dernier envoi','Ultima e-mail') }}</dt>
+                  <dd><a class="mg-link" href="#email-history"><strong>{{ document_status[latest.status] }}</strong>{{ icon('arrow-down',15) }}</a></dd>
+                </div>
+              {% endif %}
+              {% if quote %}
+                <div class="mg-response" x-show="issued">
+                  <dt><label for="quote-response">{{ tr('Customer response','Kundenantwort','Réponse du client','Risposta del cliente') }}</label></dt>
+                  <dd>
+                    {% if role != 'viewer' %}
+                      <select id="quote-response" :value="record.quote_decision || 'awaiting'" @change="decideQuote($el)" :disabled="busy || !!record.quote_signature">
+                        <option value="awaiting" x-text="quoteStages.awaiting"></option>
+                        <option value="accepted" x-text="quoteStages.accepted"></option>
+                        <option value="declined" x-text="quoteStages.declined"></option>
+                      </select>
+                    {% else %}<span x-text="quoteStages[record.quote_decision || 'awaiting']"></span>{% endif %}
+                  </dd>
+                </div>
+                <div><dt>{{ tr('Total', 'Gesamt') }}</dt><dd x-text="formatMoney(record.totals.total, record.currency)"></dd></div>
+              {% else %}
+                {% if can('quotes') %}
+                  <template x-if="record.source_quote">
+                    <div><dt>{{ tr('Quote','Angebot','Devis','Preventivo') }}</dt><dd><a class="mg-link" :href="url(record.source_quote)" x-text="record.source_quote.number"></a></dd></div>
+                  </template>
+                {% endif %}
+                <div x-show="record.payment_reference?.display"><dt>{{ tr('Payment reference', 'Zahlungsreferenz', 'Référence de paiement', 'Riferimento di pagamento') }}</dt><dd x-text="record.payment_reference?.display"></dd></div>
+                <div><dt>{{ tr('Invoice amount', 'Rechnungsbetrag', 'Montant facturé', 'Importo fattura') }}</dt><dd x-text="formatMoney(record.totals.invoice_total ?? record.totals.total, record.currency)"></dd></div>
+                <div x-show="Number(record.totals.reminder_fees) > 0"><dt>{{ tr('Reminder fees','Mahngebühren','Frais de rappel','Spese di sollecito') }}</dt><dd x-text="formatMoney(record.totals.reminder_fees, record.currency)"></dd></div>
+                <div x-show="record.totals.credited"><dt>{{ tr('Credit notes','Gutschriften','Avoirs','Note di credito') }}</dt><dd x-text="'−' + formatMoney(record.totals.credited, record.currency)"></dd></div>
+                <div x-show="record.state === 'issued'"><dt>{{ tr('Paid', 'Bezahlt') }}</dt><dd x-text="formatMoney(record.totals.paid, record.currency)"></dd></div>
+                <div x-show="record.state === 'issued'" class="mg-balance"><dt>{{ tr('Balance due', 'Offen') }}</dt><dd x-text="formatMoney(record.totals.balance, record.currency)"></dd></div>
+                <template x-if="Number(record.totals.refundable) > 0">
+                  <div class="mg-balance"><dt>{{ tr('Refund due','Rückzahlung offen','À rembourser','Da rimborsare') }}</dt><dd x-text="formatMoney(record.totals.refundable, record.currency)"></dd></div>
+                </template>
+              {% endif %}
+            </dl>
+            {% if role != 'viewer' %}
+              {% if quote and can('invoices') %}
+                <button class="mg-btn" :class="{primary:record.quote_decision === 'accepted'}"
+                  x-show="issued && !record.linked_invoice && record.quote_decision !== 'declined'"
+                  @click="duplicate(record.id, true)" :disabled="busy">{{ icon('file-plus-2') }} {{ tr('Create invoice', 'Rechnung erstellen') }}</button>
+              {% elif not quote %}
+                <div class="mg-actions mg-payment-actions" x-show="showPayment{% if not can('payments') %} && record.reminder_count < 3{% endif %}">
+                  {% if can('payments') %}
+                    <button class="mg-btn" @click="beginAction('payments')" :disabled="busy">{{ icon('plus') }} {{ tr('Record payment', 'Zahlung erfassen') }}</button>
+                  {% endif %}
+                  <button class="mg-btn" x-show="record.reminder_count < 3" @click="loadReminders(true)" :disabled="busy">
+                    {{ icon('bell') }} {{ tr('Create reminder','Mahnung erstellen','Créer un rappel','Crea sollecito') }}
+                  </button>
+                </div>
+              {% endif %}
+            {% endif %}
+            {% if not quote and can('payments') %}
+              <div x-data="invoiceCredits()" class="mg-stack compact" x-show="issued && (canCredit || ledger?.credit_notes?.length)">
+                {% if role == 'owner' %}
+                  <button type="button" class="mg-btn primary" x-show="Number(record.totals.refundable) > 0"
+                          @click="beginRefund()" :disabled="busy">
+                    {{ tr('Record refund','Rückzahlung erfassen','Enregistrer un remboursement','Registra rimborso') }}
+                  </button>
+                  <button type="button" class="mg-link" x-show="canCredit" @click="beginCredit()" :disabled="busy">
+                    {{ icon('file-minus') }} {{ tr('Create credit note','Gutschrift erstellen','Créer un avoir','Crea nota di credito') }}
+                  </button>
+                {% endif %}
+                <template x-for="note in ledger?.credit_notes || []" :key="note.id">
+                  <div>
+                    <a class="mg-link" :href="'/api/credit-notes/' + note.id + '/pdf'" download>
+                      {{ icon('download') }} <span x-text="note.number + ' · PDF'"></span>
+                    </a>
+                    <p class="mg-caption" x-text="formatDate(note.date) + ' · ' + formatMoney(note.amount, note.currency)"></p>
+                    <p class="mg-caption" x-text="note.reason"></p>
+                  </div>
+                </template>
+                <template x-for="entry in ledger?.refunds || []" :key="entry.id">
+                  <div>
+                    <strong>{{ tr('Refunded','Zurückerstattet','Remboursé','Rimborsato') }}
+                      <span x-text="formatMoney(entry.amount, entry.currency)"></span>
+                    </strong>
+                    <p class="mg-caption" x-text="formatDate(entry.date) + ' · ' + (methods[entry.method] || entry.method) + ' · ' + entry.reference"></p>
+                  </div>
+                </template>
+              </div>
+            {% endif %}
+            {% if quote %}
+              <template x-if="record.quote_signature">
+                <div class="mg-stack compact">
+                  <strong>{{ tr('Signed online','Online unterschrieben','Signé en ligne','Firmato online') }}</strong>
+                  <div>
+                    <p x-text="record.quote_signature.name"></p>
+                    <p class="mg-caption" x-text="record.quote_signature.email"></p>
+                    <p class="mg-caption" x-text="timestamp(record.quote_signature.signed_at)"></p>
+                  </div>
+                  <a class="mg-btn" href="/api/invoices/{{ invoice_id }}/signed-quote.pdf">
+                    {{ icon('download') }} {{ tr('Signed quote','Unterschriebenes Angebot','Devis signé','Preventivo firmato') }}
+                  </a>
+                  <details class="mg-caption">
+                    <summary>{{ tr('Signature details','Angaben zur Unterschrift','Détails de la signature','Dettagli della firma') }}</summary>
+                    <p>{{ tr('The signer entered their name and email. Identity was not verified.',
+                      'Name und E-Mail sind Selbstangaben. Die Identität wurde nicht geprüft.',
+                      'Le signataire a saisi son nom et son e-mail. Son identité n’a pas été vérifiée.',
+                      'Il firmatario ha inserito nome ed e-mail. Identità non verificata.') }}</p>
+                    <a class="mg-link" href="/api/invoices/{{ invoice_id }}/signed-quote.pdf?original=1">{{ tr('Original PDF','Original-PDF','PDF original','PDF originale') }}</a>
+                    <p style="overflow-wrap:anywhere">SHA-256 · <span x-text="record.quote_signature.sha256"></span></p>
+                  </details>
+                </div>
+              </template>
+            {% endif %}
+            <div class="mg-stack compact" x-show="record.attachments.length">
+              <h3>{{ tr('Attachments', 'Anhänge') }}</h3>
+              <template x-for="file in record.attachments" :key="file.id">
+                <div>
+                  <a class="mg-link" :href="file.url">{{ icon('paperclip') }} <span x-text="file.name"></span></a>
+                  <p class="mg-caption" x-show="file.append_to_pdf">{{ tr('Included in PDF','Im PDF enthalten','Inclus dans le PDF','Incluso nel PDF') }}</p>
+                  <p class="mg-caption" x-show="!file.append_to_pdf">{{ tr('Separate email attachment','Separater E-Mail-Anhang','Pièce jointe séparée','Allegato e-mail separato') }}</p>
+                </div>
+              </template>
+            </div>
+            {% if role != 'viewer' and not public_demo %}
+              <div class="mg-stack compact mg-link-tools" x-show="issued">
+                <button class="mg-btn" x-show="record.delivery_status === 'unsent'" @click="beginAction('mark-sent')" :disabled="busy">
+                  {{ icon('check-check') }} {{ tr('Mark as sent','Als gesendet markieren','Marquer comme envoyé','Segna come inviato') }}
+                </button>
+                {% if mail_setup %}
+                  <a class="mg-link" href="{{ url_for('mailbox.settings',workspace=session.get('organization_id')) }}">{{ icon('mail',16) }}{{ tr('Connect your mailbox','Postfach verbinden','Connecter une messagerie','Collega casella e-mail') }}</a>
+                {% endif %}
+                <button class="mg-btn" {% if quote and not mail_connected %}:class="{primary:record.quote_stage === 'awaiting' && !record.active_link}"{% endif %} @click="openDialog(shareURL ? 'share' : 'make-link')" :disabled="busy">
+                  {{ icon('link') }}
+                  {% if quote %}
+                    <span x-text="record.active_link && !shareURL ? tr('Replace share link','Freigabelink ersetzen') :
+                      record.quote_stage === 'awaiting' && record.filing === 'active' ?
+                      tr('Share for signature','Zur Unterschrift teilen','Partager pour signature','Condividi per la firma') :
+                      tr('Share link','Link teilen')"></span>
+                  {% else %}
+                    <span x-text="record.active_link && !shareURL ? tr('Replace share link','Freigabelink ersetzen') : tr('Share link','Link teilen')"></span>
+                  {% endif %}
+                </button>
+                <button class="mg-link mg-red" x-show="record.active_link" @click="openDialog('revoke')" :disabled="busy">{{ tr('Revoke link', 'Link deaktivieren') }}</button>
+              </div>
+            {% endif %}
+            <template x-if="record.history.some(entry => entry.action === 'viewed')">
+              <details class="mg-link-views" x-data="{get views(){ return this.record.history.filter(entry=>entry.action==='viewed') }}">
+                <summary>{{ icon('eye') }} {{ tr('Link views','Linkaufrufe','Consultations du lien','Aperture del link') }} (<span x-text="views.length"></span>) {{ icon('chevron-down') }}</summary>
+                <p class="mg-caption">{{ tr(
+                  'Grouped by minute. Email security tools can also open links.',
+                  'Pro Minute gruppiert. Auch E-Mail-Sicherheitsdienste können Links öffnen.',
+                  'Regroupées par minute. Les filtres de sécurité peuvent aussi ouvrir les liens.',
+                  'Raggruppate per minuto. Anche i filtri di sicurezza possono aprire i link.') }}</p>
+                <ul>
+                  <template x-for="(view, i) in views" :key="i">
+                    <li><time :datetime="view.created_at" x-text="timestamp(view.created_at)"></time></li>
+                  </template>
+                </ul>
+              </details>
+            </template>
+          </section>
+          {% include 'manage/delivery.html' %}
+          {% if can('payments') %}
+          <section class="mg-card mg-pad mg-stack" x-show="record.payments.length">
+            <h2>{{ tr('Payments', 'Zahlungen') }}</h2>
+            <template x-for="payment in record.payments" :key="payment.id">
+              <div class="mg-stack compact">
+                <div class="mg-between">
+                  <strong class="mg-amount" x-text="formatMoney(payment.amount, payment.currency)"></strong>
+                  {{ ui.payment_receipt('payment', true) }}
+                </div>
+                <div class="mg-caption">
+                  <p x-text="formatDate(payment.date) + ' · ' + (methods[payment.method] || payment.method)"></p>
+                  <p x-text="payment.reference"></p>
+                </div>
+                {% if role == 'owner' and not quote %}
+                  <template x-if="record.correctable_payment_ids?.includes(payment.id)">
+                    <button type="button" class="mg-link" :disabled="busy"
+                            @click="openDialog('correct-payment', {version: record.version, payment, reason: ''})">
+                      {{ icon('undo-2',16) }} {{ tr('Correct entry','Buchung korrigieren','Corriger l’écriture','Correggi registrazione') }}
+                    </button>
+                  </template>
+                {% endif %}
+              </div>
+            </template>
+          </section>
+          {% endif %}
+          <section class="mg-card mg-pad mg-stack">
+            <h2>{{ tr('Activity', 'Verlauf') }}</h2>
+            <ol class="mg-timeline">
+              <template x-for="(event, index) in record.history.filter(e => e.action !== 'email_requested')" :key="index">
+                <li>
+                  <strong x-text="eventName(event.action)"></strong>
+                  <p x-text="event.detail"></p>
+                  <time class="mg-caption" :datetime="event.created_at" x-text="timestamp(event.created_at)"></time>
+                </li>
+              </template>
+            </ol>
+            <a class="mg-link" x-show="record.revision_id" :href="'/invoices/' + record.revision_id">{{ tr('Open correction', 'Korrektur öffnen') }} {{ icon('arrow-up-right') }}</a>
+            <a class="mg-link" x-show="record.revises_id" :href="'/invoices/' + record.revises_id">{{ tr('Open original', 'Original öffnen') }} {{ icon('arrow-up-right') }}</a>
+            {% if role != 'viewer' %}
+              <div class="mg-stack compact" x-show="issued && !hasPaid && !record.totals.credited">
+                <hr class="mg-rule">
+                <button class="mg-link" x-show="!record.revision_id" @click="beginAction('revise')" :disabled="busy">{{ icon('file-pen-line') }} {{ tr('Create correction', 'Korrektur erstellen') }}</button>
+                <button class="mg-link mg-red" @click="beginAction('cancel')" :disabled="busy">{{ icon('circle-x') }} {{ tr('Cancel quote', 'Angebot stornieren') if quote else tr('Cancel invoice', 'Rechnung stornieren') }}</button>
+              </div>
+            {% endif %}
+          </section>
+        </div>
+      </div>
+    </div>
+  </template>
+{% endblock %}
+{% block dialog %}
+  {% if not quote and role == 'owner' and can('payments') %}{% include 'manage/credit_forms.html' %}{% endif %}
+  {% if not quote %}{% include 'manage/reminder_form.html' %}{% endif %}
+  {% if role == 'owner' and not quote %}
+  <template x-if="dialog === 'correct-payment'">
+    <form @submit.prevent="saveAction()">
+      {{ ui.dialogHead(tr('Reverse this entry?', 'Buchung stornieren?', 'Contrepasser cette écriture ?', 'Stornare questa registrazione?')) }}
+      <div class="mg-stack mg-pad">
+        <div>
+          <strong x-text="record.number + ' · ' + formatMoney(form.payment.amount, record.currency)"></strong>
+          <p class="mg-caption" x-text="formatDate(form.payment.date) + ' · ' + (methods[form.payment.method] || form.payment.method)"></p>
+          <p class="mg-caption" x-text="form.payment.reference"></p>
+        </div>
+        <p>{{ tr(
+          'Joju records an offset today and adds this amount back to the balance due. Both entries stay in the history. No money is transferred or refunded.',
+          'Joju erfasst heute eine Gegenbuchung. Der Betrag ist danach wieder offen. Beide Buchungen bleiben im Verlauf. Es wird kein Geld überwiesen oder zurückerstattet.',
+          'Joju enregistre une contre-écriture aujourd’hui. Ce montant redevient dû et les deux écritures restent dans l’historique. Aucun virement ni remboursement ne sera effectué.',
+          'Joju registra oggi uno storno. L’importo torna dovuto ed entrambe le registrazioni restano nella cronologia. Non viene effettuato alcun bonifico o rimborso.'
+        ) }}</p>
+        {{ ui.field(tr('Reason for correction','Grund für die Korrektur','Motif de la correction','Motivo della correzione'), 'reason', 'textarea', 240, 'required') }}
+      </div>
+      {{ ui.dialogEnd(tr('Reverse entry','Buchung stornieren','Contrepasser l’écriture','Storna registrazione'), true) }}
+    </form>
+  </template>
+  {% endif %}
+  <template x-if="dialog === 'payments'">
+    <form @submit.prevent="saveAction()">
+      {{ ui.dialogHead(tr('Record payment', 'Zahlung erfassen')) }}
+      <div class="mg-form mg-pad">
+        <p class="mg-caption wide">{{ tr('Balance due', 'Offener Betrag') }} <strong x-text="formatMoney(record.totals.balance, record.currency)"></strong></p>
+        {{ ui.field(tr('Amount', 'Betrag'), 'amount', extra='inputmode="decimal" required') }}
+        {{ ui.field(tr('Payment date', 'Zahlungsdatum'), 'date', 'date', none, 'required :max="today"') }}
+        <label class="mg-field">
+          <span>{{ tr('Payment method', 'Zahlungsart') }}</span>
+          <select x-model="form.method" required>
+            <template x-for="(label,key) in methods" :key="key"><option :value="key" x-text="label"></option></template>
+          </select>
+        </label>
+        {{ ui.field(tr('Reference', 'Referenz'), 'reference', max=240) }}
+        <p class="wide mg-caption">{{ tr('Only record money you have received. You cannot cancel or replace an invoice with payments.', 'Erfasse nur erhaltene Beträge. Rechnungen mit Zahlungen lassen sich nicht stornieren oder ersetzen.') }}</p>
+      </div>
+      {{ ui.dialogEnd(tr('Record payment', 'Zahlung erfassen')) }}
+    </form>
+  </template>
+  {% if role != 'viewer' %}
+    {% include 'manage/document_mail.html' %}
+  {% endif %}
+  <template x-if="dialog === 'make-link'">
+    <form @submit.prevent="share()">
+      {{ ui.dialogHead(tr('Create share link', 'Freigabelink erstellen')) }}
+      <div class="mg-stack mg-pad">
+        <p>{{ tr('Anyone with the link can view this PDF for 30 days. You can revoke access at any time.', 'Wer den Link hat, kann das PDF 30 Tage lang ansehen. Du kannst den Zugang jederzeit deaktivieren.') }}</p>
+        {% if quote %}
+          <p x-show="record.quote_stage === 'awaiting' && record.filing === 'active'">{{ tr(
+            'Send it only to the intended signer. Anyone with the link can accept an open quote until it expires. Joju records a typed signature without verifying identity.',
+            'Teile den Link nur mit der vorgesehenen Person. Mit dem Link kann jeder ein offenes Angebot bis zum Ablauf annehmen. Joju erfasst den eingegebenen Namen ohne Identitätsprüfung.',
+            'Réservez ce lien au signataire. Toute personne qui le détient peut accepter un devis ouvert avant son échéance. Joju enregistre le nom saisi sans vérifier l’identité.',
+            'Invia il link solo al firmatario. Chiunque lo abbia può accettare un preventivo aperto entro la scadenza. Joju registra il nome digitato senza verificare l’identità.') }}</p>
+        {% endif %}
+        <p class="mg-caption" x-show="record.attachments.some(f=>f.append_to_pdf)">
+          {{ tr('Included in PDF','Im PDF enthalten','Inclus dans le PDF','Incluso nel PDF') }} · <span x-text="record.attachments.filter(f=>f.append_to_pdf).map(f=>f.name).join(', ')"></span>
+        </p>
+        <p class="mg-notice" x-show="record.active_link">{{ tr('All previous links will stop working immediately.', 'Alle bisherigen Links werden sofort ungültig.', 'Tous les liens précédents seront immédiatement désactivés.', 'Tutti i link precedenti verranno subito disattivati.') }}</p>
+      </div>
+      {{ ui.dialogEnd(tr('Create link', 'Link erstellen')) }}
+    </form>
+  </template>
+  <template x-if="dialog === 'share'">
+    <form @submit.prevent="copyLink()">
+      {{ ui.dialogHead(tr('Share link', 'Link teilen')) }}
+      <div class="mg-pad">
+        <label class="mg-field">
+          <span>{{ tr('Copy this link to share the PDF', 'Link zum Teilen des PDFs kopieren') }}</span>
+          <input readonly x-ref="publicLink" :value="shareURL" @focus="$el.select()">
+        </label>
+      </div>
+      {{ ui.dialogEnd(tr('Copy link', 'Link kopieren')) }}
+    </form>
+  </template>
+  <template x-if="dialog === 'revoke'">
+    <form @submit.prevent="share(true)">
+      {{ ui.dialogHead(tr('Revoke link?', 'Link deaktivieren?')) }}
+      <p class="mg-pad">{{ tr('This disables all shared links to this document.', 'Alle Freigabelinks für dieses Dokument werden deaktiviert.', 'Tous les liens vers ce document seront désactivés.', 'Tutti i link a questo documento verranno disattivati.') }}</p>
+      {{ ui.dialogEnd(tr('Revoke link', 'Link deaktivieren'), true) }}
+    </form>
+  </template>
+  {% for action, heading, description, submit in [
+    ('cancel', tr('Cancel this document?', 'Dokument stornieren?'),
+      tr('This permanently cancels the document and revokes its share link. Its history will remain available.', 'Das Dokument wird unwiderruflich storniert und sein Link deaktiviert. Der Verlauf bleibt erhalten.'),
+      tr('Confirm cancellation', 'Stornierung bestätigen')),
+    ('revise', tr('Create correction', 'Korrektur erstellen'),
+      tr('A new draft will open. Issuing the correction will cancel the original and preserve its history.', 'Ein neuer Entwurf wird geöffnet. Beim Ausstellen der Korrektur wird das Original storniert. Der Verlauf bleibt erhalten.'),
+      tr('Create correction', 'Korrektur erstellen'))] %}
+    <template x-if="dialog === '{{ action }}'">
+      <form @submit.prevent="saveAction()">
+        {{ ui.dialogHead(heading) }}
+        <div class="mg-stack mg-pad">
+          <p>{{ description }}</p>
+          {{ ui.field(tr('Reason', 'Grund'), 'reason', 'textarea', 500, 'required') }}
+        </div>
+        {{ ui.dialogEnd(submit, action == 'cancel') }}
+      </form>
+    </template>
+  {% endfor %}
+{% endblock %}

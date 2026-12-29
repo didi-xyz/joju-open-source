@@ -1,0 +1,153 @@
+{
+  "info": {
+    "name": "Joju · Production · Read only",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Production GET requests only. Select the Joju production environment and set api_key locally to a dedicated Workspace key. Run only the reads you have granted. Never export a populated environment or response data."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{api_key}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get('base_url') !== 'https://joju.invalid' || pm.environment.get('joju_mode') !== 'production' || !pm.variables.get('api_key')) {",
+          "  pm.execution.skipRequest()",
+          "  throw Error('Select the matching Joju production environment and set api_key locally')",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Check key and permissions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/connection"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Read check key and permissions', () => pm.expect(okay && Boolean(true)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/workspace/v1/customers?limit=10"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Read customers', () => pm.expect(okay && Boolean(true)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/workspace/v1/products?limit=10"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Read products', () => pm.expect(okay && Boolean(true)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invoices",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/workspace/v1/invoices?limit=10"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Read invoices', () => pm.expect(okay && Boolean(true)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/workspace/v1/payments?limit=10"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Read payments', () => pm.expect(okay && Boolean(true)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

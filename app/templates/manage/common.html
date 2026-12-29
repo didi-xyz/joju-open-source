@@ -1,0 +1,364 @@
+{% macro search(placeholder) %}
+  <label class="mg-search">
+    {{ icon('search') }}
+    <input type="search" x-model.debounce.120ms="search" aria-label="{{ placeholder }}" placeholder="{{ placeholder }}">
+  </label>
+{% endmacro %}
+
+{% macro sort(options) %}
+  <label class="mg-sort">
+    {{ icon('arrow-down-up') }}
+    <select aria-label="{{ tr('Sort by', 'Sortieren nach') }}" x-model="sort">
+      {% for value, label in options %}
+        <option value="{{ value }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro pagination() %}
+  <div class="mg-between mg-pagination" x-show="filtered.length">
+    <span class="mg-caption">
+      <span x-text="(current - 1) * limit + 1"></span>–<span x-text="Math.min(filtered.length, current * limit)"></span>
+      {{ tr('of', 'von') }} <span x-text="filtered.length"></span>
+    </span>
+    <div class="mg-line" x-show="pageCount > 1">
+      <button class="mg-btn icon" :disabled="current <= 1" @click="jump(current - 1)" aria-label="{{ tr('Previous page', 'Vorherige Seite') }}">{{ icon('chevron-left') }}</button>
+      <span class="mg-small" x-text="current + ' / ' + pageCount" aria-live="polite"></span>
+      <button class="mg-btn icon" :disabled="current >= pageCount" @click="jump(current + 1)" aria-label="{{ tr('Next page', 'Nächste Seite') }}">{{ icon('chevron-right') }}</button>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro empty(symbol, title, copy='', condition='!filtered.length', filter=true) %}
+  <div class="mg-empty" x-show="{{ condition }}">
+    <span class="mg-avatar square">{{ icon(symbol) }}</span>
+    {% if filter %}
+      <h3 x-show="rows.length">{{ tr('No matches', 'Keine Treffer') }}</h3>
+      <button x-show="rows.length" class="mg-link" @click="clearFilters()">{{ tr('Clear filters', 'Filter zurücksetzen') }}</button>
+    {% endif %}
+    <div {% if filter %}x-show="!rows.length"{% endif %}>
+      <h3>{{ title }}</h3>
+      {% if copy %}<p class="mg-caption mg-space">{{ copy }}</p>{% endif %}
+      {% if caller is defined and role != 'viewer' %}{{ caller() }}{% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro avatar(name, size='') %}
+  <span class="mg-avatar {{ size }}" aria-hidden="true" :data-hue="hue({{ name }})" x-text="initials({{ name }})"></span>
+{% endmacro %}
+
+{% macro status(row='row') %}
+  <span class="mg-status" :class="badge({{ row }})" x-text="badgeLabel({{ row }})"></span>
+{% endmacro %}
+
+{% macro filingButtons(row) %}
+  {% if role != 'viewer' %}
+    {% set actions = tr('Manage document','Dokument verwalten','Gérer le document','Gestisci documento') %}
+    {% set restore = tr('Restore','Wiederherstellen','Restaurer','Ripristina') %}
+    <button type="button" class="mg-btn icon quiet" x-show="{{ row }}.filing !== 'trash'"
+            :disabled="busy" @click="openDialog('filing', {{ row }})" aria-haspopup="dialog"
+            title="{{ actions }}" :aria-label="'{{ actions }} · ' + {{ row }}.number">{{ icon('ellipsis') }}</button>
+    <button type="button" class="mg-btn icon quiet"
+            x-show="{{ row }}.filing === 'trash' && ({{ row }}.state === 'draft' || config.role === 'owner')"
+            :disabled="busy" @click="fileDocument('restore', {{ row }})"
+            title="{{ restore }}" :aria-label="'{{ restore }} · ' + {{ row }}.number">{{ icon('undo-2') }}</button>
+  {% endif %}
+{% endmacro %}
+
+{% macro metrics(linked=false, customer=false) %}
+  <section class="mg-stack compact">
+    <div class="mg-between">
+      <h2>{{ tr('Invoice overview', 'Rechnungsübersicht') }}</h2>
+      <div class="mg-actions">
+      <label class="mg-line mg-caption" x-show="currencies.length > 1">
+        <span class="mg-currency-label">{{ tr('Currency', 'Währung') }}</span>
+        <select class="mg-currency" x-model="featuredCurrency">
+          <template x-for="code in currencies" :key="code"><option :value="code" x-text="code"></option></template>
+        </select>
+      </label>
+      {% if customer %}
+        <button class="mg-btn" x-show="openItems.length" @click="openStatement()">
+          {{ icon('file-text') }} {{ tr('Statement PDF','Kontoauszug als PDF','Relevé PDF','Estratto conto PDF') }}
+        </button>
+      {% endif %}
+      </div>
+    </div>
+    <div class="mg-metrics mg-card" x-show="featuredCurrency">
+      {% for id, label, glyph in [
+          ('outstanding', tr('Outstanding', 'Offen'), 'clock-3'),
+          ('overdue', tr('Of which overdue', 'Davon überfällig', 'Dont échu', 'Di cui scaduto'), 'circle-alert'),
+          ('paid', tr('Received', 'Erhalten'), 'circle-check')] %}
+        {% if linked %}
+          <a class="mg-stat {{ id }}" :href="metricURL('{{ id }}')">
+        {% elif customer %}
+          {% set filter = 'received' if id == 'paid' else id %}
+          <button type="button" class="mg-stat {{ id }}" :aria-pressed="status === '{{ filter }}'"
+                  @click="showCustomerList('invoice', status === '{{ filter }}' ? '' : '{{ filter }}')">
+        {% else %}
+          <div class="mg-stat {{ id }}">
+        {% endif %}
+          <div class="mg-line">
+            <span class="mg-avatar square">{{ icon(glyph) }}</span>
+            <span>{{ label }}</span>
+              {% if linked or customer %}{{ icon('arrow-up-right',15) }}{% endif %}
+          </div>
+          <strong x-text="featuredCurrency && formatMoney(summary[featuredCurrency].{{ id }}, featuredCurrency)"></strong>
+        {% if linked %}</a>{% elif customer %}</button>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+    <p class="mg-caption" x-show="documents.some(row => row.currency === featuredCurrency && row.filing !== 'active' && row.state === 'issued')">
+      {{ tr('Totals include issued invoices in the archive and trash.',
+            'Die Summen enthalten auch ausgestellte Rechnungen im Archiv und im Papierkorb.',
+            'Les totaux incluent les factures émises dans les archives et la corbeille.',
+            'I totali includono le fatture emesse in archivio e nel cestino.') }}
+    </p>
+  </section>
+{% endmacro %}
+
+{% macro dialogHead(label, dynamic='') %}
+  <header class="mg-between mg-bar">
+    <h2 id="dialog-label" {% if dynamic %}x-text="{{ dynamic }}"{% endif %}>{{ label }}</h2>
+    <button type="button" class="mg-btn icon quiet" @click="closeDialog()" :disabled="busy" aria-label="{{ tr('Close', 'Schliessen') }}">{{ icon('x') }}</button>
+  </header>
+{% endmacro %}
+
+{% macro dialogEnd(label, danger=false) %}
+  <p role="alert" x-show="dialogError" x-text="dialogError" class="mg-notice bad"></p>
+  <footer class="mg-actions mg-bar">
+    <button type="button" class="mg-btn" @click="closeDialog()" :disabled="busy">{{ tr('Cancel', 'Abbrechen') }}</button>
+    <button type="submit" class="mg-btn {{ 'danger' if danger else 'primary' }}" :disabled="busy">
+      <span x-show="!busy">{{ label }}</span><span x-show="busy">{{ tr('Please wait…', 'Bitte warten…') }}</span>
+    </button>
+  </footer>
+{% endmacro %}
+
+{% macro field(label, key, type='text', max=160, extra='', base='form', class='') %}
+  <label class="mg-field {{ class }}">
+    <span>{{ label }}</span>
+    {% if type == 'textarea' %}
+      <textarea x-model="{{ base }}.{{ key }}" rows="3" maxlength="{{ max }}" {{ extra|safe }}></textarea>
+    {% elif type == 'date' %}
+      <span class="day-input"><input type="date" aria-label="{{ label }}" x-model="{{ base }}.{{ key }}" {{ extra|safe }}>
+        <span aria-hidden="true"><span x-text="formatDate({{ base }}.{{ key }})"></span>{{ icon('calendar-days',15) }}</span>
+      </span>
+    {% else %}
+      <input type="{{ type }}" x-model="{{ base }}.{{ key }}" {% if max %}maxlength="{{ max }}"{% endif %} {{ extra|safe }}>
+    {% endif %}
+  </label>
+{% endmacro %}
+
+{% macro address(base='form') %}
+  {{ field(tr('Street and number', 'Strasse und Hausnummer'), 'address', 'textarea', 500, base=base, class='wide') }}
+  {{ field(tr('Postal code', 'PLZ'), 'postal_code', max=24, base=base) }}
+  {{ field(tr('City', 'Ort'), 'city', max=140, base=base) }}
+  {% import 'country.html' as country with context %}
+  {% set country_label = tr('Country','Land','Pays','Paese') %}
+  <label class="mg-field"><span>{{ country_label }}</span>
+    <select x-model="{{ base }}.country" aria-label="{{ country_label }}">{{ country.options() }}<option value="">–</option></select>
+  </label>
+  {{ field(tr('VAT / tax ID', 'MWST- / Steuernummer'), 'tax_id', max=100, base=base) }}
+{% endmacro %}
+
+{% macro currency(base='form') %}
+  <label class="mg-field">
+    <span>{{ tr('Currency', 'Währung') }}</span>
+    <select x-model="{{ base }}.currency">
+      {% for code in currencies %}<option>{{ code }}</option>{% endfor %}
+    </select>
+  </label>
+  {{ field(tr('Payment terms (days)', 'Zahlungsfrist (Tage)'), 'terms', type='number', max=none, extra='min="0" max="3650" required', base=base) }}
+{% endmacro %}
+
+{% macro customerFields() %}
+  {{ field(tr('Company or full name', 'Firma oder vollständiger Name'), 'name', extra='required autocomplete="organization"', class='wide') }}
+  {{ field(tr('Contact person', 'Kontaktperson'), 'contact') }}
+  {{ field(tr('Email', 'E-Mail'), 'email', 'email', 254) }}
+  {{ field(tr('Phone', 'Telefon'), 'phone', 'tel', 60) }}
+  {{ field(tr('External ID','Externe ID','ID externe','ID esterno'), 'external_id', max=128) }}
+  {{ address() }}
+  {{ currency() }}
+{% endmacro %}
+
+{% macro productFields() %}
+  {{ field(tr('Product or service name', 'Produkt oder Dienstleistung'), 'name', extra='required', class='wide') }}
+  {{ field(tr('SKU','Artikelnummer','Référence article','Codice articolo'), 'sku', max=128) }}
+  {{ field(tr('External ID','Externe ID','ID externe','ID esterno'), 'external_id', max=128) }}
+  {{ field(tr('Unit price', 'Einzelpreis'), 'price', extra='inputmode="decimal" required placeholder="0.00"') }}
+  {{ field(tr('Unit', 'Einheit'), 'unit', max=40) }}
+  {{ field(tr('Tax (%)', 'Steuer (%)'), 'tax', extra='inputmode="decimal" @input="form.taxes=[];form.inherit_tax=false"') }}
+  {% import 'item_taxes.html' as taxes with context %}
+  {{ taxes.product_defaults('companyTaxes') }}
+  {{ field(tr('Description', 'Beschreibung'), 'description', 'textarea', 20000, class='wide') }}
+{% endmacro %}
+
+{% macro editDialog(products=false) %}
+  <template x-if="dialog === 'edit'">
+    <form @submit.prevent="saveRecord()">
+      {% if products %}
+        {{ dialogHead('', "form.id ? tr('Edit item','Artikel bearbeiten') : tr('New item','Neuer Artikel')") }}
+      {% else %}
+        {{ dialogHead('', "form.id ? tr('Edit customer','Kunde bearbeiten') : tr('New customer','Neuer Kunde')") }}
+      {% endif %}
+      <div class="mg-form mg-pad">
+        {{ productFields() if products else customerFields() }}
+      </div>
+      {{ dialogEnd(tr('Save item', 'Artikel speichern') if products else tr('Save customer', 'Kunde speichern')) }}
+    </form>
+  </template>
+  <template x-if="dialog === 'archive'">
+    <form @submit.prevent="saveRecord(true)">
+      {{ dialogHead(tr('Archive item?', 'Artikel archivieren?', 'Archiver l’article ?', 'Archiviare la voce?') if products else tr('Archive customer?', 'Kunde archivieren?', 'Archiver le client ?', 'Archiviare il cliente?')) }}
+      <div class="mg-stack compact mg-pad">
+        <h3 x-text="form.name"></h3>
+        <p>{{ tr('Existing invoices and quotes stay unchanged. You can restore this entry from the archive.',
+          'Bisherige Rechnungen und Angebote bleiben unverändert. Du kannst den Eintrag im Archiv wiederherstellen.',
+          'Les factures et devis existants restent inchangés. Vous pouvez restaurer cette entrée depuis les archives.',
+          'Le fatture e i preventivi esistenti restano invariati. Puoi ripristinare la voce dall’archivio.') }}</p>
+      </div>
+      {{ dialogEnd(tr('Archive', 'Archivieren', 'Archiver', 'Archivia')) }}
+    </form>
+  </template>
+{% endmacro %}
+
+{% macro catalogFolders() %}
+  <div class="mg-folders" role="group" aria-label="{{ tr('Folder','Ordner','Dossier','Cartella') }}">
+    {% for key, label in [('active', tr('Active','Aktiv','Actifs','Attivi')), ('archived', tr('Archive','Archiv','Archives','Archivio'))] %}
+      <button type="button" @click="openCatalog('{{ key }}')" :disabled="busy"
+              :aria-pressed="filing === '{{ key }}'">{{ label }}</button>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro restoreButton(row) %}
+  <button type="button" class="mg-btn" :disabled="busy" @click="restoreRecord({{ row }})">
+    {{ icon('rotate-ccw') }} {{ tr('Restore','Wiederherstellen','Restaurer','Ripristina') }}
+  </button>
+{% endmacro %}
+
+{% macro editButtons() %}
+  {% if role != 'viewer' %}
+    <template x-if="filing === 'archived'">{{ restoreButton('row') }}</template>
+    <template x-if="filing === 'active'">
+      <div class="mg-line">
+        <button type="button" class="mg-btn icon quiet" @click="openDialog('edit', row)" title="{{ tr('Edit', 'Bearbeiten') }}" :aria-label="tr('Edit ', 'Bearbeiten ') + row.name">{{ icon('pencil') }}</button>
+        <button type="button" class="mg-btn icon quiet" @click="openDialog('archive', row)" title="{{ tr('Archive', 'Archivieren', 'Archiver', 'Archivia') }}" :aria-label="tr('Archive', 'Archivieren', 'Archiver', 'Archivia') + ' ' + row.name">{{ icon('archive') }}</button>
+      </div>
+    </template>
+  {% endif %}
+{% endmacro %}
+{% macro invoiceTable(quotes=false, customer=false) %}
+  <div class="mg-table-wrap" x-show="filtered.length">
+    <table class="mg-table">
+      <thead><tr>
+        <th>{{ tr('Quote', 'Angebot') if quotes else tr('Invoice', 'Rechnung') }}</th>
+        {% if not customer %}<th>{{ tr('Customer', 'Kunde') }}</th>{% endif %}
+        <th>{{ tr('Issue date', 'Ausgestellt') }}</th>
+        <th>{{ tr('Valid until', 'Gültig bis') if quotes else tr('Due date', 'Fällig') }}</th>
+        <th>{{ tr('Status', 'Status') }}</th>
+        <th class="right">{{ tr('Total', 'Gesamt') }}</th>
+        {% if not quotes %}<th class="right" x-text="status === 'received' ? tr('Received','Erhalten','Reçu','Ricevuto') : tr('Outstanding','Offen','En attente','Da incassare')"></th>{% endif %}
+        <th><span class="sr-only">{{ tr('Actions', 'Aktionen') }}</span></th>
+      </tr></thead>
+      <tbody>
+        <template x-for="row in pageRows" :key="row.id">
+          <tr @click="if (!$event.target.closest('a,button')) location.assign(url(row))" class="mg-click">
+            <td class="mg-main"><a class="mg-link" :href="url(row)" x-text="row.number"></a></td>
+            {% if not customer %}
+              <td class="mg-block">
+                <div class="mg-line">
+                  {{ avatar('row.customer?.name') }}
+                  <strong x-text="row.customer?.name || tr('No customer', 'Kein Kunde')"></strong>
+                </div>
+              </td>
+            {% endif %}
+            <td data-label="{{ tr('Issued', 'Ausgestellt') }}" x-text="formatDate(row.issue_date)"></td>
+            <td data-label="{{ tr('Valid until', 'Gültig bis') if quotes else tr('Due date', 'Fällig') }}" :class="row.status === 'overdue' ? 'mg-red' : ''" x-text="formatDate(row.due_date)"></td>
+            <td class="mg-badge">
+              {{ status() }}
+              <span class="mg-caption" x-show="(filing === 'all' || config.area === 'customer') && row.filing === 'archived'">{{ tr('Archived','Archiviert','Archivé','Archiviato') }}</span>
+              <span class="mg-caption" x-show="(filing === 'all' || config.area === 'customer') && row.filing === 'trash'">{{ tr('Trash','Papierkorb','Corbeille','Cestino') }}</span>
+              {% if not quotes %}
+                <span class="mg-reminder-level" x-show="row.reminder_count > 0"
+                      x-text="[null, tr('1st reminder','1. Mahnung','1er rappel','1º sollecito'), tr('2nd reminder','2. Mahnung','2e rappel','2º sollecito'), tr('Final reminder','Letzte Mahnung','Dernier rappel','Ultimo sollecito')][row.reminder_count]"></span>
+              {% endif %}
+            </td>
+            <td class="right mg-amount" data-label="{{ tr('Total', 'Gesamt') }}"><strong x-text="formatMoney(row.totals.total, row.currency)"></strong></td>
+            {% if not quotes %}
+              <td class="right mg-amount" :data-label="status === 'received' ? tr('Received','Erhalten','Reçu','Ricevuto') : tr('Outstanding','Offen','En attente','Da incassare')"
+                  x-text="['draft','cancelled'].includes(row.status) ? '–' : formatMoney(status === 'received' ? row.totals.paid : row.totals.balance, row.currency)"></td>
+            {% endif %}
+            <td class="mg-tools">
+              <div class="mg-line">
+                {% if role != 'viewer' %}
+                  {% if not quotes %}
+                    {% set create_reminder = tr('Create reminder','Mahnung erstellen','Créer un rappel','Crea sollecito') %}
+                    <a class="mg-btn icon quiet" x-show="row.filing !== 'trash' && row.state === 'issued' && Number(row.totals.balance) > 0 && row.reminder_count < 3"
+                       title="{{ create_reminder }}" :aria-label="'{{ create_reminder }} · ' + row.number"
+                       :href="'/invoices/' + row.id + '#reminder'">{{ icon('bell') }}</a>
+                  {% endif %}
+                  <button class="mg-btn icon quiet" title="{{ tr('Duplicate', 'Duplizieren') }}" :aria-label="tr('Duplicate ', 'Duplizieren ') + row.number"
+                          @click="duplicate(row.id)" :disabled="busy">{{ icon('copy') }}</button>
+                  {% set share = tr('Share PDF', 'PDF teilen', 'Partager le PDF', 'Condividi PDF') %}
+                  {% set send = tr('Send email', 'E-Mail senden', 'Envoyer par e-mail', 'Invia e-mail') %}
+                  <button class="mg-btn icon mg-row-share" x-show="row.state !== 'cancelled' && row.filing !== 'trash'" :disabled="busy"
+                          :title="canEmail(row) ? '{{ send }}' : '{{ share }}'"
+                          :aria-label="(canEmail(row) ? '{{ send }}' : '{{ share }}') + ' · ' + row.number"
+                          :aria-busy="sharingId === row.id" @click="shareRow(row)">
+                    <span x-show="canEmail(row)">{{ icon('send') }}<span>{{ tr('Email','E-Mail','E-mail','E-mail') }}</span></span>
+                    <span x-show="!canEmail(row)">{{ icon('share-2') }}<span>{{ tr('Share','Teilen','Partager','Condividi') }}</span></span>
+                  </button>
+                {% endif %}
+                <a class="mg-btn icon quiet" title="{{ tr('Download PDF', 'PDF herunterladen') }}" :aria-label="tr('Download PDF ', 'PDF herunterladen ') + row.number" :href="'/invoices/' + row.id + '/pdf'">{{ icon('download') }}</a>
+                {% if not customer %}{{ filingButtons('row') }}{% endif %}
+              </div>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% macro payment_receipt(item, detail=false) %}
+  <template x-if="!{{ item }}.reverses_id && !{{ item }}.reversed">
+    <a class="mg-link" :href="'/payments/' + {{ item }}.id + '/receipt'"
+       {% if not detail %}:aria-label="tr('Download receipt for ', 'Beleg herunterladen für ') + {{ item }}.number"{% endif %}>
+      {{ icon('download') }} {{ tr('Payment receipt', 'Zahlungsbeleg', 'Reçu de paiement', 'Ricevuta di pagamento') if detail else 'PDF' }}
+    </a>
+  </template>
+  <span class="mg-caption" x-show="{{ item }}.reversed">{{ tr('Reversed', 'Storniert', 'Annulé', 'Stornato') }}</span>
+  <span class="mg-red" x-show="{{ item }}.reverses_id">{{ tr('Reversal', 'Storno', 'Annulation', 'Storno') }}</span>
+{% endmacro %}
+
+{% macro paymentTable(collection='pageRows', customer=false) %}
+  <div class="mg-table-wrap" x-show="{{ collection }}.length">
+    <table class="mg-table simple">
+      <thead><tr>
+        <th>{{ tr('Invoice', 'Rechnung') }}</th>
+        {% if not customer %}<th>{{ tr('Customer', 'Kunde') }}</th>{% endif %}
+        <th>{{ tr('Date', 'Datum') }}</th>
+        <th>{{ tr('Method', 'Zahlungsart') }}</th>
+        <th>{{ tr('Reference', 'Referenz') }}</th>
+        <th class="right">{{ tr('Amount', 'Betrag') }}</th>
+        <th class="right">{{ tr('Receipt', 'Beleg') }}</th>
+      </tr></thead>
+      <tbody>
+        <template x-for="row in {{ collection }}" :key="row.id">
+          <tr>
+            <td class="mg-main">{% if can('invoices') %}<a class="mg-link" :href="'/invoices/' + row.invoice_id" x-text="row.number"></a>{% else %}<span x-text="row.number"></span>{% endif %}</td>
+            {% if not customer %}<td class="mg-block"><strong x-text="row.customer_name"></strong></td>{% endif %}
+            <td data-label="{{ tr('Date', 'Datum') }}" x-text="formatDate(row.date)"></td>
+            <td data-label="{{ tr('Method', 'Zahlungsart') }}" x-text="methods[row.method] || row.method"></td>
+            <td data-label="{{ tr('Reference', 'Referenz') }}" x-text="row.reference || '–'"></td>
+            <td class="mg-amount right" data-label="{{ tr('Amount', 'Betrag') }}"><strong x-text="formatMoney(row.amount, row.currency)"></strong></td>
+            <td class="mg-tools right">
+              {{ payment_receipt('row') }}
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}

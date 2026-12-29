@@ -1,0 +1,13 @@
+.sb-console {margin:18px 0; padding:clamp(12px,2vw,20px); border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.sb-toolbar {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sb-toolbar select {flex:1 1 170px;min-width:0;max-width:100%;color:var(--ink);background:var(--surface);padding:9px;border-radius:8px;border:1px solid var(--line)}
+.sb-toolbar button {cursor:pointer}
+.sb-toolbar button[hidden],.sb-console [hidden] {display:none}
+#sb-route {display:block;overflow-wrap:anywhere;margin-top:14px;color:var(--blue)}
+#sb-body,#sb-result {width:100%;max-height:340px;overflow:auto;border-radius:8px;padding:12px;margin:12px 0 0;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2}
+#sb-body {background:var(--bg);color:var(--ink);border:1px solid var(--line);resize:vertical}
+#sb-result {white-space:pre-wrap;overflow-wrap:anywhere}
+#sb-status:not(:empty) {margin-top:12px;font-weight:600}
+#sb-status[data-error=true] {color:var(--negative)}
+#sb-end {color:var(--blue);font-weight:550}
+@media(max-width:560px){.sb-toolbar label {width:100%}.sb-toolbar select,#sb-body{font-size:16px}}

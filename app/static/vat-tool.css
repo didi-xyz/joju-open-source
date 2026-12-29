@@ -1,0 +1,49 @@
+.vat-tool{max-width:940px;margin:clamp(16px,4vh,52px) auto clamp(30px,6vh,72px);color:var(--ink)}
+.vat-tool h1{font:600 clamp(34px,4.3vw,54px)/1.08 var(--serif);letter-spacing:-.04em;color:var(--dark);text-wrap:balance}
+.vat-lead{font-size:clamp(15px,1.3vw,17px);margin:12px 0 26px;color:var(--secondary)}
+.vat-card{display:grid;grid-template-columns:1.15fr 1fr;border:1px solid var(--line);border-radius:20px;background:var(--surface);overflow:hidden}
+.vat-controls,.vat-summary{min-width:0;padding:clamp(22px,3.5vw,40px)}
+.vat-controls fieldset{min-width:0;border:0;padding:0;margin:0}
+.vat-controls legend{font-weight:600;padding:0;margin-bottom:9px}
+.vat-controls fieldset>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vat-controls .vat-rates{margin-top:22px}
+.vat-controls .vat-rates>div{grid-template-columns:1fr 1fr 1.25fr}
+.vat-controls fieldset label{position:relative;min-width:0}
+.vat-controls input[type=radio]{cursor:pointer;position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.vat-controls fieldset span{display:flex;flex-direction:column;justify-content:center;text-align:center;min-height:44px;height:100%;border:1px solid var(--stroke);border-radius:10px;color:var(--secondary);font-weight:550}
+.vat-controls input:checked+span{border-color:var(--blue);background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 .5px var(--blue)}
+.vat-controls label:hover span{border-color:var(--blue)}
+.vat-controls input:focus-visible+span{outline:3px solid #3a9685;outline-offset:2px}
+.vat-controls .vat-rates span{font-size:12px;padding:9px 2px}
+.vat-rates b{font-size:17px;letter-spacing:-.02em}
+.vat-entry{display:flex;position:relative;align-items:center;margin-top:11px}
+.vat-entry span{position:absolute;left:16px;color:var(--muted);font-weight:600}
+.vat-entry input[type=text]{font-size:22px;font-weight:600;height:58px;padding-left:61px;letter-spacing:-.02em;border-radius:10px}
+.vat-entry input[aria-invalid=true]{border-color:var(--negative)}
+#vat-error{margin-top:7px;color:var(--negative);font-size:13px}
+.vat-link{display:inline-flex;gap:5px;align-items:center;margin-top:13px;min-height:32px;color:var(--blue);font-size:13px;font-weight:550}
+.vat-link:hover{text-decoration:underline;text-underline-offset:4px}
+.vat-summary{background:var(--tint);display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.vat-summary dl{margin:0;display:grid;gap:14px;font-variant-numeric:tabular-nums}
+.vat-summary dl div{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}
+.vat-summary dt{color:var(--secondary)}
+.vat-summary dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.vat-summary .vat-total{display:grid;justify-content:stretch;border-top:1px solid var(--accent-edge);padding-top:18px;margin-top:5px}
+.vat-total dd{font-size:clamp(27px,3vw,38px);letter-spacing:-.04em;line-height:1.18;color:var(--blue)}
+.vat-summary .btn{min-height:46px;font-size:14px;text-align:center}
+.vat-example{max-width:79ch;margin-top:30px;line-height:1.65;color:var(--secondary)}
+.vat-example h2{font-size:18px;color:var(--ink);margin-bottom:4px}
+.vat-example .vat-link{margin-top:7px}
+@media(max-width:780px){
+  .vat-tool{max-width:530px}
+  .vat-card{grid-template-columns:1fr;border-radius:16px}
+  .vat-controls,.vat-summary{padding:clamp(14px,4.5vw,24px)}
+  .vat-lead{margin:10px 0 17px}
+  .vat-summary{gap:18px}
+  .vat-summary dl{gap:7px}
+  .vat-summary .vat-total{padding-top:12px}
+  .vat-controls .vat-rates{margin-top:16px}
+  .vat-controls fieldset>div{gap:6px}
+  .vat-controls .vat-rates span{font-size:clamp(10px,3vw,12px)}
+  .vat-controls .vat-link{margin-top:6px}
+}

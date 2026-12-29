@@ -1,0 +1,94 @@
+{% import 'brand.html' as brand with context -%}
+{% import 'public.html' as public with context -%}
+{% if tool == 'qr' %}
+  {% set title = tr('Create a Swiss QR invoice | Free PDF without sign-up','QR-Rechnung gratis erstellen – PDF ohne Anmeldung',
+                    'QR-facture suisse gratuite en PDF sans inscription','Crea una fattura QR svizzera gratis senza registrazione') %}
+  {% set description = tr(
+    'Download a sample Swiss QR invoice, compare IBAN and QR-IBAN references and create your own PDF without an account.',
+    'Lade eine Schweizer QR-Musterrechnung herunter. Sieh, welche Referenz zu deiner IBAN passt, und erstelle dein eigenes PDF ohne Anmeldung.',
+    'Téléchargez un exemple de QR-facture, choisissez la référence adaptée à votre IBAN et créez votre PDF sans inscription.',
+    'Scarica una fattura QR di esempio, scegli il riferimento adatto al tuo IBAN e crea il PDF senza registrazione.'
+  ) %}
+{% elif tool == 'work' %}
+  {% set title = tr('Free work report and timesheet template | Print or save PDF',
+                    'Arbeitsrapport Schweiz – Gratis Vorlage als PDF ausfüllen',
+                    'Rapport de travail suisse – modèle PDF gratuit à remplir',
+                    'Rapporto di lavoro in Svizzera – modello PDF gratuito') %}
+  {% set description = tr(
+    'Enter start and finish times, deduct breaks and print a work report. Create a CHF invoice from the hours without signing up.',
+    'Erstelle deinen Stundenrapport mit Arbeitszeiten, Pausen und Unterschriftsfeld. Als PDF drucken oder die Stunden direkt in eine Rechnung übernehmen. Ohne Anmeldung.',
+    'Calculez les heures de travail, déduisez les pauses et imprimez le rapport à signer. Transformez les heures en facture en CHF sans inscription.',
+    'Calcola le ore di lavoro, sottrai le pause e stampa il rapporto da firmare. Trasforma le ore in una fattura in CHF senza registrazione.'
+  ) %}
+{% elif tool == 'reminder' %}
+  {% set title = tr('Payment reminder email templates for unpaid invoices',
+                    'Mahnung schreiben – Vorlagen für Zahlungserinnerungen',
+                    'Rappel de paiement – modèles pour facture impayée',
+                    'Sollecito di pagamento – modelli per fatture scadute') %}
+  {% set description = tr(
+    'Write a first, second or final payment reminder. Add your invoice number, balance and payment date, then copy the text or open your email app.',
+    'Erstelle eine freundliche Zahlungserinnerung, eine zweite oder letzte Mahnung. Trage Rechnungsnummer, offenen Betrag und Zahlungsfrist ein und kopiere den Text.',
+    'Préparez un premier, un deuxième ou un dernier rappel avec le numéro de facture, le solde et le délai de paiement. Copiez le texte ou ouvrez votre messagerie.',
+    'Prepara un primo, un secondo o un ultimo sollecito con il numero della fattura, il saldo e la scadenza. Copia il testo o apri la posta elettronica.'
+  ) %}
+{% else %}
+  {% set title = tr('Swiss VAT calculator – net and gross prices in CHF','MWST-Rechner Schweiz – Netto und Brutto in CHF',
+                    'Calculateur de TVA suisse – HT et TTC en CHF','Calcolatore IVA svizzera – netto e lordo in CHF') %}
+  {% set description = tr(
+    'Calculate Swiss VAT at 8.1%, 2.6% or 3.8%. Add VAT to a net amount or find the VAT included in a CHF price.',
+    'Berechne die Schweizer MWST mit 8,1 %, 2,6 % oder 3,8 %. Vom Nettopreis zum Bruttopreis oder umgekehrt.',
+    'Calculez la TVA suisse à 8,1 %, 2,6 % ou 3,8 %. Passez du prix hors taxe au prix TTC en francs suisses et inversement.',
+    'Calcola l’IVA svizzera all’8,1%, al 2,6% o al 3,8%. Passa dal prezzo netto al lordo in CHF o viceversa.'
+  ) %}
+{% endif %}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{ brand.head(title, page_description=description) }}
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/public.css">
+  <script defer src="/static/vendor/lucide.js"></script>
+  {% if tool == 'qr' %}
+    <link rel="stylesheet" href="/static/document.css">
+    <link rel="stylesheet" href="/static/qr-example.css">
+    <script defer src="/static/qr-example.js"></script>
+  {% elif tool == 'work' %}
+    <link rel="stylesheet" href="/static/work-report.css">
+    <script defer src="/static/work-report.js"></script>
+  {% elif tool == 'reminder' %}
+    <link rel="stylesheet" href="/static/reminder-tool.css">
+    <script defer src="/static/reminder-tool.js"></script>
+  {% else %}
+    <link rel="stylesheet" href="/static/vat-tool.css">
+    <script defer src="/static/vat-tool.js"></script>
+  {% endif %}
+</head>
+<body class="public-page">
+{{ public.header(request.path) }}
+<main class="public-wrap">
+  {% if tool == 'qr' %}
+    {% include 'qr_example.html' %}
+  {% elif tool == 'work' %}
+    {% include 'work_report.html' %}
+  {% elif tool == 'reminder' %}
+    {% include 'reminder_tool.html' %}
+  {% else %}
+    {% include 'vat_tool.html' %}
+  {% endif %}
+  <div class="tool-share" hidden>
+    <button type="button" data-copied="{{ tr('Link copied','Link kopiert','Lien copié','Link copiato') }}">
+      {{ icon('link',16) }} {{ tr('Copy tool link','Link zum Tool kopieren','Copier le lien de l’outil','Copia il link allo strumento') }}
+    </button>
+    <span role="status">{{ tr('The link opens a fresh example without your entries.',
+        'Der Link öffnet das Beispiel ohne deine Eingaben.',
+        'Le lien ouvre l’exemple sans vos données.',
+        'Il link apre l’esempio senza i dati inseriti.') }}</span>
+    <input type="text" readonly hidden aria-label="{{ tr('Public link','Öffentlicher Link','Lien public','Link pubblico') }}"
+           value="{{ public_origin }}{{ request.path }}?lang={{ lang }}&amp;utm_source=joju-share">
+  </div>
+</main>
+{{ public.footer() }}
+</body>
+</html>

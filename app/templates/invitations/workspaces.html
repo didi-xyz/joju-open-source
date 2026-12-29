@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr('Workspaces', 'Arbeitsbereiche', 'Espaces de travail', 'Aree di lavoro') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/invitations.css">{% endblock %}
+{% block content %}
+  <section class="invites">
+    <div class="invites-card">
+      <header class="invites-row">
+        <h2>{{ tr('Your companies', 'Deine Firmen', 'Vos entreprises', 'Le tue aziende') }}</h2>
+        <span>{{ current_user.email }}</span>
+      </header>
+      {% for workspace, permission in workspaces %}
+        <div class="invites-row">
+          <div class="invites-person">
+            <strong>{{ workspace.name }}</strong>
+            <span>{{ {
+              'viewer': tr('Bookkeeper · read only', 'Buchhaltung · Lesezugriff', 'Comptable · lecture seule', 'Contabile · sola lettura'),
+              'owner': tr('Owner', 'Inhaber', 'Titulaire', 'Titolare'),
+              'admin': tr('Administrator', 'Administrator', 'Administrateur', 'Amministratore'),
+              'editor': tr('Staff member', 'Mitarbeiter', 'Collaborateur', 'Collaboratore')
+            }[permission] }}</span>
+          </div>
+          {% if active == workspace.id %}
+            <span class="invites-status">{{ icon('check',15) }} {{ tr('Current', 'Aktiv', 'Actif', 'Attiva') }}</span>
+          {% else %}
+            <form action="/workspaces/{{ workspace.id }}/switch" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn small">{{ tr('Switch', 'Wechseln', 'Ouvrir', 'Apri') }} {{ icon('arrow-right',14) }}</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <p>{{ tr('Switching companies affects all tabs. Save your changes first.', 'Der Wechsel gilt für alle Tabs. Speichere zuerst deine Änderungen.', 'Le changement concerne tous les onglets. Enregistrez vos modifications avant de continuer.', 'Il cambio vale per tutte le schede. Prima salva le modifiche.') }}</p>
+    <a class="invites-back" href="{{ workspace_home }}">{{ icon('arrow-left',16) }} {{ tr('Back', 'Zurück', 'Retour', 'Indietro') }}</a>
+  </section>
+{% endblock %}

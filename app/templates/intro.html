@@ -1,0 +1,44 @@
+<div class="intro" x-data="{ guideOpen: false }" @keydown.escape="if (guideOpen) { guideOpen = false; $refs.guideToggle.focus() }">
+  <h1>{{ heading }}<span>.</span></h1>
+  <p>
+    {{ icon('shield-check',15) }}
+    <span>{{ tr(
+      'joju creates PDF invoices. No account needed. Your invoice isn’t saved.',
+      'Mit joju erstellst du PDF-Rechnungen ohne Konto. Wir speichern sie nicht.',
+      'Avec joju, créez des factures PDF sans compte. Elles ne sont pas enregistrées.',
+      'Con joju crei fatture PDF senza account. Le fatture non vengono salvate.'
+    ) }}</span>
+    <button type="button" class="text-btn guide-toggle" x-ref="guideToggle" id="guide-toggle" aria-controls="joju-guide"
+            :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">
+      {{ tr('How it works','So geht’s','Mode d’emploi','Come funziona') }} {{ icon('chevron-down',14) }}
+    </button>
+  </p>
+  <div id="joju-guide" class="joju-guide" role="region" aria-labelledby="guide-toggle" x-cloak x-show="guideOpen">
+    <div>
+      {{ icon('file-pen-line',21) }}
+      <button type="button" class="text-btn" :disabled="!d" @click="guideOpen = false; selectTab('details'); $nextTick(() => $refs.fields.querySelector('.guest-people input').focus())">
+        {{ tr('Start with your details','Firmendaten eingeben','Saisir vos coordonnées','Inserisci i tuoi dati') }} {{ icon('arrow-down',15) }}
+      </button>
+      <span>{{ tr(
+        'Enter your customer, items and prices. Add your logo and download the PDF.',
+        'Trag Kunde, Positionen und Preise ein. Füge dein Logo hinzu und lade das PDF herunter.',
+        'Ajoutez le client, les articles et les prix. Insérez votre logo et téléchargez le PDF.',
+        'Aggiungi cliente, articoli e prezzi. Inserisci il tuo logo e scarica il PDF.'
+      ) }}</span>
+    </div>
+    <div>
+      {{ icon('folders',21) }}
+      {% if session.get('_user_id') %}
+      <a class="text-btn" href="/">{{ tr('Open workspace','Arbeitsbereich öffnen','Ouvrir mon espace','Apri area di lavoro') }} {{ icon('arrow-right',15) }}</a>
+      {% else %}
+      <a class="text-btn" href="/register?lang={{ lang }}">{{ tr('Create account','Konto erstellen') }} {{ icon('arrow-right',15) }}</a>
+      {% endif %}
+      <span>{{ tr(
+        'Save drafts automatically, reuse customers and items, track payments and share receipts with your bookkeeper.',
+        'Speichere Entwürfe automatisch, nutze Kunden und Artikel erneut, prüfe Zahlungen und teile Belege mit deiner Buchhaltung.',
+        'Enregistrez vos brouillons, clients et articles. Suivez les paiements et partagez vos justificatifs avec votre comptable.',
+        'Salva bozze, clienti e articoli. Controlla i pagamenti e condividi i giustificativi con il commercialista.'
+      ) }}</span>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,20 @@
+<section id="changelog">
+  <h2>{{ sections.changelog }}</h2>
+  <h3>{{ tr('Versioning policy','Versionsregeln','Politique de versionnement','Criteri di versionamento') }}</h3>
+  <p>{{ tr(
+    'Both APIs use a version in the path. New optional fields, events and operations can appear in v1. Ignore unknown response fields and handle unfamiliar states safely. Incompatible changes require a new major version. Check this log and both OpenAPI files before upgrading.',
+    'Beide APIs tragen die Version im Pfad. Neue optionale Felder, Ereignisse und Aktionen können in v1 hinzukommen. Ignoriere unbekannte Antwortfelder und prüfe neue Statuswerte vor der Verarbeitung. Inkompatible Änderungen erfordern eine neue Hauptversion. Prüfe vor dem Wechsel das Protokoll und beide OpenAPI-Dateien.',
+    'Les deux API indiquent la version dans le chemin. Des champs facultatifs, événements et opérations peuvent enrichir v1. Ignorez les champs de réponse inconnus et traitez les états inconnus avec prudence. Les ruptures nécessitent une nouvelle version majeure. Consultez ce journal et les deux fichiers OpenAPI avant migration.',
+    'Entrambe le API riportano la versione nel percorso. Campi facoltativi, eventi e operazioni possono aggiungersi alla v1. Ignora i campi di risposta sconosciuti e gestisci con cautela stati nuovi. Modifiche incompatibili richiedono una nuova versione principale. Prima di migrare consulta il registro e i due file OpenAPI.') }}</p>
+  <dl class="api-fields">
+    {{ row('v1.2.0 · 2026-12-21', 'OAuth 2.0, catalog pricing and sync, pagination, invoice delivery in one request, credit notes, refunds, webhook management and a sandbox inbox.',
+      'OAuth 2.0, Katalogpreise und -abgleich, Seitennavigation, Rechnungsversand in einer Anfrage, Gutschriften, Rückzahlungen, Webhook-Verwaltung und Sandbox-Postfach.',
+      'OAuth 2.0, tarifs et synchronisation du catalogue, pagination, envoi en une requête, avoirs, remboursements, gestion des webhooks et boîte de test.',
+      'OAuth 2.0, prezzi e sincronizzazione del catalogo, paginazione, invio in una richiesta, note di credito, rimborsi, gestione webhook e casella di prova.') }}
+    {{ row('v1 · 2026-12-17', 'Operation permissions, signed webhooks, temporary sandbox sessions and the interactive reference.',
+      'Einzelberechtigungen, signierte Webhooks, temporäre Sandbox-Sitzungen und interaktive Referenz.',
+      'Autorisations par opération, webhooks signés, sessions de test temporaires et référence interactive.',
+      'Permessi per operazione, webhook firmati, sessioni temporanee di prova e riferimento interattivo.') }}
+  </dl>
+  <a href="#reference">{{ sections.reference }}</a>
+</section>

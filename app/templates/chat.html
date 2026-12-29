@@ -1,0 +1,39 @@
+<template id="joju-chat">
+  <dialog class="ju-chat" aria-labelledby="chat-title">
+    <div class="ju-head">
+      <div>{{ icon('message-circle-question',21) }}<h2 id="chat-title">{{ ask_label }}</h2></div>
+      <button type="button" class="icon-btn" aria-label="{{ tr('Close','Schliessen','Fermer','Chiudi') }}">{{ icon('x') }}</button>
+    </div>
+    <div class="ju-scroll">
+      <div class="ju-start">
+        <h3>{{ profile.name }}</h3>
+        <p>{{ tr('Ask about your records or how to use Joju. I can look things up, but I can’t change them.',
+                 'Frag mich nach deinen Daten oder der Bedienung von Joju. Ich kann nachschauen, aber nichts ändern.',
+                 'Posez une question sur vos données ou sur Joju. Je peux consulter vos données sans les modifier.',
+                 'Chiedimi dei tuoi dati o di come usare Joju. Posso consultare i dati senza modificarli.') }}</p>
+        {% set prompts = [
+          ('invoices', 'Which invoices are overdue?', 'Welche Rechnungen sind überfällig?', 'Quelles factures sont en retard ?', 'Quali fatture sono scadute?'),
+          ('payments', 'Payments this month', 'Zahlungen diesen Monat', 'Paiements du mois', 'Pagamenti di questo mese'),
+          ('expenses', 'Expenses last month', 'Ausgaben letzten Monat', 'Dépenses du mois dernier', 'Spese del mese scorso'),
+          ('projects', 'My hours this week', 'Meine Stunden diese Woche', 'Mes heures cette semaine', 'Le mie ore di questa settimana'),
+          ('quotes', 'How do I create a quote?', 'Wie erstelle ich ein Angebot?', 'Comment créer un devis ?', 'Come creare un preventivo?'),
+          ('receipts', 'How do I upload a receipt?', 'Wie erfasse ich einen Beleg?', 'Comment ajouter un justificatif ?', 'Come caricare un giustificativo?'),
+          ('customers', 'Customers', 'Kunden', 'Clients', 'Clienti'),
+          ('products', 'Products', 'Produkte', 'Produits', 'Prodotti'),
+          ('statistics', 'How do I export reports?', 'Wie exportiere ich Berichte?', 'Comment exporter les rapports ?', 'Come esportare i rapporti?'),
+          ('payroll', 'How do I create a payslip?', 'Wie erstelle ich eine Lohnabrechnung?', 'Comment créer une fiche de paie ?', 'Come creare una busta paga?')
+        ] %}
+        {% for key, en, de, fr, it in prompts if can(key) and (key != 'payroll' or profile.country=='CH') %}
+          {% if loop.index <= 4 %}<button type="button">{{ tr(en, de, fr, it) }} {{ icon('arrow-up-right',15) }}</button>{% endif %}
+        {% endfor %}
+      </div>
+      <div class="ju-log" role="log" aria-live="polite" aria-label="{{ ask_label }}"></div>
+    </div>
+    <form autocomplete="off">
+      {% set prompt = tr('Ask a question…','Frage stellen…','Posez une question…','Fai una domanda…') %}
+      <input type="text" required maxlength="300" aria-label="{{ prompt }}" placeholder="{{ prompt }}" enterkeyhint="send" autofocus>
+      <button class="btn primary" type="submit" aria-label="{{ tr('Ask','Fragen','Demander','Chiedi') }}">{{ icon('arrow-up',19) }}</button>
+      <small>{{ tr('This chat clears when you close it.','Beim Schliessen wird der Chat gelöscht.','La discussion s’efface à la fermeture.','La chat si cancella alla chiusura.') }}</small>
+    </form>
+  </dialog>
+</template>

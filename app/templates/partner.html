@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% set title = tr('OAuth applications','OAuth-Anwendungen','Applications OAuth','Applicazioni OAuth') %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/integrations.css">{% endblock %}
+{% block content %}
+<div class="keys-workspace">
+  <div class="keys-row-header">
+    <a class="keys-back" href="/settings/api">← {{ tr('API keys','API-Schlüssel','Clés API','Chiavi API') }}</a>
+    <a class="keys-back" href="/api-docs#oauth">{{ tr('Integration guide','Anleitung','Guide d’intégration','Guida all’integrazione') }} ↗</a>
+  </div>
+  {% if secret %}
+  <section class="card keys-row" role="status">
+    <strong>{{ tr('Save the secret now. It appears only once.','Geheimnis jetzt sichern. Es wird nur einmal angezeigt.','Enregistrez le secret maintenant. Il ne sera plus affiché.','Salva subito il segreto. Non verrà più mostrato.') }}</strong>
+    <label class="field">client_secret<input id="new-secret" readonly value="{{ secret }}" autocomplete="off"></label>
+    <label class="field">client_id<input readonly value="{{ client_id }}"></label>
+  </section>
+  {% endif %}
+  <form class="card keys-row" method="post" action="?workspace={{ oid }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>{{ tr('Register a server application','Serveranwendung registrieren','Enregistrer une application serveur','Registra un’applicazione server') }}</h2>
+    <label class="field">{{ tr('App name','Name der App','Nom de l’application','Nome dell’app') }}
+      <input name="name" required maxlength="64" autocomplete="off"></label>
+    <label class="field">{{ tr('Exact HTTPS callback URL','Exakte HTTPS-Rücksprungadresse','URL de retour HTTPS exacte','URL di ritorno HTTPS esatto') }}
+      <input type="url" name="redirect_uri" required maxlength="500" placeholder="https://example.org/joju/callback"></label>
+    <button class="btn primary">{{ tr('Register app','App registrieren','Enregistrer','Registra') }}</button>
+  </form>
+  {% for app in clients %}
+  <article class="card keys-row">
+    <strong><bdi>{{ app.name }}</bdi></strong>
+    <div class="keys-line"><code>{{ app.identifier }}</code></div>
+    <input readonly value="{{ app.redirect_uri }}" aria-label="redirect_uri">
+    <details><summary>{{ tr('Disable app','App deaktivieren','Désactiver','Disattiva') }}</summary>
+      <form method="post" action="?workspace={{ oid }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn" name="revoke" value="{{ app.id }}">{{ tr('Revoke access for all companies','Zugriff für alle Firmen widerrufen','Révoquer pour toutes les entreprises','Revoca per tutte le aziende') }}</button>
+      </form>
+    </details>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

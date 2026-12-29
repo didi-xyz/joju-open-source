@@ -1,0 +1,70 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'products' %}
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="/static/item-taxes.css">
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  <script src="/static/item-taxes.js"></script>
+{% endblock %}
+{% block title %}{{ tr('Products & services', 'Produkte & Dienstleistungen') }}{% endblock %}
+{% block body %}
+  <section class="mg-card" x-ref="list">
+    {{ ui.catalogFolders() }}
+    <div class="mg-between mg-bar mg-filters">
+      {{ ui.search(tr('Search products and services', 'Artikel suchen')) }}
+      <div class="mg-actions">
+        {{ ui.sort([('', tr('Name A–Z', 'Name A–Z')), ('name:desc', tr('Name Z–A', 'Name Z–A')), ('price:desc', tr('Highest price', 'Höchster Preis')), ('price:asc', tr('Lowest price', 'Niedrigster Preis'))]) }}
+        {% if role != 'viewer' %}
+          <button class="mg-btn primary" x-show="filing === 'active'" @click="newRecord()">{{ icon('plus') }} {{ tr('New item', 'Neuer Artikel') }}</button>
+        {% endif %}
+      </div>
+    </div>
+    <div class="mg-table-wrap" x-show="filtered.length">
+      <table class="mg-table simple mg-catalog">
+        <thead><tr>
+          <th>{{ tr('Product or service', 'Produkt oder Dienstleistung') }}</th>
+          <th>{{ tr('Unit', 'Einheit') }}</th>
+          <th>{{ tr('Tax rate', 'Steuersatz') }}</th>
+          <th class="right">{{ tr('Unit price', 'Einzelpreis') }}</th>
+          <th><span class="sr-only">{{ tr('Actions', 'Aktionen') }}</span></th>
+        </tr></thead>
+        <tbody>
+          <template x-for="row in pageRows" :key="row.id">
+            <tr>
+              <td class="mg-main">
+                <div class="mg-line">
+                  <span class="mg-avatar square">{{ icon('package') }}</span>
+                  <div>
+                    {% if role != 'viewer' %}
+                      <button x-show="filing === 'active'" type="button" class="mg-link" @click="openDialog('edit', row)" x-text="row.name"></button>
+                      <strong x-show="filing === 'archived'" x-text="row.name"></strong>
+                    {% else %}
+                      <strong x-text="row.name"></strong>
+                    {% endif %}
+                    <p class="mg-caption mg-description" x-text="row.description"></p>
+                  </div>
+                </div>
+              </td>
+              <td data-label="{{ tr('Unit', 'Einheit') }}" x-text="row.unit || '–'"></td>
+              <td data-label="{{ tr('Tax rate', 'Steuersatz') }}">
+                <span x-text="row.taxes?.length === 1 ? itemTaxes.label(row.taxes[0]) : percent(row.tax)"></span>
+                <p class="mg-description mg-caption" x-show="row.taxes?.length > 1"
+                   x-text="(row.taxes || []).map(itemTaxes.label).join(' + ')"></p>
+              </td>
+              <td data-label="{{ tr('Unit price', 'Einzelpreis') }}" class="right mg-amount">
+                <strong x-text="unitPrice(row.price)"></strong>
+              </td>
+              <td class="mg-tools"><div class="mg-line">{{ ui.editButtons() }}</div></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    {{ ui.empty('package', tr('No items yet', 'Noch keine Artikel'), tr('Save your prices, units and tax rates to add items to invoices in one step.', 'Mit gespeicherten Preisen, Einheiten und Steuersätzen erstellst du Rechnungen schneller.'), condition="!filtered.length && filing === 'active'") }}
+    {{ ui.empty('archive', tr('No archived items','Keine archivierten Artikel','Aucun article archivé','Nessun articolo archiviato'), condition="!filtered.length && filing === 'archived'") }}
+    {{ ui.pagination() }}
+  </section>
+{% endblock %}
+{% block dialog %}{{ ui.editDialog(products=true) }}{% endblock %}

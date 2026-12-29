@@ -1,0 +1,131 @@
+.mg-share-actions { display: inline-flex; align-items: stretch; }
+.mg-share-actions > :not(.mg-share-options) { flex: auto; }
+.mg-share-split > :not(.mg-share-options) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.mg-share-actions .mg-btn.mg-share-options {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-left: 0;
+  padding-inline: 10px;
+}
+.mg-share-actions .mg-btn.mg-share-options.primary { border-left: 1px solid #ffffff55; }
+.mg-row-share > span { display: inline-flex; align-items: center; gap: inherit; }
+.mg-row-share span span { display: none; }
+@container (max-width: 395px) or (min-width: 1050px) {
+  .mg .mg-btn.icon.mg-row-share { width: auto; padding-inline: 10px; }
+  .mg-row-share span span { display: inline; }
+}
+:is(.mg-share-actions .mg-btn, .mg-row-share)[aria-busy=true] { cursor: progress; }
+:is(.mg-share-actions .mg-btn, .mg-row-share)[aria-busy=true] svg {
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mg-sharing 1s linear infinite;
+}
+:is(.mg-share-actions .mg-btn, .mg-row-share)[aria-busy=true] svg > * { display: none; }
+@keyframes mg-sharing { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.mg-share-actions .mg-btn, .mg-row-share)[aria-busy=true] svg { animation: none; }
+}
+.mg-share-files { overflow-wrap: anywhere; }
+.mg-mail-more { flex-wrap: wrap; gap: 4px 14px; }
+.mg-mail-more .mg-link, .mg-mail-edit summary, .mg-connect-mail { min-height: 36px; font-size: 13px; }
+.mg-mail-edit summary { cursor: pointer; list-style: none; }
+.mg-mail-edit summary::-webkit-details-marker { display: none; }
+.mg-mail-edit[open] .mg-stack { margin-top: 6px; }
+.mg-sender-line, .mg-recipient-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.mg-sender-line > :is(.mg-field,.mg-mail-addresses) { flex: 1 1 215px; min-width: 0; }
+.mg-sender-line .mg-link, .mg-recipient-note .mg-link { min-height: 30px; font-size: 13px; }
+.mg-sender-line .mg-field select { width: 100%; min-width: 0; }
+.mg-recipient-note { margin-top: -6px; }
+.mg-mail-attachment svg { flex-shrink: 0; }
+.mg-mail-attachment svg:last-child { margin-left: auto; }
+.mg-mail-attachment:hover span { text-decoration: underline; }
+.mg-connect-mail { border-top: 1px solid var(--line); padding-top: 14px; }
+.mg-send-email .mg-field textarea, .mg-mail-edit textarea { line-height: 1.45; resize: vertical; }
+.mg-share-form .mg-btn { padding-block: 9px; }
+.mg-share-form :is(.mg-btn,.mg-link) svg { flex-shrink: 0; }
+.mg-doc-tools { gap: 1px; flex-shrink: 0; }
+.mg-doc-title > .mg-actions { width: auto; gap: 6px 10px; }
+.mg-doc-title > .mg-actions > :is(h1, .mg-status) { flex: none; max-width: 100%; }
+.mg-send-short { display: none; }
+.mg-payment-actions .mg-btn { flex: 1; min-height: 44px; padding-inline: 8px; }
+.mg-document-summary { overflow-wrap: anywhere; }
+.mg-document-summary .mg-data { font-variant-numeric: tabular-nums; }
+.mg-link-tools { border-top: 1px solid var(--line); padding-top: 14px; }
+.mg-link-tools > .mg-link { min-height: 34px; }
+.mg-automation-tools { padding-inline: 18px; }
+.mg-automation-tools > div { padding-block: 6px; border-top: 1px solid var(--line); }
+.mg-followup { padding-top: 6px; }
+.mg-schedule-status { display: block; font-weight: 400; white-space: normal; }
+.mg-automation-tools > a, .mg-automation-tools .mg-link { display: flex; min-height: 42px; gap: 10px; }
+.mg-automation-tools > a { min-height: 50px; padding-block: 9px; text-align: left; white-space: normal; }
+.mg-automation-tools form { padding-bottom: 10px; }
+.mg-automation-tools summary, .mg-link-views summary { cursor: pointer; list-style: none; }
+.mg-automation-tools summary::-webkit-details-marker, .mg-link-views summary::-webkit-details-marker { display: none; }
+.mg-automation-tools .mg-link svg:last-child, .mg-link-views summary svg:last-child { margin-left: auto; }
+.mg-automation-tools details[open] summary svg:last-child, .mg-link-views[open] summary svg:last-child { transform: rotate(180deg); }
+.mg-link-views summary { display: flex; align-items: center; gap: 5px; min-height: 40px; font-size: 13px; font-weight: 550; color: var(--blue); }
+.mg-link-views ul { margin-top: 8px; max-height: 165px; overflow: auto; padding: 0; list-style: none; }
+.mg-link-views li { padding-block: 5px; font-size: 13px; border-top: 1px solid var(--line); }
+.mg-email-history { overflow-wrap: anywhere; }
+.mg-mail-accepted strong { color: var(--positive); }
+.mg-mail-failed strong, .mg-mail-bounced strong { color: var(--negative); }
+.mg-mail-unknown strong, .mg-mail-partial strong { color: var(--warning); }
+.mg-send-email .mg-mail-edit summary { max-width: 100%; }
+.mg-send-email .mg-mail-edit summary span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 50vw; }
+.mg-send-email { overflow-wrap: anywhere; }
+.mg-mail-addresses { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 5px 15px; font-size: 13px; }
+
+.mg-mail-attachment { padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: 13px; }
+.mg-mail-access { cursor: pointer; font-weight: 550; }
+.mg-send-email :is(.mg-mail-access, .mg-caption) { font-size: 13px; }
+.mg-send-email footer.mg-bar { position: sticky; }
+.mg-send-email footer .mg-notice[role=alert] { flex-basis: 100%; margin: 0; max-height: 22vh; overflow: auto; }
+@media (max-width: 849px) {
+  .mg-detail { gap: 14px; }
+  .mg-document-summary .mg-data { gap: 7px; }
+  .mg-document-summary .mg-balance { padding-top: 10px; }
+}
+@media (max-width: 760px) {
+  .mg-document-head { gap: 10px; }
+  .mg-doc-title { width: 100%; justify-content: space-between; gap: 5px; }
+  .mg-head .mg-document-actions { width: 100%; }
+  .mg-head .mg-document-actions > .mg-btn { flex: auto; }
+  .mg-head .mg-document-actions > .mg-share-actions { flex: auto; }
+  .mg-share-actions .mg-btn.mg-share-options { min-width: 40px; }
+  .mg-reminders .mg-actions { flex: auto; }
+  .mg-reminders .mg-actions > a { flex: none; }
+  .mg-reminders .mg-share-actions { flex: auto; }
+
+}
+@media (max-width: 430px) {
+  .mg-document-actions .mg-send span:not(.mg-send-short) { display: none; }
+  .mg-document-actions .mg-send .mg-send-short { display: inline; }
+}
+@media (max-width: 380px) {
+  .mg-document-actions .mg-btn, .mg-reminders .mg-actions .mg-btn { padding-inline: 8px; gap: 5px; }
+}
+@media (max-width: 350px) {
+  .mg-head .mg-document-actions { column-gap: 5px; }
+  .mg-document-actions .mg-btn, .mg-reminders .mg-actions .mg-btn { padding-inline: 5px; gap: 4px; }
+  .mg-doc-tools { gap: 0; }
+  .mg .mg-doc-tools .mg-btn { width: 36px; }
+  .mg-document-actions .mg-send svg { display: none; }
+}
+
+.mg-mail-entry { display: grid; min-width: 0; gap: 7px; overflow-wrap: anywhere; font-size: 13px; }
+.mg-mail-entry + .mg-mail-entry, .mg-mail-recent { padding-top: 12px; border-top: 1px solid var(--mg-line); }
+.mg-mail-stamp { display: flex; gap: 3px 12px; justify-content: space-between; flex-wrap: wrap; align-items: baseline; }
+.mg-mail-stamp time { font-variant-numeric: tabular-nums; }
+.mg-mail-subject { font-weight: 600; }
+.mg-mail-previous { padding: 12px; border-radius: 9px; background: var(--mg-soft); }
+.mg-mail-recent > a { margin-bottom: 7px; }
+.mg-mail-copies { display: contents; }
+.mg-address-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.mg-address-list button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px; min-height: 32px; border: 1px solid var(--mg-line); background: var(--mg-soft); color: inherit; border-radius: 12px; font-size: 13px; }
+.mg-address-list button span:first-child { overflow-wrap: anywhere; }
+.mg-address-list button span:last-child { font-size: 18px; line-height: 1; }
+.mg-address-list button:hover { color: var(--negative); }

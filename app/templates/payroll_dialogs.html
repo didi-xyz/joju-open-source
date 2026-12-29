@@ -1,0 +1,283 @@
+{% set pension = tr('Pension fund (BVG)','Pensionskasse (BVG)','Caisse de pension (LPP)','Cassa pensione (LPP)') %}
+{% set employer_pension = tr('Employer pension (BVG)','BVG Arbeitgeber','LPP employeur','LPP datore di lavoro') %}
+{% set withholding = tr('Withholding tax','Quellensteuer','Impôt à la source','Imposta alla fonte') %}
+{% set adjustments = tr('Adjust this month','Monat anpassen','Ajuster ce mois','Modifica questo mese') %}
+{% set save = tr('Save','Speichern','Enregistrer','Salva') %}
+{% macro dismiss(ref) -%}
+<button type="button" class="icon-btn" aria-label="{{ close }}" :disabled="busy" @click="$refs.{{ ref }}.close()">{{ icon('x',18) }}</button>
+{%- endmacro %}
+{% macro dialog_error() %}
+<p class="pr-error" role="alert" x-show="dialogError" x-text="dialogError"></p>
+{% endmacro %}
+{% from 'payroll_fields.html' import amount, pay_fields, rules_editor, extra_fields, payslip_note, expense_lines with context %}
+{% macro breakdown(field) %}
+<template x-for="(line,i) in calculation.{{ field }}" :key="i">
+  <div class="pr-money">
+    <span><span x-text="line.label"></span><small x-text="basis(line)"></small></span>
+    <strong x-text="{{ "'−' + " if field == 'deductions' else '' }}formatAmount(line.amount)"></strong>
+  </div>
+</template>
+{% endmacro %}
+<dialog class="pr-dialog" x-ref="employeeDialog" aria-labelledby="pr-employee-title" @cancel="if (busy) $event.preventDefault()">
+  <form @submit.prevent="saveEmployee" @invalid.capture="$event.target.closest('details')?.setAttribute('open','')" autocomplete="off">
+    <header>
+      <h2 id="pr-employee-title" x-text="person.id ? '{{ edit }}' : '{{ add }}'"></h2>
+      {{ dismiss('employeeDialog') }}
+    </header>
+    <div class="pr-grid">
+      <label class="field">{{ tr('Full name','Vor- und Nachname','Nom et prénom','Nome e cognome') }}
+        <input required type="text" name="name" x-model="person.name" maxlength="120" autofocus>
+      </label>
+      <label class="field">{{ email }}<input type="email" name="email" x-model="person.email" maxlength="254"></label>
+    </div>
+    {{ pay_fields('person') }}
+    <details x-ref="deductFields">
+      <summary>{{ tr('Pay & deductions','Lohn & Abzüge','Salaire et retenues','Salario e trattenute') }} <small class="pr-count" x-text="person.deductions.length"></small></summary>
+      {{ rules_editor('person') }}
+      <small>{{ tr('Use your pension statement and insurance policy for the exact amounts.',
+        'Übernimm die Beträge aus dem Vorsorgeausweis und der Versicherungspolice.',
+        'Reprenez les montants du certificat de prévoyance et de la police d’assurance.',
+        'Usa gli importi del certificato di previdenza e della polizza assicurativa.') }}</small>
+    </details>
+    <details>
+      <summary>{{ extras_label }}</summary>
+      <div class="pr-grid">
+        <small class="wide">{{ tr('These amounts appear on every payslip. You can change them for a single period.',
+          'Diese Beträge gelten für jede Abrechnung. Du kannst sie für einzelne Zeiträume ändern.',
+          'Ces montants figurent sur chaque fiche. Vous pouvez les modifier pour une seule période.',
+          'Questi importi compaiono in ogni busta paga. Puoi modificarli per un solo periodo.') }}</small>
+        {{ extra_fields('person') }}
+      </div>
+    </details>
+    <details x-ref="moreFields">
+      <summary>{{ tr('Address, language and dates','Adresse, Sprache und Daten','Adresse, langue et dates','Indirizzo, lingua e date') }}</summary>
+      <div class="pr-grid">
+      <label class="field">{{ tr('Payslip language','Sprache der Abrechnung','Langue de la fiche','Lingua della busta paga') }}
+        <select x-model="person.language">
+          {% for key, label in languages.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+        <label class="field">{{ tr('AHV number (optional)','AHV-Nummer (optional)','N° AVS (facultatif)','N. AVS (facoltativo)') }}
+          <input x-model="person.ahv_number" name="ahv_number" inputmode="numeric" placeholder="756.XXXX.XXXX.XX" maxlength="20" autocomplete="off">
+        </label>
+        <small class="wide">{{ tr('The AHV number appears on the employee’s PDF.','Die AHV-Nummer erscheint auf der Lohnabrechnung.',
+          'Le numéro AVS figure sur la fiche PDF de l’employé.','Il numero AVS appare sulla busta paga PDF.') }}</small>
+      {% for key, title in [('start_date',tr('Employment start','Eintritt','Date d’entrée','Data di entrata')),('end_date',tr('Employment end','Austritt','Date de sortie','Data di uscita'))] %}
+      <label class="field">{{ title }}
+        <span class="day-input">
+          <input type="date" aria-label="{{ title }}" name="{{ key }}" x-model="person.{{ key }}">
+          <span aria-hidden="true"><span x-text="formatDate(person.{{ key }})"></span>{{ icon('calendar',15) }}</span>
+        </span>
+      </label>
+      {% endfor %}
+      </div>
+      <div class="pr-grid pr-address">
+        <label class="field">{{ tr('Employee number','Personalnummer','Matricule','Matricola') }}<input type="text" x-model="person.number" maxlength="32"></label>
+        <label class="field">{{ tr('Job title','Funktion','Fonction','Funzione') }}<input type="text" x-model="person.job" maxlength="100"></label>
+        <label class="field wide">{{ tr('Address','Adresse','Adresse','Indirizzo') }}<textarea rows="2" x-model="person.address" maxlength="240"></textarea></label>
+        <small x-show="person.id">ID · <b x-text="person.id"></b></small>
+      </div>
+    </details>
+    <details x-ref="employerFields">
+      <summary>{{ tr('Employer contributions','Arbeitgeberbeiträge','Cotisations patronales','Contributi aziendali') }}</summary>
+      <div class="pr-grid">
+        {{ amount('employer_pension',employer_pension) }}
+        {{ amount('employer_rate',tr('Other charges','Weitere Beiträge','Autres charges','Altri contributi'),rate=true) }}
+      </div>
+      <small>{{ tr('This rate applies to salary and bonuses. Enter costs with a different basis as monthly amounts.',
+        'Dieser Satz gilt für Lohn und Bonus. Erfasse Kosten mit anderer Basis als Monatsbetrag.',
+        'Ce taux s’applique au salaire et aux primes. Saisissez les autres charges en montants mensuels.',
+        'L’aliquota si applica a salario e bonus. Inserisci i costi con basi diverse come importi mensili.') }}</small>
+    </details>
+    {{ dialog_error() }}
+    <footer>
+      <button type="button" class="pr-link" x-show="person.id" :disabled="busy" @click="archiveEmployee"
+              x-text="person.archived ? '{{ restore }}' : '{{ archive }}'"></button>
+      <button type="button" class="btn" :disabled="busy" @click="$refs.employeeDialog.close()">{{ cancel }}</button>
+      <button class="btn primary" :disabled="busy">{{ save }}</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="pr-dialog" x-ref="reviewDialog" aria-labelledby="pr-review-title" @cancel="if (busy) $event.preventDefault()">
+  <form @submit.prevent="issue">
+    <header>
+      <div><h2 id="pr-review-title">{{ tr('Review payroll','Lohnabrechnung prüfen','Vérifier les salaires','Verifica salari') }}</h2>
+        <small x-text="monthName(month) + ' · CHF'"></small>
+      </div>
+      {{ dismiss('reviewDialog') }}
+    </header>
+    <p class="pr-note">{{ icon('info',16) }}{{ tr(
+      'Check insurance rates and withholding tax with your payroll specialist. For a partial month, enter the actual salary under “Adjust this month”.',
+      'Prüfe Versicherungssätze und Quellensteuer mit deiner Lohnfachperson. Bei Teilmonaten gib den tatsächlichen Lohn unter «Monat anpassen» ein.',
+      'Vérifiez les taux d’assurance et l’impôt à la source avec votre spécialiste. Pour un mois incomplet, saisissez le salaire réel dans « Ajuster ce mois ».',
+      'Verifica le aliquote assicurative e l’imposta alla fonte con il tuo consulente. Per i mesi parziali inserisci il salario effettivo in «Modifica questo mese».') }}</p>
+    <template x-for="calculation in review.rows" :key="calculation.employee_id">
+      <article class="pr-preview">
+        <header>
+          <div class="pr-title"><h3 x-text="calculation.name"></h3><small x-text="calculation.number"></small></div>
+          <button type="button" class="pr-link" @click="openAdjustments(calculation)" :disabled="busy">{{ adjustments }}</button>
+          <button type="button" class="icon-btn" x-show="review.rows.length > 1" @click="exclude(calculation)" :disabled="busy"
+                  aria-label="{{ tr('Exclude from this run','Für diesen Lauf auslassen','Exclure de cette série','Escludi da questa elaborazione') }}">{{ icon('minus-circle',17) }}</button>
+        </header>
+        <template x-for="(warning,index) in calculation.warnings" :key="index"><p class="pr-warning" x-text="warning"></p></template>
+        <details :open="review.rows.length === 1">
+          <summary>{{ tr('Earnings and deductions','Lohn und Abzüge','Salaire et retenues','Salario e trattenute') }}</summary>
+          <div class="pr-breakdown">
+            {{ breakdown('earnings') }}
+            <div class="pr-money pr-subtotal"><b>{{ gross }}</b><strong x-text="formatAmount(calculation.gross)"></strong></div>
+            {{ breakdown('deductions') }}
+            <div class="pr-money pr-subtotal"><b>{{ net }}</b><strong x-text="formatAmount(calculation.net)"></strong></div>
+            {{ expense_lines('calculation') }}
+          </div>
+        </details>
+        <div class="pr-money pr-payout"><b>{{ payout }}</b><strong x-text="formatMoney(calculation.payout)"></strong></div>
+        <details>
+          <summary>{{ tr('Employer contributions','Arbeitgeberbeiträge','Cotisations patronales','Contributi aziendali') }}</summary>
+          <div class="pr-breakdown">{{ breakdown('employer') }}</div>
+        </details>
+        <div class="pr-money"><span>{{ cost }}</span><strong x-text="formatMoney(calculation.cost)"></strong></div>
+        <small class="pr-note-text" x-show="calculation.note" x-text="calculation.note"></small>
+      </article>
+    </template>
+    <div class="pr-money" x-show="review.rows.length > 1">
+      <b>{{ tr('Total payable','Auszahlung gesamt','Total à verser','Totale da versare') }}</b><strong x-text="total(review.rows,'payout')"></strong>
+    </div>
+    <label class="pr-check">
+      <input type="checkbox" x-model="approved">
+      {{ tr('I checked the figures. Issuing records the expense without sending money or email.',
+         'Ich habe die Beträge geprüft. Die Erstellung erfasst den Aufwand, ohne Geld zu überweisen oder E-Mails zu senden.',
+         'J’ai vérifié les montants. L’émission enregistre la charge sans effectuer de paiement ni envoyer d’e-mail.',
+         'Ho verificato gli importi. L’emissione registra il costo senza effettuare pagamenti o inviare email.') }}
+    </label>
+    {{ dialog_error() }}
+    <footer>
+      <button type="button" class="btn" :disabled="busy" @click="$refs.reviewDialog.close()">{{ cancel }}</button>
+      <button type="button" class="btn primary" :disabled="busy" x-show="!review.token" @click="run(() => recalculate(entries))">{{ retry }}</button>
+      <button class="btn primary" x-show="review.token" :disabled="busy || !approved || !review.token">
+        <span x-show="review.rows.length === 1">{{ tr('Issue payslip','Abrechnung erstellen','Établir la fiche','Emetti busta paga') }}</span>
+        <span x-show="review.rows.length > 1">{{ tr('Issue payslips','Abrechnungen erstellen','Établir les fiches','Emetti buste paga') }} (<span x-text="review.rows.length"></span>)</span>
+      </button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="pr-dialog" x-ref="adjustDialog" aria-labelledby="pr-adjust-title" @cancel="if (busy) $event.preventDefault()">
+  <form @submit.prevent="applyChanges" autocomplete="off">
+    <header>
+      <div><h2 id="pr-adjust-title">{{ adjustments }}</h2><small x-text="adjustName + ' · ' + monthName(month)"></small></div>
+      {{ dismiss('adjustDialog') }}
+    </header>
+    <small>{{ tr('Leave a field blank to use the saved value. Changes apply only to this payslip.',
+      'Leere Felder übernehmen den gespeicherten Wert. Änderungen gelten nur für diese Abrechnung.',
+      'Laissez un champ vide pour utiliser la valeur enregistrée. Les modifications concernent uniquement cette fiche.',
+      'Lascia un campo vuoto per usare il valore salvato. Le modifiche valgono solo per questa busta paga.') }}</small>
+    <div class="pr-grid">
+      <template x-if="adjust.pay_type !== 'hourly'">{{ amount('salary',salary,'adjust',hint="defaults.salary") }}</template>
+      <template x-if="adjust.pay_type === 'hourly'">{{ amount('hourly_rate',hourly,'adjust',hint="defaults.hourly_rate") }}</template>
+      <template x-if="adjust.pay_type === 'hourly'">
+        <label class="field">{{ worked }}<input type="text" inputmode="decimal" x-model="adjust.hours" :placeholder="defaults.hours"></label>
+      </template>
+      {{ amount('bonus',bonus,'adjust') }}
+      {{ extra_fields('adjust') }}
+      {{ amount('withholding',withholding,'adjust',hint="autoLabel") }}
+      {{ amount('deduction',tr('Other net deduction','Weiterer Nettoabzug','Autre retenue nette','Altra trattenuta netta'),'adjust') }}
+    </div>
+    <small>{{ tr('Reimbursements and family allowances count as costs. Avoid booking the same expenses twice. Account for fund repayments separately.',
+      'Spesen und Familienzulagen zählen zum Aufwand. Erfasse Spesen nur einmal und Rückvergütungen der Ausgleichskasse separat.',
+      'Les frais remboursés et allocations familiales sont inclus dans les charges. Évitez les doublons et comptabilisez séparément les remboursements de la caisse.',
+      'Rimborsi spese e assegni familiari sono inclusi nei costi. Evita doppie registrazioni e contabilizza separatamente i rimborsi della cassa.') }}</small>
+    <details>
+      <summary>{{ tr('Insurance bases and contributions','Versicherungsbasis und Beiträge','Bases et cotisations sociales','Basi e contributi assicurativi') }}</summary>
+      <div class="pr-grid">
+        {{ amount('pension',pension,'adjust',hint="autoLabel") }}
+        {{ amount('employer_pension',employer_pension,'adjust',hint="defaults.employer_pension") }}
+        {{ amount('ahv_base',tr('AHV base','AHV-Basis','Base AVS','Base AVS'),'adjust',hint='autoLabel') }}
+        {{ amount('insured_base',tr('ALV / NBU base','ALV-/NBU-Basis','Base AC / AANP','Base AD / AINP'),'adjust',hint='autoLabel') }}
+        {{ amount('employer_extra',tr('Extra employer cost','Zusätzlicher Arbeitgeberaufwand','Coût employeur supplémentaire','Costo aziendale aggiuntivo'),'adjust') }}
+      </div>
+    </details>
+    {{ payslip_note('adjust') }}
+    <p class="pr-error" role="alert" x-show="adjustError" x-text="adjustError"></p>
+    <footer>
+      <button type="button" class="btn" :disabled="busy" @click="$refs.adjustDialog.close()">{{ cancel }}</button>
+      <button class="btn primary" :disabled="busy">{{ tr('Recalculate','Neu berechnen','Recalculer','Ricalcola') }}</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="pr-dialog small" x-ref="shareDialog" aria-labelledby="pr-share-title" @cancel="if (busy) $event.preventDefault()" @close="forgetShare">
+  <form @submit.prevent="emailDraft" autocomplete="off">
+    <header>
+      <h2 id="pr-share-title">{{ tr('Share payslip','Abrechnung teilen','Partager la fiche','Condividi busta paga') }}</h2>
+      {{ dismiss('shareDialog') }}
+    </header>
+    <div><b x-text="selected.name"></b><small x-text="statementLabel(selected)"></small></div>
+    {% if payroll_email %}
+      {% from 'mail_status.html' import mail_status with context %}
+      <template x-if="payMail">
+        <div class="pr-stack" style="overflow-wrap:anywhere" x-data='{ labels: {{ mail_status|tojson }} }'>
+          <p><small x-text="payMail.sender"></small>→ <b x-text="payMail.recipient"></b></p>
+          <details x-show="payMail.history.length">
+            <summary>{{ tr('Email history','E-Mail-Verlauf','Historique des envois','Cronologia e-mail') }}</summary>
+            <template x-for="entry in payMail.history" :key="entry.id">
+              <p class="pr-caption"><span x-text="new Date(entry.at).toLocaleString(locale)"></span> · <span x-text="labels[entry.status]"></span></p>
+            </template>
+          </details>
+          <p role="status" x-show="payMailResult" x-text="labels[payMailResult]"></p>
+          <label class="pr-check" x-show="!payMailResult">
+            <input type="checkbox" x-model="payConsent" :disabled="busy">
+            {{ tr('I checked the recipient. Send this confidential PDF without password protection.',
+               'Ich habe den Empfänger geprüft. Das vertrauliche PDF ohne Passwortschutz senden.',
+               'J’ai vérifié le destinataire. Envoyer ce PDF confidentiel sans mot de passe.',
+               'Ho verificato il destinatario. Invia il PDF riservato senza password.') }}
+          </label>
+          <button type="button" class="btn primary" x-show="!payMailResult" :disabled="busy || !payConsent" @click="sendPayslip()">
+            {{ icon('send',16) }}
+            <span x-show="!payMail.last_id">{{ tr('Send payslip','Abrechnung senden','Envoyer la fiche','Invia busta paga') }}</span>
+            <span x-show="payMail.last_id">{{ tr('Send again','Erneut senden','Envoyer à nouveau','Invia di nuovo') }}</span>
+          </button>
+        </div>
+      </template>
+      <details :open="!payMail">
+        <summary>{{ tr('Use my email app','Eigenes E-Mail-Programm verwenden','Utiliser ma messagerie','Usa la mia app di posta') }}</summary>
+    {% endif %}
+    <label class="field">{{ tr('Recipient','Empfänger','Destinataire','Destinatario') }}
+      <input type="email" x-model="recipient" required maxlength="254">
+    </label>
+    <p class="pr-caption">{{ tr('Open the downloaded draft in your email app. Check the recipient before sending the attached PDF.',
+      'Öffne den heruntergeladenen Entwurf in deinem E-Mail-Programm. Prüfe den Empfänger, bevor du das angehängte PDF sendest.',
+      'Ouvrez le brouillon téléchargé dans votre messagerie. Vérifiez le destinataire avant d’envoyer le PDF joint.',
+      'Apri la bozza scaricata nell’app email. Verifica il destinatario prima di inviare il PDF allegato.') }}</p>
+    <footer>
+      <button type="button" class="btn" x-show="shareSupported" @click="shareFile" :disabled="busy">
+        {{ icon('share-2',16) }}{{ tr('Share PDF','PDF teilen','Partager le PDF','Condividi PDF') }}
+      </button>
+      <button class="btn primary" :disabled="busy">{{ icon('mail',16) }}{{ tr('Download email draft','E-Mail-Entwurf laden','Télécharger le brouillon','Scarica bozza email') }}</button>
+    </footer>
+    {% if payroll_email %}</details>{% endif %}
+    {{ dialog_error() }}
+  </form>
+</dialog>
+
+<dialog class="pr-dialog small" x-ref="voidDialog" aria-labelledby="pr-void-title" @cancel="if (busy) $event.preventDefault()">
+  <form @submit.prevent="voidPayslip" autocomplete="off">
+    <header>
+      <h2 id="pr-void-title">{{ void }}</h2>
+      {{ dismiss('voidDialog') }}
+    </header>
+    <div><b x-text="selected.name"></b><small x-text="monthName(selected.month)"></small></div>
+    <p class="pr-caption">{{ tr('This reverses the expense so you can issue a corrected payslip. The original stays in History until an administrator deletes it.',
+      'Der Aufwand wird storniert. Danach kannst du eine korrigierte Abrechnung erstellen. Das Original bleibt im Verlauf, bis ein Administrator es löscht.',
+      'La charge sera annulée pour permettre une nouvelle fiche. L’original restera dans l’historique jusqu’à sa suppression par un administrateur.',
+      'Il costo verrà stornato e potrai emettere una busta paga corretta. L’originale resta nello storico finché un amministratore non lo elimina.') }}</p>
+    <label class="field">{{ tr('Reason','Begründung','Motif','Motivo') }}
+      <textarea rows="2" x-model="reason" required maxlength="300" autofocus></textarea>
+    </label>
+    {{ dialog_error() }}
+    <footer>
+      <button type="button" class="btn" @click="$refs.voidDialog.close()" :disabled="busy">{{ cancel }}</button>
+      <button class="btn danger" :disabled="busy || !reason.trim()">{{ void }}</button>
+    </footer>
+  </form>
+</dialog>

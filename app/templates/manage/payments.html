@@ -1,0 +1,37 @@
+{% extends 'manage/layout.html' %}
+{% set manage_area = 'payments' %}
+{% set reconcile = role != 'viewer' and can('invoices') and not public_demo %}
+{% block title %}{{ tr('Payments', 'Zahlungen') }}{% endblock %}
+{% block head %}
+  {{ super() }}
+  {% if reconcile %}<link rel="stylesheet" href="/static/bank-import.css">{% endif %}
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  {% if reconcile %}<script src="/static/bank-import.js"></script>{% endif %}
+{% endblock %}
+{% block body %}
+  {% if reconcile %}{% include 'manage/bank_import.html' %}{% endif %}
+  <section class="mg-card" x-ref="list">
+    <div class="mg-between mg-bar">
+      <div>
+        <h2>{{ tr('Payment history', 'Zahlungsverlauf') }}</h2>
+        {% if can('invoices') %}<p class="mg-caption mg-space">{{ tr('Open an issued invoice to record a payment.', 'Erfasse Zahlungen direkt auf der ausgestellten Rechnung.') }}</p>{% endif %}
+      </div>
+      {% if can('invoices') %}<a class="mg-btn" href="/invoices?filing=all&amp;status=outstanding">{{ tr('Unpaid invoices', 'Offene Rechnungen','Factures impayées','Fatture da incassare') }} {{ icon('arrow-right') }}</a>{% endif %}
+    </div>
+    <div class="mg-between mg-bar mg-filters">
+      {{ ui.search(tr('Search payments', 'Zahlungen suchen')) }}
+      {{ ui.sort([
+        ('', tr('Newest first', 'Neueste zuerst')),
+        ('date:asc', tr('Oldest first', 'Älteste zuerst')),
+        ('customer:asc', tr('Customer A–Z', 'Kunde A–Z')),
+        ('amount:desc', tr('Highest amount', 'Höchster Betrag')),
+        ('amount:asc', tr('Lowest amount', 'Niedrigster Betrag'))
+      ]) }}
+    </div>
+    {{ ui.paymentTable() }}
+    {{ ui.empty('wallet', tr('No payments yet', 'Noch keine Zahlungen')) }}
+    {{ ui.pagination() }}
+  </section>
+{% endblock %}

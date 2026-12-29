@@ -1,0 +1,78 @@
+<details class="advanced">
+  <summary>{{ icon('notebook-pen',17) }}{{ tr('Notes, terms & signature','Notizen, Bedingungen & Unterschrift') }}{{ icon('chevron-down',16) }}</summary>
+  <div class="advanced-body">
+    <label class="field">{{ tr('Notes','Notizen') }}<textarea rows="3" maxlength="10000" x-model="d.notes"></textarea></label>
+    <label class="field">{{ tr('Terms and conditions','Bedingungen') }}<textarea rows="3" maxlength="10000" x-model="d.conditions"></textarea></label>
+    <label class="field">{{ tr('Typed signature','Unterschrift als Text') }}<input x-model="d.signature" maxlength="160"></label>
+  </div>
+</details>
+{% if not quote %}
+<details class="advanced" {% if qr_start %}open{% endif %}>
+  <summary>{{ icon('landmark',17) }}{{ tr('Payment details','Zahlungsdetails') }}{{ icon('chevron-down',16) }}</summary>
+  <div class="advanced-body">
+    {% if staff %}<p class="hint">{{ tr('Ask an administrator to change payment details.','Zahlungsdaten können von einem Administrator geändert werden.','Un administrateur peut modifier les coordonnées de paiement.','Un amministratore può modificare i dati di pagamento.') }}</p>{% endif %}
+    <label class="field">{{ tr('Payment instructions','Zahlungsanweisungen') }}<textarea rows="2" maxlength="5000" {% if staff %}readonly{% endif %} x-model="d.payment_instructions"></textarea></label>
+    <label class="field">{{ tr('Bank name','Bankname') }}<input {% if staff %}readonly{% endif %} x-model="d.business.bank"></label>
+    <div class="pair-fields">
+      <label class="field">IBAN<input {% if staff %}readonly{% endif %} x-model="d.business.iban"></label>
+      <label class="field">BIC<input {% if staff %}readonly{% endif %} x-model="d.business.bic"></label>
+    </div>
+    {% if guest or profile.country == 'CH' %}
+    <template x-if="d.business.country==='CH'">
+      <div>
+        <label class="check"><input type="checkbox" x-model="d.branding.swiss_qr">{{ tr('Include Swiss QR-bill','Schweizer QR-Rechnung beifügen') }}</label>
+        <p class="hint" x-show="d.branding.swiss_qr">{{ tr(
+          'A4 · A standard CH/LI IBAN uses an RF reference in CHF or EUR. A QR-IBAN uses a numeric QR reference in CHF only.',
+          'A4 · Bei einer normalen CH/LI-IBAN gilt die RF-Referenz für CHF oder EUR. Bei einer QR-IBAN gilt die numerische QR-Referenz nur für CHF.',
+          'A4 · Un IBAN CH/LI classique utilise une référence RF en CHF ou EUR. Un QR-IBAN utilise une référence QR numérique en CHF uniquement.',
+          'A4 · Un IBAN CH/LI ordinario usa un riferimento RF in CHF o EUR. Un QR-IBAN usa un riferimento QR numerico solo in CHF.'
+        ) }}</p>
+      </div>
+    </template>
+    {% endif %}
+  </div>
+</details>
+{% endif %}
+{% if not guest %}
+<details class="advanced">
+  <summary>{{ icon('paperclip',17) }}{{ tr('Attachments','Anhänge') }} <span x-show="d.attachments.length" x-text="d.attachments.length"></span>{{ icon('chevron-down',16) }}</summary>
+  <div class="advanced-body">
+    {% if not public_demo %}
+    <label class="add-files">
+      {{ icon('paperclip',17) }} {{ tr('Add images or PDFs','Bilder oder PDFs hinzufügen','Ajouter des images ou des PDF','Aggiungi immagini o PDF') }}
+      <input type="file" multiple aria-label="{{ tr('Upload attachment','Anhang hochladen','Ajouter une pièce jointe','Carica allegato') }}" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif,application/pdf" :disabled="busy || d.attachments.length>=10" @change="attachment($event.target)">
+    </label>
+    <p class="hint">PDF, PNG, JPEG, HEIC, WebP · {{ tr('10 files · 15 MB each · 40 MB total', '10 Dateien · je 15 MB · insgesamt 40 MB', '10 fichiers · 15 Mo chacun · 40 Mo au total', '10 file · 15 MB ciascuno · 40 MB in totale') }}</p>
+    <p class="hint" role="status" x-show="uploadingFile" x-text="uploadingFile"></p>
+    <p class="hint">{{ tr(
+      'Checked files become A4 pages in the PDF and shared links. Share includes unchecked files as separate attachments.',
+      'Ausgewählte Dateien erscheinen als A4-Seiten im PDF und im Freigabelink. Beim Teilen werden die übrigen Dateien separat angehängt.',
+      'Les fichiers cochés sont intégrés au format A4 dans le PDF et les liens partagés. Le bouton Partager joint les autres fichiers séparément.',
+      'I file selezionati appaiono in formato A4 nel PDF e nei link condivisi. Il pulsante Condividi allega gli altri file separatamente.'
+    ) }}</p>
+    {% else %}
+    <p class="hint">{{ tr('Create an account to upload files.','Erstelle ein Konto, um Dateien hochzuladen.','Créez un compte pour importer des fichiers.','Crea un account per caricare file.') }}</p>
+    {% endif %}
+    <template x-for="a in d.attachments" :key="a.id">
+      <div class="attached-file">
+        <div class="file-row">
+          <a :href="a.url" x-text="a.name"></a>
+          {% if not public_demo %}<button type="button" class="icon-btn remove" :disabled="busy" @click="attachment(null,a.id)" aria-label="{{ tr('Remove attachment','Anhang entfernen') }}">{{ icon('trash-2',16) }}</button>{% endif %}
+        </div>
+        <div class="file-row">
+          {% if not public_demo %}<label class="check">
+            <input type="checkbox" :disabled="busy" :checked="a.append_to_pdf" @change="attachment($event.target,a.id)">
+            {{ tr('Append to PDF','An PDF anhängen','Ajouter au PDF','Aggiungi al PDF') }}
+          </label>{% endif %}
+          <button type="button" x-show="a.append_to_pdf" class="text-btn" @click="showAttachment(a.id)">
+            {{ icon('eye',15) }} {{ tr('Preview','Vorschau','Aperçu','Anteprima') }} <span x-text="'(' + (a.page_count || 1) + ')'"></span>
+          </button>
+        </div>
+      </div>
+    </template>
+    <a class="text-btn" x-show="!busy && state==='saved' && d.attachments.some(a=>a.append_to_pdf)" :href="'/invoices/'+d.id+'/pdf?inline=1'" target="_blank" rel="noopener">
+      {{ icon('external-link',15) }} {{ tr('Preview full PDF','Vollständiges PDF ansehen','Aperçu du PDF complet','Anteprima del PDF completo') }}
+    </a>
+  </div>
+</details>
+{% endif %}

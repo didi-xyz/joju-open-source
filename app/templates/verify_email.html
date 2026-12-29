@@ -1,0 +1,37 @@
+{% extends "auth.html" %}
+{% block auth_title %}{{ tr('Verify your email','E-Mail bestätigen','Vérifier votre adresse','Verifica email') }}{% endblock %}
+{% block auth_body %}
+  {% if challenge %}
+    <h1>{{ tr('Check your email','Prüfe deine E-Mails','Consultez vos e-mails','Controlla la tua email') }}</h1>
+    {% if challenge.code_digest %}
+    <p>{{ tr('We sent an 8-digit code to', 'Wir haben einen 8-stelligen Code an', 'Un code à 8 chiffres a été envoyé à', 'Abbiamo inviato un codice di 8 cifre a') }}
+      <strong class="address">{{ challenge.email }}</strong>{{ ' gesendet' if lang == 'de' else '' }}.</p>
+    {% else %}
+    <p class="address">{{ challenge.email }}</p>
+    {% endif %}
+    {% if challenge.payload.action == 'link' %}
+    <p>{{ tr('This will connect your account to','Damit verknüpfst du dein Konto mit','Votre compte sera associé à','Il tuo account verrà collegato a') }} {{ challenge.payload.identity.provider|capitalize }}.</p>
+    {% endif %}
+    {% for message in get_flashed_messages() %}<p class="auth-error" role="alert">{{ message }}</p>{% endfor %}
+    {% if challenge.code_digest %}
+    <form class="verify-code" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">{{ tr('Verification code','Bestätigungscode','Code de vérification','Codice di verifica') }}
+        <input type="text" name="code" required autofocus autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="00000000">
+      </label>
+      <button class="btn primary">{{ tr('Verify and continue', 'Bestätigen und weiter', 'Vérifier et continuer', 'Verifica e continua') }} {{ icon('arrow-right',17) }}</button>
+    </form>
+    <p class="auth-note">{{ tr('Valid for 10 minutes. Check your spam folder if it hasn’t arrived.', 'Der Code ist 10 Minuten gültig. Prüfe auch deinen Spam-Ordner.', 'Le code est valable 10 minutes. Vérifiez aussi vos courriers indésirables.', 'Il codice è valido per 10 minuti. Controlla anche lo spam.') }}</p>
+    {% endif %}
+    <form class="resend-code" method="post" action="/verify-email/resend?lang={{ lang }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">{{ tr('Send a new code','Neuen Code senden','Envoyer un nouveau code','Invia un nuovo codice') }}</button>
+    </form>
+  {% else %}
+    <h1>{{ tr('Code expired','Code abgelaufen','Code expiré','Codice scaduto') }}</h1>
+    <p>{{ tr('Use the browser where you started, or request a new code by starting again.', 'Nutze den Browser, in dem du angefangen hast, oder starte den Vorgang erneut.', 'Utilisez le navigateur de départ ou recommencez pour recevoir un nouveau code.', 'Usa il browser iniziale o ricomincia per ricevere un nuovo codice.') }}</p>
+    {% for message in get_flashed_messages() %}<p class="auth-error" role="alert">{{ message }}</p>{% endfor %}
+  {% endif %}
+  <a class="free-link" href="/register?lang={{ lang }}">{{ tr('Start registration again','Registrierung neu starten','Recommencer l’inscription','Ricomincia la registrazione') }}</a>
+  <p class="alternate"><a href="/login?lang={{ lang }}">{{ tr('Back to sign in','Zurück zur Anmeldung','Retour à la connexion','Torna all’accesso') }}</a></p>
+{% endblock %}

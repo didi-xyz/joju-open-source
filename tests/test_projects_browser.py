@@ -1,0 +1,66 @@
+"""Run through the real mobile tracker and its draft handoff."""
+
+from zipfile import ZipFile
+
+from playwright.sync_api import expect
+
+
+def test_projects_mobile(page, live_url):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.set_default_timeout(6500)
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(live_url + "/")
+    page.locator(".demo-button").click()
+    page.wait_for_url("**/edit")
+    page.goto(live_url + "/projects")
+    page.get_by_role("button", name="New project", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Project name").fill("Brand workshop")
+    dialog.get_by_label("Customer").fill("Alpine Design")
+    dialog.get_by_label("Budget in hours").fill("12.5")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).not_to_be_visible()
+    page.get_by_role("button", name="Start timer").click()
+    expect(page.get_by_role("timer")).to_be_visible()
+    page.reload()
+    page.get_by_role("button", name="Stop timer").click()
+    row = page.locator(".pj-row:not(.pj-head)")
+    expect(row).to_have_count(1)
+    row.get_by_role("button", name="Edit time").click()
+    dialog.get_by_label("Duration").fill("1:30")
+    dialog.get_by_label("Description").fill("Initial review")
+    dialog.get_by_role("button", name="Save").click()
+    expect(row).to_contain_text("1 h 30 min")
+    page.get_by_role("button", name="Add time").click()
+    worker = dialog.get_by_role("combobox", name="Employee")
+    expect(worker).to_be_visible()
+    expect(worker.locator("option:checked")).to_contain_text("(Me)")
+    dialog.get_by_label("Duration").fill("0,25")
+    dialog.get_by_label("Billable").uncheck()
+    dialog.get_by_role("button", name="Save").click()
+    expect(row).to_have_count(2)
+    expect(page.locator(".pj-summary")).to_contain_text("1 h 45 min")
+    assert page.locator(".pj-history").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.locator(".pj-tabs button").last.click()
+    expect(page.locator(".pj-progress")).to_contain_text("12 h 30 min")
+    page.get_by_role("button", name="View time").click()
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Excel").click()
+    with ZipFile(download.value.path()) as archive:
+        assert b"Initial review" in archive.read("xl/sharedStrings.xml")
+    page.get_by_role("button", name="Create draft invoice").click()
+    dialog.get_by_label("Hourly rate").fill("100")
+    attach = dialog.get_by_label("Attach daily hours")
+    names = dialog.get_by_label("Show employee names")
+    expect(names).not_to_be_visible()
+    attach.check()
+    expect(names).not_to_be_checked()
+    names.check()
+    attach.uncheck()
+    attach.check()
+    expect(names).not_to_be_checked()
+    dialog.get_by_role("button", name="Create draft invoice").click()
+    page.wait_for_url("**/edit")
+    expect(page.locator(".attached-file")).to_contain_text("Timesheet.pdf")
+    assert not errors

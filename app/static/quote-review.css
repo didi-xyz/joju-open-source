@@ -1,0 +1,17 @@
+.review { width: min(100% - 28px, 540px); margin: clamp(14px, 5vh, 56px) auto; overflow-wrap: anywhere; }
+.review .wordmark { margin-bottom: 14px; }
+.review article, .review [data-sign], .review header { display: grid; grid-template-columns: minmax(0,1fr); }
+.review article { padding: clamp(20px, 5vw, 36px); gap: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.review header { gap: 6px; }
+.review .issuer { color: var(--blue); font-weight: 600; }
+.review .summary, .review .notice { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; background: var(--tint); padding: 15px; border-radius: 12px; }
+.review small { display: block; color: var(--muted); font-size: 12px; }
+.review strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.review [data-sign] { gap: 15px; border-top: 1px solid var(--line); padding-top: 20px; }
+.review .btn { width: 100%; min-height: 45px; font-size: 14px; }
+.review .consent { display: flex; gap: 10px; cursor: pointer; }
+.review .consent input { margin-top: 2px; }
+.review [role=alert] { color: var(--negative); }
+@media(max-width: 600px) {
+  .review input:is([name=name], [name=email]) { font-size: 16px; min-height: 44px; }
+}

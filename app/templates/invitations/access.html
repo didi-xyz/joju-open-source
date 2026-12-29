@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr('Team & access', 'Team & Zugriff', 'Équipe et accès', 'Team e accessi') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/invitations.css">{% endblock %}
+{% macro grant_fields(draft) %}
+  <label class="field">{{ tr('Access level','Zugriffsstufe','Niveau d’accès','Livello di accesso') }}
+    <select x-model="{{ draft }}.role" :disabled="busy">
+      {% for code, labels in roles.items() %}<option value="{{ code }}">{{ tr(*labels) }}</option>{% endfor %}
+    </select>
+  </label>
+  <p class="invites-description" x-show="{{ draft }}.role==='viewer'">{{ tr(
+    'Bookkeepers can view and export invoices, receipts, customer details and payments for all years. They cannot edit records or invite others.',
+    'Die Buchhaltung kann Rechnungen, Belege, Kundendaten und Zahlungen aller Jahre ansehen und exportieren. Sie kann nichts ändern und niemanden einladen.',
+    'Votre comptable pourra consulter et exporter les factures, justificatifs, coordonnées des clients et paiements de toutes les années, sans rien modifier ni inviter d’autres personnes.',
+    'Il contabile può consultare ed esportare fatture, giustificativi, dati dei clienti e pagamenti di tutti gli anni. Non può modificare nulla né invitare altre persone.'
+  ) }}</p>
+  <p class="invites-description" x-cloak x-show="{{ draft }}.role==='owner'">{{ tr(
+    'Administrators have full access, including salaries, employee records, settings, API keys and team permissions.',
+    'Administratoren haben vollen Zugriff auf Löhne, Personaldaten, Einstellungen, API-Schlüssel und Teamrechte.',
+    'Les administrateurs ont tous les droits, y compris les salaires, les dossiers du personnel, les paramètres, les clés API et les accès.',
+    'Gli amministratori hanno pieno accesso a salari, dati del personale, impostazioni, chiavi API e permessi del team.'
+  ) }}</p>
+  <fieldset class="invites-modules" x-show="{{ draft }}.role==='editor'" x-cloak :disabled="busy">
+    <legend>{{ tr('Choose at least one area','Mindestens einen Bereich wählen','Choisissez au moins une rubrique','Scegli almeno una sezione') }}</legend>
+    <div>
+      {% set find_customers = tr('Find and add customers','Kunden suchen und anlegen','Rechercher et ajouter des clients','Cerca e aggiungi clienti') %}
+      {% set hints = {
+        'receipts': tr('Own uploads only','Nur eigene Belege','Ses propres envois','Solo propri caricamenti'),
+        'expenses': tr('Record costs and upload receipts','Kosten erfassen und Belege hochladen','Saisir des frais et ajouter des justificatifs','Registra spese e carica ricevute'),
+        'payroll': tr('Confidential salaries, deductions and PDFs','Vertrauliche Löhne, Abzüge und PDFs','Salaires confidentiels, retenues et PDF','Salari riservati, trattenute e PDF'),
+        'invoices': find_customers, 'quotes': find_customers,
+        'customers': tr('Manage and export the directory','Kunden verwalten und exportieren','Gérer et exporter la liste','Gestisci ed esporta la rubrica'),
+        'projects': tr('Active projects and own time','Aktive Projekte und eigene Zeiten','Projets actifs et heures personnelles','Progetti attivi e ore personali'),
+        'statistics': tr('Includes invoice exports','Inklusive Rechnungsexporte','Export des factures inclus','Include esportazione fatture')
+      } %}
+      {% for key, labels in modules.items() if key != 'payroll' or profile.country == 'CH' %}
+        {% set field_id = draft ~ '-' ~ key %}
+        <label>
+          <input type="checkbox" value="{{ key }}" x-model="{{ draft }}.permissions"
+                 aria-labelledby="{{ field_id }}-label" {% if key in hints %}aria-describedby="{{ field_id }}-hint"{% endif %}>
+          <span>
+            <span id="{{ field_id }}-label">{{ tr(*labels) }}</span>
+            {% if key in hints %}<small id="{{ field_id }}-hint">{{ hints[key] }}</small>{% endif %}
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+    <p>{{ tr(
+      'Staff can view and edit records in selected areas. Statistics are read-only.',
+      'Mitarbeitende können Daten in den gewählten Bereichen ansehen und bearbeiten. Statistiken sind schreibgeschützt.',
+      'Le personnel peut consulter et modifier les données des rubriques choisies. Les statistiques sont en lecture seule.',
+      'Il personale può consultare e modificare i dati delle sezioni scelte. Le statistiche sono in sola lettura.'
+    ) }}</p>
+  </fieldset>
+{% endmacro %}
+{% block content %}
+  <section class="invites" x-data="invitationManager()">
+    <a class="invites-back" href="/settings">{{ icon('arrow-left',16) }} {{ tr('Settings', 'Einstellungen') }}</a>
+    <div class="invites-card">
+      <div class="invites-inner">
+        <h2>{{ tr('Invite someone', 'Person einladen', 'Inviter une personne', 'Invita una persona') }}</h2>
+        <form class="invites-form" @submit.prevent="send()">
+          <label class="field">
+            {{ tr('Email address', 'E-Mail-Adresse') }}
+            <input type="email" x-model="email" autocomplete="off" :disabled="busy" maxlength="254" placeholder="name@company.ch" required>
+          </label>
+          {{ grant_fields('invite') }}
+          <div class="invites-actions">
+            <p class="invites-note">{{ tr('Links expire in seven days. A new invitation replaces the previous link.', 'Links gelten sieben Tage. Eine neue Einladung ersetzt den bisherigen Link.', 'Les liens expirent après sept jours. Une nouvelle invitation remplace le lien précédent.', 'I link scadono dopo sette giorni. Un nuovo invito sostituisce il link precedente.') }}</p>
+            <button class="btn primary" :disabled="busy || !valid(invite)">
+              {{ icon('send',16) }}
+              <span x-show="!busy">{{ tr('Send invitation', 'Einladung senden', 'Envoyer l’invitation', 'Invia invito') }}</span>
+              <span x-show="busy" x-cloak>{{ tr('Please wait…', 'Bitte warten…') }}</span>
+            </button>
+          </div>
+        </form>
+        <p class="invites-error" x-show="error" x-text="error" x-cloak role="alert"></p>
+        <div role="status" class="invites-info" x-ref="delivery" x-show="delivery" x-cloak>
+          <strong x-show="delivery === 'sent'">{{ tr('Invitation sent', 'Einladung gesendet', 'Invitation envoyée', 'Invito inviato') }}</strong>
+          <strong x-show="delivery === 'disabled'">{{ tr('Email is not configured. No email was sent.', 'Der E-Mail-Versand ist nicht eingerichtet. Es wurde keine E-Mail gesendet.', 'L’envoi d’e-mails n’est pas configuré. Aucun e-mail n’a été envoyé.', 'L’invio e-mail non è configurato. Nessuna e-mail inviata.') }}</strong>
+          <strong x-show="delivery === 'local'">{{ tr('No email sent. Configure a public HTTPS address to email invitations.', 'Keine E-Mail gesendet. Für Einladungen per E-Mail eine öffentliche HTTPS-Adresse einrichten.', 'Aucun e-mail envoyé. Configurez une adresse HTTPS publique pour envoyer des invitations.', 'Nessuna e-mail inviata. Configura un indirizzo HTTPS pubblico per spedire gli inviti.') }}</strong>
+          <strong x-show="delivery === 'failed'">{{ tr('Email delivery could not be confirmed.', 'Der E-Mail-Versand konnte nicht bestätigt werden.', 'L’envoi de l’e-mail n’a pas pu être confirmé.', 'Impossibile confermare l’invio dell’e-mail.') }}</strong>
+          <div x-show="link">
+            <p>{{ tr('For a new account, whoever opens this link first can claim access.', 'Bei einem neuen Konto kann die erste Person mit dem Link den Zugriff einrichten.', 'Pour un nouveau compte, la première personne qui utilise ce lien peut obtenir l’accès.', 'Per un nuovo account, la prima persona che usa il link può ottenere l’accesso.') }}</p>
+            <p>{{ tr('Copy this one-time link now and share it privately with', 'Kopiere diesen einmaligen Link jetzt und sende ihn vertraulich an', 'Copiez ce lien à usage unique et partagez-le en privé avec', 'Copia ora questo link monouso e condividilo in privato con') }} <strong x-text="recipient"></strong>.</p>
+            <div class="invites-copy">
+              <input type="text" x-ref="link" readonly :value="link" @focus="$el.select()" aria-label="{{ tr('Invitation link', 'Einladungslink', 'Lien d’invitation', 'Link di invito') }}">
+              <button class="btn" @click="copy()">{{ icon('copy',16) }}
+                <span x-show="!copied">{{ tr('Copy link', 'Link kopieren') }}</span>
+                <span x-show="copied">{{ tr('Link copied', 'Link kopiert') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="invites-card">
+      <header class="invites-row"><h2>{{ tr('People with access', 'Personen mit Zugriff', 'Personnes autorisées', 'Persone autorizzate') }}</h2></header>
+      {% for owner in owners %}
+        <div class="invites-row">
+          <div class="invites-person"><strong>{{ owner.name }}</strong><span>{{ owner.email }}</span></div>
+          <span class="invites-status">{{ icon('lock-keyhole',13) }} {{ tr('Owner', 'Inhaber', 'Titulaire', 'Titolare') }}</span>
+        </div>
+      {% endfor %}
+      <template x-for="member in members" :key="member.id">
+        <div class="invites-row">
+          <div class="invites-person">
+            <strong x-text="member.email"></strong>
+            <span>
+              {% for code, labels in roles.items() %}<b x-show="member.role==='{{ code }}'">{{ tr(*labels) }}</b>{% endfor %}
+              <span x-show="member.areas" x-text="' · '+member.areas"></span>
+            </span>
+            <span x-show="member.state === 'active'">{{ tr('Active since', 'Aktiv seit', 'Actif depuis le', 'Attivo dal') }} <span x-text="member.date"></span></span>
+            <span x-show="member.state === 'pending'">{{ tr('Invited · expires', 'Eingeladen · gültig bis', 'Invitation valable jusqu’au', 'Invito valido fino al') }} <span x-text="member.date"></span></span>
+            <span x-show="member.state === 'expired'">{{ tr('Invitation expired', 'Einladung abgelaufen', 'Invitation expirée', 'Invito scaduto') }}</span>
+          </div>
+          <span class="invites-status" x-show="member.self">{{ tr('You','Du','Vous','Tu') }}</span>
+          <div class="invites-actions" x-show="!member.self">
+            <button class="btn small" :disabled="busy" @click="edit(member)">{{ tr('Edit access','Zugriff ändern','Modifier l’accès','Modifica accesso') }}</button>
+            <button class="btn small" :disabled="busy" @click="revoke(member)">
+              <span x-show="member.state === 'active'">{{ tr('Revoke access', 'Zugriff entziehen', 'Révoquer l’accès', 'Revoca accesso') }}</span>
+              <span x-show="member.state !== 'active'">{{ tr('Remove', 'Entfernen') }}</span>
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+    <dialog class="invites-dialog" x-ref="dialog" aria-labelledby="edit-access-title" @cancel="if (busy) $event.preventDefault()">
+      <form class="invites-inner" @submit.prevent="update()">
+        <h2 id="edit-access-title">{{ tr('Edit access','Zugriff ändern','Modifier l’accès','Modifica accesso') }}</h2>
+        <p x-text="draft.email"></p>
+        {{ grant_fields('draft') }}
+        <p x-show="draft.state!=='active'">{{ tr('A new invitation will replace the previous link.', 'Eine neue Einladung ersetzt den bisherigen Link.', 'Une nouvelle invitation remplacera le lien précédent.', 'Un nuovo invito sostituirà il link precedente.') }}</p>
+        <p class="invites-error" x-show="draft.state==='active' && draft.previous==='owner' && draft.role!=='owner'" x-text="adminWarning"></p>
+        <p class="invites-error" role="alert" x-show="editError" x-text="editError"></p>
+        <div class="invites-actions">
+          <button class="btn" type="button" :disabled="busy" @click="$refs.dialog.close()">{{ tr('Cancel','Abbrechen') }}</button>
+          <button class="btn primary" :disabled="busy || !valid(draft)">
+            <span x-show="draft.state==='active'">{{ tr('Save access','Zugriff speichern','Enregistrer les accès','Salva accesso') }}</span>
+            <span x-show="draft.state!=='active'">{{ tr('Send new invitation','Neu einladen','Renvoyer l’invitation','Invia nuovo invito') }}</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script type="application/json" id="members">{{ members|tojson }}</script>
+  <script src="/static/invitations.js"></script>
+{% endblock %}

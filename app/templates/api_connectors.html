@@ -1,0 +1,48 @@
+<section id="connectors">
+  <h2>{{ sections.connectors }}</h2>
+  {% from 'integration_labels.html' import areas with context %}
+  <h3>{{ tr('Weekly review with n8n','Wochenrückblick mit n8n','Bilan hebdomadaire avec n8n','Riepilogo settimanale con n8n') }}</h3>
+  <p>{{ tr(
+    'Import this inactive workflow. Connect both HTTP requests to the same private header credential using an assistant key with invoice and payment reading. Run manually before enabling the Monday schedule. Check overdue balances, payments and reversals.',
+    'Importiere diesen inaktiven Workflow. Nutze für beide HTTP-Anfragen dieselbe geschützte Header-Anmeldung mit einem Assistentenschlüssel zum Lesen von Rechnungen und Zahlungen. Prüfe überfällige Beträge, Zahlungen und Stornos in einem manuellen Lauf, bevor du den Montagsplan aktivierst.',
+    'Importez ce workflow inactif. Configurez les deux requêtes HTTP avec le même en-tête privé et une clé d’assistant autorisée à lire les factures et paiements. Lancez un essai manuel et vérifiez les retards, paiements et annulations avant d’activer le planning du lundi.',
+    'Importa questo flusso inattivo. Configura entrambe le richieste HTTP con la stessa credenziale privata e una chiave assistente con lettura di fatture e pagamenti. Verifica manualmente fatture scadute, pagamenti e storni prima di attivare la pianificazione del lunedì.'
+  ) }}</p>
+  <code class="api-header">Authorization: Bearer &lt;ASSISTANT_KEY&gt;</code>
+  <div class="api-resources">
+    <a class="schema-link" href="/static/api/joju_weekly.json" download>{{ icon('download',16) }} joju_weekly.json</a>
+    <a class="schema-link" href="/automation-recipes?lang={{ lang }}">n8n, Make &amp; Zapier →</a>
+  </div>
+  <h3>{{ tr('New orders with Make or Zapier','Neue Bestellungen mit Make oder Zapier','Nouvelles commandes avec Make ou Zapier','Nuovi ordini con Make o Zapier') }}</h3>
+  <p>{{ tr(
+    'Trigger on a paid order. In an HTTP step, use an invoice key and map the order ID to Idempotency-Key. Map the buyer and lines to the JSON below. Store the returned invoice id with the order and reuse the same key and body if the request times out.',
+    'Starte bei bezahlter Bestellung. Nutze im HTTP-Schritt einen Rechnungsschlüssel und verwende die Bestellnummer als Idempotency-Key. Übernimm Käufer und Positionen ins JSON. Speichere die zurückgegebene Rechnungs-ID zur Bestellung. Wiederhole bei einem Timeout mit demselben Schlüssel und Inhalt.',
+    'Déclenchez le scénario au paiement de la commande. Dans une étape HTTP, utilisez une clé de facturation et passez le numéro de commande dans Idempotency-Key. Associez acheteur et lignes au JSON ci-dessous. Conservez l’ID de facture avec la commande. En cas de délai dépassé, réutilisez la même clé et le même contenu.',
+    'Avvia il flusso al pagamento di un ordine. In un passaggio HTTP usa una chiave di fatturazione e associa l’ID dell’ordine a Idempotency-Key. Inserisci cliente e righe nel JSON. Salva l’ID della fattura con l’ordine. In caso di timeout riutilizza la stessa chiave e lo stesso contenuto.'
+  ) }}</p>
+  <pre class="api-output" tabindex="0"><code>POST {{ public_origin }}/api/v1/invoices
+Authorization: Bearer &lt;INVOICE_KEY&gt;
+Content-Type: application/json
+Idempotency-Key: shop-order-1042
+
+{"issue":false, "currency":"CHF", "customer":{"name":"Alpine AG"},
+ "items":[{"name":"Design","quantity":"2","price":"120.00","tax":"8.1"}]}</code></pre>
+  <p>{{ tr(
+    'This creates a live draft. Issuing, recording the payment and sending the invoice are separate actions.',
+    'So entsteht ein echter Entwurf. Ausstellung, Zahlungsbuchung und Versand sind getrennte Schritte.',
+    'Cette requête crée un vrai brouillon. L’émission, l’enregistrement du paiement et l’envoi sont des étapes distinctes.',
+    'Questa richiesta crea una bozza reale. Emissione, registrazione del pagamento e invio sono operazioni separate.'
+  ) }}</p>
+  <details>
+    <summary>{{ tr('Import orders, receipts and payments','Bestellungen, Belege und Zahlungen importieren','Importer les commandes, justificatifs et paiements','Importa ordini, giustificativi e pagamenti') }}</summary>
+    <p>{{ tr('Run these scripts on your own device or server. Each needs a separate provider connection. Read the setup guide before transferring data.',
+      'Führe die Skripte auf deinem Gerät oder Server aus. Du benötigst jeweils einen Zugang beim Anbieter. Lies vor der Datenübertragung die Anleitung.',
+      'Exécutez ces scripts sur votre appareil ou serveur. Chacun nécessite un accès au fournisseur. Lisez le guide avant tout transfert.',
+      'Esegui gli script sul tuo dispositivo o server. Ognuno richiede un accesso al fornitore. Leggi la guida prima di trasferire dati.') }}</p>
+    {% for provider, code, guide in [('WooCommerce · Shopify','store_orders','orders'),('Gmail · Outlook · Google Drive · OneDrive','joju_files','files'),('CAMT · Stripe · TWINT via Stripe','joju_reconcile','payments'), ('IMAP','receipt_inbox','receipts')] %}
+    <p><strong>{{ provider }}</strong><br><a href="/static/api/{{ code }}.py" download>{{ code }}.py ↓</a>
+      · <a href="/api-docs/connectors/{{ guide }}.md">{{ tr('Setup','Anleitung','Installation','Configurazione') }} (EN)</a></p>
+    {% endfor %}
+    <p><code>POST /api/v1/receipts</code> · {{ areas.receipt_upload }} · <code>multipart/form-data</code> · <code>file</code> · 12 MB</p>
+  </details>
+</section>

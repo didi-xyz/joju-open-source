@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+{% set writable = role != 'viewer' %}
+{% set project_label = tr('Project','Projekt','Projet','Progetto') %}
+{% set new_project = tr('New project','Neues Projekt','Nouveau projet','Nuovo progetto') %}
+{% set project_name = tr('Project name','Projektname','Nom du projet','Nome progetto') %}
+{% set customer = tr('Customer','Kunde','Client','Cliente') %}
+{% set employee = tr('Employee','Mitarbeiter','Collaborateur','Collaboratore') %}
+{% set budget = tr('Budget in hours','Stundenbudget','Budget en heures','Budget in ore') %}
+{% set manual = tr('Add time','Zeit erfassen','Ajouter du temps','Aggiungi ore') %}
+{% set date = tr('Date','Datum','Date','Data') %}
+{% set description = tr('Description','Beschreibung','Description','Descrizione') %}
+{% set duration = tr('Duration','Dauer','Durée','Durata') %}
+{% set billable = tr('Billable','Verrechenbar','Facturable','Fatturabile') %}
+{% set total = tr('Total time','Gesamtzeit','Temps total','Tempo totale') %}
+{% set available = tr('Ready to invoice','Offen zur Verrechnung','À facturer','Da fatturare') %}
+{% set draft = tr('Create draft invoice','Rechnungsentwurf erstellen','Préparer une facture','Crea bozza di fattura') %}
+{% set edit = tr('Edit','Bearbeiten','Modifier','Modifica') %}
+{% set edit_entry = tr('Edit time','Zeit bearbeiten','Modifier la saisie','Modifica ore') %}
+{% set clear = tr('Clear filters','Filter löschen','Effacer les filtres','Azzera filtri') %}
+{% set close = tr('Close','Schliessen','Fermer','Chiudi') %}
+{% set save = tr('Save','Speichern','Enregistrer','Salva') %}
+
+{% macro day(model, label, required=false) %}
+<label class="field">{{ label }}
+  <span class="day-input">
+    <input type="date" x-model="{{ model }}" aria-label="{{ label }}" {% if required %}required :max="today"{% else %}@change="refresh()"{% endif %}>
+    <span aria-hidden="true"><b x-text="formatDate({{ model }})"></b>{{ icon('calendar',15) }}</span>
+  </span>
+</label>
+{% endmacro %}
+{% macro dismiss(ref) %}
+<button class="icon-btn" type="button" aria-label="{{ close }}" @click="$refs.{{ ref }}.close()">{{ icon('x') }}</button>
+{% endmacro %}
+{% macro actions(ref, label) %}
+<p class="pj-error" role="alert" x-show="dialogError" x-text="dialogError"></p>
+<footer>
+  {% if ref == 'entryDialog' %}
+  <button type="button" class="btn pj-delete" x-show="entry.id" :disabled="saving" @click="deleteEntry">{{ icon('trash-2',15) }}{{ tr('Delete','Löschen','Supprimer','Elimina') }}</button>
+  {% endif %}
+  <button class="btn" type="button" @click="$refs.{{ ref }}.close()">{{ tr('Cancel','Abbrechen','Annuler','Annulla') }}</button>
+  <button class="btn primary" :disabled="saving{% if ref=='billing' %} || !fingerprint || choosingCustomer{% endif %}">{{ label }}</button>
+</footer>
+{% endmacro %}
+
+{% block title %}{{ tr('Projects & time','Projekte & Zeit','Projets et temps','Progetti e ore') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/projects.css">{% endblock %}
+{% block workspace %}x-data="projectTracker()" data-projects{% endblock %}
+{% block actions %}
+{% if manager %}
+<button class="btn primary" @click="openProject()" :disabled="!loaded" aria-label="{{ new_project }}">{{ icon('plus',17) }}<span>{{ new_project }}</span></button>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="pj" x-cloak {% if team %}data-team{% endif %} {% if writable %}data-writable{% endif %}>
+  <div class="pj-error" role="alert" x-show="error">
+    <span x-text="error"></span>
+    <button class="btn small" @click="chooseProject()">{{ tr('Reset','Zurücksetzen','Réinitialiser','Ripristina') }}</button>
+  </div>
+  <section class="pj-card pj-blank" x-show="loaded && !projects.length && !timer && !count && !filtered">
+    <div class="pj-illustration">{{ icon('timer',35) }}</div>
+    {% if manager %}
+    <h2>{{ tr('Start with a project','Mit einem Projekt starten','Commencez par un projet','Inizia con un progetto') }}</h2>
+    <p>{{ tr('Set an hour budget, track time with your team and turn billable hours into an invoice.',
+      'Lege ein Stundenbudget fest, erfasse Zeit im Team und verrechne die geleisteten Stunden.',
+      'Fixez un budget en heures, suivez le temps de votre équipe et facturez les heures travaillées.',
+      'Imposta un budget in ore, registra il tempo del team e fattura le ore lavorate.') }}</p>
+    <button class="btn" @click="openProject()">{{ icon('folder-plus',17) }}{{ tr('Create first project','Erstes Projekt erstellen','Créer un premier projet','Crea il primo progetto') }}</button>
+    {% else %}
+    <h2>{{ tr('No active projects','Keine aktiven Projekte','Aucun projet actif','Nessun progetto attivo') }}</h2>
+    {% if writable %}<p>{{ tr('Ask your manager to open a project.','Bitte die Projektleitung, ein Projekt zu eröffnen.',
+      'Demandez à votre responsable d’ouvrir un projet.','Chiedi al responsabile di aprire un progetto.') }}</p>{% endif %}
+    {% endif %}
+  </section>
+  <div x-show="loaded && (projects.length || count || timer || filtered)">
+    {% if team %}
+    <nav class="pj-tabs">
+      <button :aria-pressed="tab==='time'" @click="tab='time'">{{ icon('clock-3',16) }}{{ tr('Timesheet','Zeiterfassung','Feuille de temps','Registro ore') }}</button>
+      <button :aria-pressed="tab==='projects'" @click="tab='projects'">{{ icon('folder',16) }}{{ tr('Projects','Projekte','Projets','Progetti') }} <span x-text="projects.length"></span></button>
+    </nav>
+    {% endif %}
+    <div x-show="tab==='time'">
+      {% if writable %}
+      <section class="pj-card pj-recorder" :class="{'is-running':timer}" x-show="active.length || timer">
+        <div class="pj-start" x-show="!timer">
+          <select x-model="activity.project_id" x-ref="activity" aria-label="{{ project_label }}">
+            <template x-for="p in active" :key="p.id"><option :value="String(p.id)" x-text="p.name"></option></template>
+          </select>
+          <input type="text" x-model="activity.description" maxlength="1000" aria-label="{{ description }}"
+            placeholder="{{ tr('What are you working on?','Woran arbeitest du?','Sur quoi travaillez-vous ?','A cosa stai lavorando?') }}">
+          <label class="pj-check"><input type="checkbox" x-model="activity.billable">{{ billable }}</label>
+        </div>
+        <div class="pj-live" x-show="timer">
+          <i></i><strong x-text="clock(elapsed)" role="timer"></strong>
+          <div><b x-text="timer?.project"></b><span x-text="timer?.description"></span></div>
+        </div>
+        <div class="pj-controls">
+          <button class="btn primary pj-toggle" @click="toggleTimer" :disabled="saving || loading || (!timer && !activity.project_id)">
+            <span x-show="!timer">{{ icon('play',15) }}{{ tr('Start timer','Timer starten','Démarrer','Avvia timer') }}</span>
+            <span x-show="timer">{{ icon('square',14) }}{{ tr('Stop timer','Timer stoppen','Arrêter','Ferma timer') }}</span>
+          </button>
+          <button class="btn" @click="openEntry()" :disabled="saving || !active.length">{{ icon('plus',16) }}{{ manual }}</button>
+        </div>
+      </section>
+      {% endif %}
+      <section class="pj-card pj-history">
+        <div class="pj-filters">
+          <label class="field">{{ project_label }}
+            <select x-model="filter.project_id" @change="filterProject($event.target.value)">
+              <option value="">{{ tr('All projects','Alle Projekte','Tous les projets','Tutti i progetti') }}</option>
+              <template x-for="p in projects" :key="p.id"><option :value="String(p.id)" x-text="p.name"></option></template>
+            </select>
+          </label>
+          {% if team %}
+          <label class="field">{{ employee }}
+            <select x-model="filter.user_id" @change="refresh()">
+              <option value="">{{ tr('Everyone','Alle','Tout le monde','Tutti') }}</option>
+              <template x-for="person in employees" :key="person.id"><option :value="String(person.id)" x-text="person.name"></option></template>
+            </select>
+          </label>
+          {% endif %}
+          {{ day('filter.start',tr('From','Von','Du','Dal')) }}
+          {{ day('filter.end',tr('To','Bis','Au','Al')) }}
+          <div class="pj-tools" x-show="filtered{% if team %} || (count && !loading && !error){% endif %}">
+            <button x-show="filtered" @click="chooseProject()" class="icon-btn" aria-label="{{ clear }}" title="{{ clear }}">{{ icon('rotate-ccw',16) }}</button>
+            {% if team %}
+            <a class="btn" :href="exportUrl" x-show="count && !loading && !error">{{ icon('download',16) }}Excel</a>
+            {% endif %}
+          </div>
+        </div>
+        <div x-show="!error" :aria-busy="loading">
+          <div class="pj-summary" x-show="count">
+            <div><span>{{ total }}</span><strong x-text="duration(seconds)"></strong></div>
+            <div><span>{{ billable }}</span><strong x-text="duration(billable)"></strong></div>
+            {% if team %}<div><span>{{ available }}</span><strong x-text="duration(available)"></strong></div>{% endif %}
+            {% if manager %}
+            <button class="btn small" x-show="fingerprint" @click="openBilling" :disabled="saving">{{ icon('file-plus-2',16) }}{{ draft }}</button>
+            <p x-show="available && !selected">{{ tr('Select a project to invoice its hours.','Projekt auswählen, um Stunden abzurechnen.',
+              'Sélectionnez un projet pour facturer ses heures.','Seleziona un progetto per fatturare le ore.') }}</p>
+            {% endif %}
+          </div>
+          <div class="pj-empty" x-show="!count && !loading">
+            {{ icon('clock-3',28) }}
+            <p x-show="filtered">{{ tr('No time entries match these filters.','Keine Zeiteinträge für diese Filter.',
+              'Aucune saisie pour ces filtres.','Nessuna voce per questi filtri.') }}</p>
+            <p x-show="!filtered">{{ tr('No time recorded yet.','Noch keine Zeit erfasst.','Aucune heure enregistrée.','Nessuna ora registrata.') }}</p>
+          </div>
+          <div class="pj-list" x-show="count">
+            <div class="pj-row pj-head">
+              <span>{{ date }}</span><span>{{ project_label }}</span>{% if team %}<span>{{ employee }}</span>{% endif %}
+              <span>{{ billable }}</span><span>{{ duration }}</span><span></span>
+            </div>
+            <template x-for="e in entries" :key="e.id">
+              <div class="pj-row">
+                <time :datetime="e.day" x-text="formatDate(e.day)"></time>
+                <div class="pj-title"><b x-text="e.project"></b><span x-text="e.description"></span></div>
+                {% if team %}<span class="pj-person" x-text="e.employee"></span>{% endif %}
+                <div class="pj-bill">
+                  {% if team %}<a x-show="e.invoice_id" :href="'/invoices/'+e.invoice_id">{{ icon('file-text',13) }}{{ tr('View invoice','Rechnung','Voir la facture','Vedi fattura') }}</a>{% endif %}
+                  <span x-show="!e.invoice_id" :class="{'yes':e.billable}" x-text="e.billable ? tr('Billable','Verrechenbar','Facturable','Fatturabile') : tr('Non-billable','Nicht verrechenbar','Non facturable','Non fatturabile')"></span>
+                </div>
+                <b class="pj-duration" x-text="duration(e.seconds)"></b>
+                {% if writable %}<button class="icon-btn" aria-label="{{ edit_entry }}" x-show="e.editable" @click="openEntry(e)">{{ icon('pencil',15) }}</button>{% endif %}
+              </div>
+            </template>
+          </div>
+          <footer class="pj-pager" x-show="pages>1">
+            <button aria-label="{{ tr('Previous page','Vorherige Seite','Page précédente','Pagina precedente') }}" class="icon-btn" @click="refresh(page-1)" :disabled="loading||page<=1">{{ icon('chevron-left') }}</button>
+            <span x-text="page+' / '+pages"></span>
+            <button aria-label="{{ tr('Next page','Nächste Seite','Page suivante','Pagina successiva') }}" class="icon-btn" @click="refresh(page+1)" :disabled="loading||page>=pages">{{ icon('chevron-right') }}</button>
+          </footer>
+        </div>
+      </section>
+    </div>
+    {% if team %}
+    <section class="pj-card pj-projects" x-show="tab==='projects'">
+      <template x-for="p in projects" :key="p.id">
+        <div class="pj-line">
+          <div class="pj-title"><b x-text="p.name"></b><span x-text="p.customer"></span></div>
+          <span class="pj-status" :class="p.status" x-text="status(p.status)"></span>
+          <div class="pj-progress">
+            <span x-text="duration(p.seconds) + (p.budget_minutes ? ' / ' + duration(p.budget_minutes*60) : '')"></span>
+            <progress x-show="p.budget_minutes" :max="p.budget_minutes*60" :class="{over:p.seconds > p.budget_minutes*60}" :value="p.seconds" aria-label="{{ budget }}"></progress>
+          </div>
+          <div class="pj-controls">
+            <button class="btn small" @click="chooseProject(p.id)">{{ tr('View time','Zeiten anzeigen','Voir les heures','Vedi ore') }}{{ icon('arrow-right',14) }}</button>
+            {% if manager %}<button class="icon-btn" aria-label="{{ edit }}" @click="openProject(p)">{{ icon('pencil',16) }}</button>{% endif %}
+          </div>
+        </div>
+      </template>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% if writable %}{% include 'projects_dialogs.html' %}{% endif %}
+{% endblock %}
+{% block scripts %}
+<script id="project-config" type="application/json">{{ {'today':today,'companyTax':company_tax,'companyTaxes':company_taxes,'currency':profile.currency}|tojson }}</script>
+<script src="/static/projects.js"></script>
+{% endblock %}

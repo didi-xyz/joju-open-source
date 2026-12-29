@@ -1,0 +1,525 @@
+{
+  "info": {
+    "name": "Joju · Sandbox · Invoice to payment",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Select the Joju sandbox environment and run the complete collection in order. Each run starts a temporary session and uses only local runner variables. No production credential or external email."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{sandbox_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get('base_url') !== 'https://joju.invalid' || pm.environment.get('joju_mode') !== 'sandbox') {",
+          "  pm.execution.skipRequest()",
+          "  throw Error('Select the matching Joju sandbox environment')",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Start an isolated session",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [201,200].includes(pm.response.code)",
+              "pm.test('Session created', () => pm.expect(okay && Boolean(pm.response.json().token)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "pm.variables.set('sandbox_token', pm.response.json().token)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Find the customer",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/customers?search=Alpine%20AG"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('One customer', () => pm.expect(okay && Boolean(pm.response.json().length === 1)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "const customer = pm.response.json()[0]",
+              "pm.variables.set('customer_id', customer.id)",
+              "pm.variables.set('recipient', customer.email)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Find the product",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/products?search=Design"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('One product', () => pm.expect(okay && Boolean(pm.response.json().length === 1)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "const p = pm.response.json()[0]",
+              "pm.variables.set('line', JSON.stringify({product_id:p.id, name:p.name, quantity:'2', price:p.price, tax:p.tax}))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Create the draft",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-order-1042-draft"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"client_id\":\"sandbox-order-1042\",\"customer_id\":{{customer_id}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200,201].includes(pm.response.code)",
+              "pm.test('Draft ID', () => pm.expect(okay && Boolean(pm.response.json().id)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "const draft = pm.response.json()",
+              "pm.variables.set('invoice_id', draft.id)",
+              "pm.variables.set('version', draft.version)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 · Add the product",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"version\":{{version}},\"items\":[{{line}}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Draft updated', () => pm.expect(okay && Boolean(pm.response.json().version)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "pm.variables.set('version', pm.response.json().version)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 · Issue the invoice",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-order-1042-issue"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}/issue",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"version\":{{version}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200,201].includes(pm.response.code)",
+              "pm.test('Invoice numbered', () => pm.expect(okay && Boolean(pm.response.json().number)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 · Download the PDF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}/pdf"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('PDF generated', () => pm.expect(okay && Boolean(pm.response.text().startsWith('%PDF-'))).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 · Check the sender and version",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}/delivery"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Sender available', () => pm.expect(okay && Boolean(pm.response.json().sender)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "const d = pm.response.json()",
+              "pm.variables.set('mail', JSON.stringify({version:d.version,last_delivery_id:d.last_delivery_id,recipient:pm.variables.get('recipient'),sender:d.sender,link:false}))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 · Preview email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}/delivery/preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{{mail}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Recipient and PDF verified', () => pm.expect(okay && Boolean(pm.response.json().attachments.length && pm.response.json().recipient === pm.variables.get('recipient'))).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 · Deliver to the simulated inbox",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-order-1042-mail"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}/delivery",
+        "body": {
+          "mode": "raw",
+          "raw": "{{mail}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200,201,202].includes(pm.response.code)",
+              "pm.test('Accepted in sandbox', () => pm.expect(okay && Boolean(pm.response.json().status === 'accepted')).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 · Verify the inbox",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/inbox"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Sandbox inbox has mail', () => pm.expect(okay && Boolean(pm.response.json().items.length > 0)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 · Refresh the outstanding amount",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Balance available', () => pm.expect(okay && Boolean(pm.response.json().totals.balance)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "const current = pm.response.json()",
+              "pm.variables.set('payment', JSON.stringify({version:current.version,amount:current.totals.balance,currency:current.currency,reference:'sandbox-order-1042'}))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 · Simulate a separate bank payment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-order-1042-payment"
+          }
+        ],
+        "url": "{{base_url}}/api/sandbox/workspace/v1/invoices/{{invoice_id}}/payments",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payment}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200,201].includes(pm.response.code)",
+              "pm.test('Paid', () => pm.expect(okay && Boolean(pm.response.json().payment_state === 'paid')).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 · Check sandbox events",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/events"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [200].includes(pm.response.code)",
+              "pm.test('Events recorded', () => pm.expect(okay && Boolean(pm.response.json().items.length > 0)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 · Discard the session",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base_url}}/api/sandbox/sessions"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const okay = [204,200].includes(pm.response.code)",
+              "pm.test('Session closed', () => pm.expect(okay && Boolean(true)).to.eql(true))",
+              "if (!okay) { pm.execution.setNextRequest(null); throw Error('Unexpected response') }",
+              "pm.variables.unset('sandbox_token')"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

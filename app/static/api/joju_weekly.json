@@ -1,0 +1,164 @@
+{
+  "name": "Joju weekly review",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e97430de-f277-4e38-8e59-88423a364a01",
+      "name": "Manual review",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "e97430de-f277-4e38-8e59-88423a364a02",
+      "name": "Monday at 08.00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://joju.invalid/api/v1/assistant/records/invoices?status=overdue&limit=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "after",
+                    "value": "={{ $pageCount === 0 ? 0 : $response.body.next }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.next === null }}",
+              "requestInterval": 750
+            }
+          }
+        }
+      },
+      "id": "e97430de-f277-4e38-8e59-88423a364a03",
+      "name": "Overdue invoices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        330,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://joju.invalid/api/v1/assistant/records/payments?start={{ $now.startOf('week').minus({weeks:1}).toISODate() }}&end={{ $now.startOf('week').minus({days:1}).toISODate() }}&limit=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "after",
+                    "value": "={{ $pageCount === 0 ? 0 : $response.body.next }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.next === null }}",
+              "requestInterval": 750
+            }
+          }
+        }
+      },
+      "id": "e97430de-f277-4e38-8e59-88423a364a04",
+      "name": "Last week payments and reversals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        330,
+        140
+      ]
+    }
+  ],
+  "connections": {
+    "Manual review": {
+      "main": [
+        [
+          {
+            "node": "Overdue invoices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Last week payments and reversals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monday at 08.00": {
+      "main": [
+        [
+          {
+            "node": "Overdue invoices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Last week payments and reversals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Zurich",
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {}
+}

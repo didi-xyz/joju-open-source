@@ -1,0 +1,52 @@
+{% set restore = tr('Restore','Wiederherstellen','Restaurer','Ripristina') %}
+{% set delete = tr('Delete','Löschen','Supprimer','Elimina') %}
+<template x-if="dialog === 'filing'">
+  <div>
+    {{ ui.dialogHead('', 'form.number') }}
+    <div class="mg-pad mg-stack mg-filing">
+      <button class="mg-btn" type="button" x-show="form.filing === 'active'"
+              :disabled="busy" @click="fileDocument('archive')">
+        {{ icon('archive') }} {{ tr('Archive','Archivieren','Archiver','Archivia') }}
+      </button>
+      <button class="mg-btn" type="button" x-show="form.filing === 'archived'"
+              :disabled="busy" @click="fileDocument('restore')">
+        {{ icon('undo-2') }} {{ restore }}
+      </button>
+      <p class="mg-caption">{{ tr(
+        'Archiving keeps the document in reports and preserves existing links.',
+        'Archivierte Dokumente bleiben in Auswertungen enthalten. Bestehende Links bleiben gültig.',
+        'L’archivage conserve le document dans les rapports et maintient les liens existants.',
+        'I documenti archiviati restano nei report e i link esistenti rimangono validi.'
+      ) }}</p>
+      <p class="mg-caption" x-show="form.kind === 'invoice' && form.state === 'issued'">{{ tr(
+        'Archiving stops automatic reminders and pauses repeat billing. Restoring keeps both off.',
+        'Archivieren stoppt automatische Mahnungen und pausiert Folgerechnungen. Nach dem Wiederherstellen bleiben beide aus.',
+        'L’archivage arrête les rappels et suspend les factures récurrentes. La restauration ne les réactive pas.',
+        'L’archiviazione ferma i solleciti e sospende le fatture ricorrenti. Il ripristino non li riattiva.') }}</p>
+      <button type="button" class="mg-link mg-red" x-show="form.state === 'draft' || config.role === 'owner'"
+              :disabled="busy" @click="dialog = 'delete-document'">{{ icon('trash-2') }} {{ delete }}</button>
+    </div>
+    <p role="alert" x-show="dialogError" x-text="dialogError" class="mg-notice bad"></p>
+  </div>
+</template>
+<template x-if="dialog === 'delete-document'">
+  <form @submit.prevent="fileDocument('delete')">
+    {{ ui.dialogHead(tr('Delete document?', 'Dokument löschen?', 'Supprimer le document ?', 'Eliminare il documento?')) }}
+    <div class="mg-pad mg-stack">
+      <strong x-text="form.number"></strong>
+      <p x-show="form.state === 'draft'">{{ tr(
+        'This permanently deletes the draft and its files. Project hours become available again. Drafts created via API move to the trash instead.',
+        'Der Entwurf und seine Dateien werden endgültig gelöscht. Projektstunden sind wieder verfügbar. API-Entwürfe landen im Papierkorb.',
+        'Le brouillon et ses fichiers seront supprimés définitivement. Les heures seront à nouveau disponibles. Les brouillons créés par API iront dans la corbeille.',
+        'La bozza e i file saranno eliminati definitivamente. Le ore tornano disponibili. Le bozze create tramite API vengono spostate nel cestino.'
+      ) }}</p>
+      <p x-show="form.state !== 'draft'">{{ tr(
+        'This moves the document to the trash and disables its shared link. Balances, payments and reports stay unchanged. You can restore it later.',
+        'Das Dokument wird in den Papierkorb verschoben und der Freigabelink deaktiviert. Salden, Zahlungen und Auswertungen bleiben unverändert. Du kannst es wiederherstellen.',
+        'Le document ira dans la corbeille et son lien de partage sera désactivé. Soldes, paiements et rapports restent inchangés. Vous pourrez le restaurer.',
+        'Il documento va nel cestino e il link di condivisione viene disattivato. Saldi, pagamenti e report restano invariati. Puoi ripristinarlo.'
+      ) }}</p>
+    </div>
+    {{ ui.dialogEnd(delete, true) }}
+  </form>
+</template>

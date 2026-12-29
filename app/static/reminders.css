@@ -1,0 +1,44 @@
+.mg-reminders { padding: 16px 18px; }
+.mg-reminders h2 { margin-bottom: 3px; }
+.mg-reminders summary {
+  color: var(--mg-blue);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 560;
+  margin-top: 10px;
+}
+.mg-reminders details .mg-between {
+  padding-top: 12px;
+  border-top: 1px solid var(--mg-line);
+  margin-top: 12px;
+  font-size: 13px;
+}
+.mg-reminders details .mg-between > :last-child { text-align: end; }
+.mg-reminder-form .mg-form { gap: 12px 16px; }
+.mg-reminder-form .mg-between { gap: 4px 12px; overflow-wrap: anywhere; }
+.mg-reminder-form textarea { line-height: 1.45; resize: vertical; }
+.mg-reminder-early {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.mg-reminder-total { border-top: 1px solid var(--mg-line); padding-top: 14px; }
+.mg-reminder-total strong { color: var(--mg-blue); font-size: 17px; }
+@media (max-width: 760px) {
+  .mg-reminder-form .mg-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mg-reminder-form .mg-field { grid-template-rows: 1fr auto; }
+  .mg-reminder-form .mg-bar { padding-inline: 16px; }
+  .mg-reminder-form footer.mg-bar { position: sticky; }
+}
+@media (max-width: 380px) {
+  .mg-reminder-form footer.mg-bar { padding-inline: 12px; }
+  .mg-reminder-form footer.mg-bar .mg-btn { flex: auto; }
+}
+@media (max-width: 359px) {
+  .mg-reminder-form .mg-form { grid-template-columns: minmax(0, 1fr); }
+}

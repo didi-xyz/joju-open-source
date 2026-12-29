@@ -1,0 +1,40 @@
+/* The guide shares the editor header and only takes space when opened. */
+.guest .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.intro{display:contents}
+.guide-toggle{flex:none;font-size:inherit;min-height:30px;gap:3px;margin-block:-6px;margin-left:6px}
+.guide-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.joju-guide{
+  grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:36px;max-height:38dvh;
+  padding:14px 22px 17px;background:var(--inset);border-radius:14px;overflow:auto
+}
+.joju-guide>div{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;column-gap:14px}
+.joju-guide>div>svg{grid-row:1/3;color:var(--blue);margin-top:6px}
+.joju-guide .text-btn{min-height:33px;font-size:14px;font-weight:600;justify-self:start;text-align:left}
+.joju-guide span{max-width:65ch;font-size:13px;color:var(--secondary)}
+@media(min-width:681px){
+  .guest .topbar{row-gap:6px}
+  .guest .topbar .top-actions{grid-area:1/2/3/3}
+  .intro p{grid-area:2/1;margin:0}
+  .joju-guide{margin-top:10px}
+}
+@media(max-width:895px),(max-height:540px){
+  .guest .topbar .top-actions{grid-area:1/2}
+  .intro p{grid-area:2/1/3/-1}
+  .joju-guide{gap:16px;padding:10px 14px 14px}
+  .joju-guide>div{column-gap:9px}
+  .joju-guide span{font-size:12px}
+  .joju-guide .text-btn{font-size:13px}
+}
+@media(max-width:680px){
+  .intro p>svg{display:none}
+  .guide-toggle{margin-left:auto;min-height:36px;margin-block:0}
+  .joju-guide{grid-template-columns:1fr;gap:6px;margin-block:3px 5px}
+  .joju-guide span{line-height:1.4}
+}
+@media(max-height:540px){
+  .guest .topbar{padding-block:5px;min-height:44px;row-gap:2px}
+  .intro p{display:flex;font-size:11.5px}
+  .guide-toggle{min-height:26px;margin-block:0}
+  .joju-guide{max-height:28dvh;padding-block:5px 9px;margin-block:3px}
+  .joju-guide .text-btn{min-height:29px}
+}

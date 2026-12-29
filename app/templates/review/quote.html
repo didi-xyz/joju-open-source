@@ -1,0 +1,58 @@
+<article lang="{{ lang }}">
+  <header>
+    <p class="issuer">{{ doc.business.name }}</p>
+    <h1>{{ tr('Quote', 'Angebot', 'Devis', 'Preventivo') }} {{ doc.number }}</h1>
+    <p>{{ tr('For', 'Für', 'Pour', 'Per') }} {{ doc.customer.name }}</p>
+  </header>
+  <div class="summary">
+    <div>
+      <small>{{ tr('Total','Gesamtbetrag','Total','Totale') }}</small>
+      <strong>{{ doc.currency }} {{ total }}</strong>
+    </div>
+    <div>
+      <small>{{ tr('Valid until','Gültig bis','Valable jusqu’au','Valido fino al') }}</small>
+      <strong>{{ due }}</strong>
+    </div>
+  </div>
+  <form method="post" action="/shared/quote/pdf" target="_blank" rel="noopener" data-pdf>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="token">
+    <button class="btn">{{ tr('View full quote (PDF)', 'Ganzes Angebot ansehen (PDF)', 'Voir le devis complet (PDF)', 'Apri preventivo completo (PDF)') }} <span aria-hidden="true">↗</span></button>
+  </form>
+  {% if eligible %}
+    <form method="post" action="/shared/quote/sign" data-sign>
+      <h2>{{ tr('Accept this quote','Angebot annehmen','Accepter le devis','Accetta il preventivo') }}</h2>
+      <input type="hidden" name="digest" value="{{ digest }}">
+      <label class="field">
+        {{ tr('Full name','Vor- und Nachname','Nom complet','Nome e cognome') }}
+        <input name="name" autocomplete="name" maxlength="160" required>
+      </label>
+      <label class="field">
+        {{ tr('Customer email on the quote','Kunden-E-Mail des Angebots','E-mail du client sur le devis','E-mail del cliente sul preventivo') if doc.customer.email else tr('Email', 'E-Mail', 'E-mail', 'E-mail') }}
+        <input name="email" autocomplete="email" type="email" maxlength="254" required>
+      </label>
+      <label class="consent"><input type="checkbox" value="yes" name="agree" required>{{ consent }}</label>
+      <small>{{ tr(
+        'The sender keeps your name, email, time of acceptance and a copy of this quote.',
+        'Der Absender speichert deinen Namen, deine E-Mail, den Zeitpunkt der Annahme und das Angebot.',
+        'L’expéditeur conserve votre nom, votre e-mail, la date d’acceptation et une copie du devis.',
+        'Il mittente conserva nome, e-mail, data di accettazione e una copia del preventivo.') }}</small>
+      <p role="alert" hidden data-problem data-error="{{ tr(
+        'Cannot sign this quote. Refresh to check its status.',
+        'Unterschrift nicht möglich. Aktualisiere die Seite, um den Status zu prüfen.',
+        'Signature impossible. Actualisez pour vérifier le statut.',
+        'Firma non disponibile. Aggiorna la pagina per controllare lo stato.') }}"></p>
+      <button class="btn primary">{{ tr('Sign and accept','Unterschreiben und annehmen','Signer et accepter','Firma e accetta') }}</button>
+    </form>
+  {% else %}
+    <p class="notice">
+      {% if doc.options.quote_decision == 'accepted' %}
+        {{ tr('This quote has been accepted.', 'Dieses Angebot wurde angenommen.', 'Ce devis a été accepté.', 'Il preventivo è stato accettato.') }}
+      {% elif expired %}
+        {{ tr('This quote has expired. Contact the sender for an update.', 'Das Angebot ist abgelaufen. Bitte den Absender um ein neues Angebot.', 'Devis expiré. Contactez l’expéditeur pour le renouveler.', 'Preventivo scaduto. Chiedi al mittente di aggiornarlo.') }}
+      {% else %}
+        {{ tr('This quote is closed for signatures.', 'Dieses Angebot kann nicht mehr unterschrieben werden.', 'Ce devis ne peut plus être signé.', 'Non è più possibile firmare questo preventivo.') }}
+      {% endif %}
+    </p>
+  {% endif %}
+</article>

@@ -1,0 +1,63 @@
+<section id="oauth">
+  <h2>{{ tr('Validate a connection','Verbindung prüfen','Vérifier une connexion','Verifica una connessione') }}</h2>
+  <p>{{ tr('Check which company and permissions you have before writing data. This read-only call accepts any active Joju API key or Workspace OAuth access token.',
+    'Prüfe vor dem Schreiben die Firma und Berechtigungen. Dieser Lesezugriff akzeptiert aktive API-Schlüssel und OAuth-Zugriffstoken der Firmen-API.',
+    'Vérifiez l’entreprise et les autorisations avant toute écriture. La lecture accepte les clés API actives ou les jetons OAuth de l’API entreprise.',
+    'Controlla l’azienda e i permessi prima di scrivere. La lettura accetta chiavi API attive o token OAuth dell’API aziendale.') }}</p>
+  <pre tabindex="0"><code>curl {{ public_origin }}/api/connection -H "Authorization: Bearer $JOJU_TOKEN"</code></pre>
+  <p><code>company.id</code> · <code>company.name</code> · <code>environment</code> · <code>authentication</code> · <code>scope</code> · <code>permissions</code> · <code>expires_at</code></p>
+  <p>{{ tr('For a test token use','Für ein Testtoken nutze','Pour un jeton de test, utilisez','Per un token di prova usa') }} <code>GET /api/sandbox/connection</code>.</p>
+  <h3>OAuth 2.0 · Workspace</h3>
+  <p>{{ tr('Use this flow to connect other companies from your SaaS backend. Each administrator approves the exact actions your app may perform.',
+     'Verbinde andere Firmen über dein SaaS-Backend. Die Administration jeder Firma genehmigt die einzelnen Aktionen.',
+     'Connectez les entreprises depuis votre serveur SaaS. Chaque administrateur approuve les actions précises de votre application.',
+     'Collega altre aziende dal tuo server SaaS. Ogni amministratore approva le azioni specifiche dell’app.') }}</p>
+  <div class="api-resources">
+    <a class="schema-link" href="/settings/developers">{{ tr('Register an app','App registrieren','Enregistrer une application','Registra app') }}</a>
+    <a class="schema-link" href="/.well-known/oauth-authorization-server/api">{{ tr('Server metadata','Server-Metadaten','Métadonnées du serveur','Metadati del server') }}</a>
+  </div>
+  <ol class="delivery-steps">
+    <li>{{ tr('Register the exact HTTPS callback without a query or fragment. Keep the one-time secret on your server.',
+      'Registriere die genaue HTTPS-Adresse ohne Abfrage oder Fragment. Bewahre das einmal angezeigte Geheimnis auf dem Server auf.',
+      'Enregistrez l’URL HTTPS exacte sans paramètres ni fragment. Stockez le secret affiché une seule fois sur le serveur.',
+      'Registra l’URL HTTPS esatto senza query o frammenti. Conserva sul server il segreto mostrato una volta sola.') }}</li>
+    <li>{{ tr('Generate a random state and PKCE verifier for each browser session. Request 1–30 space-separated Workspace operation IDs in scope.',
+      'Erzeuge für jede Sitzung einen zufälligen State und PKCE-Verifier. Fordere 1–30 durch Leerzeichen getrennte Operations-IDs der Firmen-API an.',
+      'Créez un état aléatoire et un vérificateur PKCE par session. Demandez de 1 à 30 identifiants d’opérations de l’API entreprise, séparés par des espaces.',
+      'Genera state casuale e verificatore PKCE per ogni sessione. Richiedi da 1 a 30 ID operazione dell’API aziendale separati da spazi.') }}</li>
+  </ol>
+  <pre tabindex="0"><code>import base64, hashlib, secrets
+from urllib.parse import urlencode
+
+state = secrets.token_urlsafe(32)
+verifier = secrets.token_urlsafe(48)
+challenge = base64.urlsafe_b64encode(
+    hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+url = "{{ public_origin }}/api/oauth/authorize?" + urlencode(dict(
+    client_id=client_id, redirect_uri=callback, response_type="code",
+    scope="get_customers get_products", state=state,
+    code_challenge=challenge, code_challenge_method="S256"))</code></pre>
+  <p>{{ tr('Redirect the user to url. Check state and iss on return. Stop on error. Exchange the single-use code within two minutes using HTTP Basic.',
+    'Leite zu url weiter. Prüfe state und iss nach der Rückkehr. Bei Fehler abbrechen. Tausche den Einmalcode innerhalb von zwei Minuten per HTTP Basic ein.',
+    'Redirigez vers url. Vérifiez state et iss au retour. Arrêtez en cas d’erreur. Échangez le code à usage unique sous deux minutes via HTTP Basic.',
+    'Reindirizza a url. Verifica state e iss al ritorno. Fermati in caso di errore. Scambia il codice monouso entro due minuti con HTTP Basic.') }}</p>
+  <pre tabindex="0"><code>import requests
+if (not secrets.compare_digest(params["state"], state)
+        or params["iss"] != "{{ public_origin }}/api" or "error" in params):
+    raise ValueError("OAuth callback rejected")
+response = requests.post("{{ public_origin }}/api/oauth/token",
+    auth=(client_id, client_secret), timeout=15,
+    data=dict(grant_type="authorization_code", code=params["code"],
+              redirect_uri=callback, code_verifier=verifier))
+response.raise_for_status()
+tokens = response.json()</code></pre>
+  <p>{{ tr('Access tokens last up to one hour. Refresh at the same endpoint with HTTP Basic and the form below. Replace both tokens atomically. Reusing an old refresh token revokes that connection. Ask for consent again after 90 days.',
+    'Zugriffstoken gelten bis zu einer Stunde. Erneuere sie am gleichen Endpunkt per HTTP Basic mit folgenden Feldern. Ersetze beide Token atomar. Ein erneut genutztes altes Refresh-Token sperrt die Verbindung. Nach 90 Tagen erneut bestätigen.',
+    'Les jetons durent une heure au maximum. Renouvelez-les au même point avec HTTP Basic et le formulaire suivant. Remplacez les deux jetons ensemble. Réutiliser un ancien jeton de renouvellement révoque la connexion. Nouveau consentement après 90 jours.',
+    'I token durano al massimo un’ora. Rinnovali allo stesso endpoint tramite HTTP Basic con il modulo seguente. Sostituisci insieme i due token. Riutilizzare il vecchio token di rinnovo revoca la connessione. Nuovo consenso dopo 90 giorni.') }}</p>
+  <pre tabindex="0"><code>POST /api/oauth/token
+grant_type=refresh_token&amp;refresh_token=&lt;REFRESH_TOKEN&gt;
+
+POST /api/oauth/revoke
+token=&lt;ACCESS_OR_REFRESH_TOKEN&gt;</code></pre>
+</section>

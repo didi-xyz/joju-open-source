@@ -1,0 +1,17 @@
+.wh-settings { max-width: 850px; margin-inline: auto; overflow-wrap: anywhere; }
+.wh-settings summary { font-size: 14px; font-weight: 600; cursor: pointer; color: var(--mg-blue); padding-block: 6px; }
+.wh-settings summary:focus-visible { outline: 2px solid var(--mg-blue); outline-offset: 2px; }
+.wh-settings details form { margin-top: 12px; }
+.wh-settings details form + form, .wh-delivery { margin-top: 16px; border-top: 1px solid var(--stroke); padding-top: 16px; }
+.wh-settings label:not(.mg-field) { display: flex; align-items: center; gap: 9px; min-height: 34px; cursor: pointer; }
+.wh-settings input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: var(--primary); }
+.wh-settings code { font-size: 13px; overflow-wrap: anywhere; }
+.wh-settings .wh-active { color: var(--positive); }
+.wh-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); gap: 10px; margin-block: 8px 12px; align-items: start; }
+.wh-group { border: 1px solid var(--stroke); border-radius: 9px; padding: 5px 12px; min-width: 0; }
+.wh-group summary span { float: right; }
+.wh-group .mg-link { min-height: 36px; }
+.wh-settings [hidden] { display: none; }
+.wh-secret code { padding: 12px; background: var(--mg-soft); border-radius: 8px; user-select: all; }
+.wh-delivery > div { min-width: 0; }
+.wh-delivery code { font-size: 12px; color: var(--mg-muted); }

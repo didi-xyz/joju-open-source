@@ -1,0 +1,35 @@
+{% set mail_status = {
+  "accepted":tr("Accepted by mail server","Vom Mailserver angenommen","Accepté par le serveur","Accettato dal server"),
+  "partial":tr("Some addresses refused","Einzelne Adressen abgelehnt","Certaines adresses refusées","Alcuni indirizzi rifiutati"),
+  "bounced":tr("Email returned","E-Mail zurückgewiesen","E-mail rejeté","Email respinta"),
+  "failed":tr("Sending failed","Versand fehlgeschlagen","Échec de l’envoi","Invio non riuscito"),
+  "unknown":tr("Unconfirmed · check before resending","Unbestätigt · vor erneutem Versand prüfen","Non confirmé · vérifier avant de renvoyer","Non confermato · verifica prima di reinviare")
+} %}
+
+{% set document_status = dict(mail_status, accepted=tr('Email sent','E-Mail gesendet','E-mail envoyé','E-mail inviata'),
+    partial=tr('Partially sent','Teilweise gesendet','Envoi partiel','Invio parziale')) %}
+
+{% macro entry(item) %}
+  {% set stamp = swiss_time(item.sent_at or item.created_at) %}
+  <div class="mg-mail-entry mg-mail-{{ item.status }}" data-mail-id="{{ item.id }}">
+    <div class="mg-mail-stamp">
+      <strong{% if item.status == 'accepted' %} title="{{ mail_status[item.status] }}"{% endif %}>{{ document_status[item.status] }}</strong>
+      <time class="mg-caption" datetime="{{ stamp.isoformat() }}">{{ display_date(stamp,date_format) }} · {{ stamp.strftime('%H:%M %Z') }}</time>
+    </div>
+    {% if item.subject or item.reminder_id %}<p class="mg-mail-subject">{{ item.subject or tr('Reminder','Mahnung','Rappel','Sollecito') }}</p>{% endif %}
+    <div class="mg-mail-addresses">
+      <span class="mg-caption">{{ tr('To','An','À','A') }}</span><span>{{ item.to_addresses|join(', ') }}</span>
+      {% if item.cc %}<span class="mg-caption">Cc</span><span>{{ item.cc|join(', ') }}</span>{% endif %}
+      {% if role == 'owner' and item.bcc %}<span class="mg-caption">{{ tr('Bcc','Bcc','Cci','Ccn') }}</span><span>{{ item.bcc|join(', ') }}</span>{% endif %}
+      <span class="mg-caption">{{ tr('From','Von','De','Da') }}</span><span>{{ item.sender }}</span>
+    </div>
+    {% for address, code in (item.failures or {}).items() if role == 'owner' or address not in (item.bcc or []) %}
+      <p class="mg-caption">{{ tr('Failed','Fehlgeschlagen','Échec','Non riuscito') }} · {{ address }} ({{ code }})</p>
+    {% endfor %}
+    {% if item.sent_copy == 'saved' %}
+      <p class="mg-caption">{{ tr('Copy saved in Sent','Kopie in «Gesendet» gespeichert','Copie enregistrée dans les messages envoyés','Copia salvata nella posta inviata') }}</p>
+    {% elif item.sent_copy == 'unconfirmed' %}
+      <p class="mg-caption">{{ tr('Sent copy unconfirmed. Check your mailbox before resending.', 'Kopie in «Gesendet» unbestätigt. Prüfe vor erneutem Versand dein Postfach.', 'Copie non confirmée. Vérifiez les messages envoyés avant tout nouvel envoi.', 'Copia non confermata. Controlla la posta inviata prima di inviare di nuovo.') }}</p>
+    {% endif %}
+  </div>
+{% endmacro %}
