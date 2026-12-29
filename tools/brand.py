@@ -1,15 +1,11 @@
-"""Export joju's vector assets to web, home screen and downloadable files.
-
-Only needed when changing the original SVGs. Run with the dev requirements.
-"""
+"""Rebuild the website images from the original SVGs using Chromium."""
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "app" / "static" / "brand"
-PINE, CORAL = "#06463f", "#ff6544"
+PINE = "#06463f"
 
 
 def inner(svg):
@@ -32,33 +28,8 @@ def build(page):
     (BRAND / "apple-touch-icon.png").write_bytes(render(square, 180, 180))
     (BRAND / "favicon-32.png").write_bytes(render(icon, 32, 32))
     (BRAND / "share.png").write_bytes(render(card, 1200, 630))
-
-    with ZipFile(BRAND / "joju-brand.zip", "w", compression=ZIP_DEFLATED) as archive:
-        archive.writestr("Readme.txt", (
-            "joju\n\n"
-            "Use joju on light backgrounds and joju-light on dark backgrounds.\n"
-            "Use the one-color versions for stamps and single-ink printing.\n"
-            "The SVGs scale without fonts. The PNG wordmarks have transparent backgrounds.\n"
-            "Use joju.png for your own invoice logo and joju-avatar.png on social profiles.\n\n"
-            f"Pine  {PINE.upper()}\nCoral {CORAL.upper()}\nMist  #E9F2E9\n"
-        ))
-        for name, source in {
-            "joju": logo,
-            "joju-light": logo.replace(PINE, "#ffffff"),
-            "joju-black": logo.replace(PINE, "#000000").replace(CORAL, "#000000"),
-            "joju-white": logo.replace(PINE, "#ffffff").replace(CORAL, "#ffffff"),
-        }.items():
-            png = render(source, 1680, 832)
-            archive.writestr(f"{name}.svg", source)
-            archive.writestr(f"{name}.png", png)
-            if name == "joju":
-                (BRAND / "joju.png").write_bytes(png)
-        archive.writestr("joju-icon.svg", icon)
-        archive.writestr("joju-icon.png", render(icon, 1024, 1024))
-        archive.writestr("joju-avatar.png", render(square, 1024, 1024))
-        archive.writestr("joju-share.svg", card)
-        for name in ("apple-touch-icon.png", "favicon-32.png", "share.png"):
-            archive.write(BRAND / name, name)
+    (BRAND / "joju.png").write_bytes(render(logo, 1680, 832))
+    (BRAND / "joju-light.svg").write_text(logo.replace(PINE, "#ffffff"), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

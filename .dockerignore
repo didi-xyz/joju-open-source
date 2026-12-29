@@ -9,7 +9,9 @@
 !docs/BANK_CONNECTORS.md
 !docs/RECEIPT_INBOX.md
 !tools/
-!tools/**
+tools/*
+!tools/assets.cjs
+!tools/tailwind.css
 !package.json
 !package-lock.json
 !tailwind.config.js

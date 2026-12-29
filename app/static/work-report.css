@@ -66,9 +66,9 @@
 }
 @page{size:A4 portrait;margin:16mm}
 @media print{
- html,body.public-page,body.wr-offline{background:white!important;color:black!important;display:block;min-height:0}
+ html,body.public-page{background:white!important;color:black!important;display:block;min-height:0}
  body>*:not(main),main>*:not(#wr-paper){display:none!important}
- main.public-wrap,body.wr-offline main{display:block;width:100%;margin:0;padding:0}
+ main.public-wrap{display:block;width:100%;margin:0;padding:0}
  #wr-paper{display:block;font:10pt/1.35 Arial,sans-serif;color:#162f32}
  #wr-paper h1{font:bold 24pt Georgia,serif;border-top:3px solid #086353;padding-top:6mm;margin:0}
  .wr-print-meta,.wr-print-total,.wr-sign{display:flex;gap:6mm;justify-content:space-between;font-size:9pt}

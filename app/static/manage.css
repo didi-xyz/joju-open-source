@@ -51,7 +51,6 @@
 .mg-line > * { min-width: 0; }
 .mg-link { display: inline-flex; gap: 6px; color: var(--mg-blue); font-size: 13px; font-weight: 560; text-align: start; }
 .mg-link:hover { color: var(--mg-focus); text-decoration: underline; text-underline-offset: 3px; }
-.mg-back { color: var(--mg-muted); margin-bottom: 18px; }
 .topbar:has(.mg-detail-back) { min-height: 52px; padding-block: 8px 0; }
 .topbar .mg-detail-back { min-height: 42px; color: var(--muted); }
 .topbar .mg-detail-back:hover { color: var(--emphasis); }

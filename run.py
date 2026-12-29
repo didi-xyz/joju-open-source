@@ -10,7 +10,7 @@ from app import create_app
 if __name__ == "__main__":
     app = create_app()
     if app.config["PRODUCTION"]:
-        raise SystemExit("Use the production entry point documented in README.md.")
+        raise SystemExit("Follow the production setup in docs/SELF_HOSTING.md.")
     with app.app_context():
         upgrade()
     if app.config["DEMO_MODE"]:

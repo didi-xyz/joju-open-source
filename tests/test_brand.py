@@ -1,28 +1,27 @@
 """joju branding, public metadata, and draft compatibility across the rename."""
 
-from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile
+from xml.etree import ElementTree
 
 from PIL import Image
 from playwright.sync_api import expect
 
 
-def test_logo_kit_and_site_icons():
+def test_website_images_and_icons():
     assets = Path(__file__).resolve().parents[1] / "app" / "static" / "brand"
-    with ZipFile(assets / "joju-brand.zip") as kit:
-        assert kit.testzip() is None
-        for name, size in (
-            ("favicon-32.png", (32, 32)), ("apple-touch-icon.png", (180, 180)),
-            ("share.png", (1200, 630)), ("joju.png", (1680, 832)),
-        ):
-            assert kit.read(name) == (assets / name).read_bytes()
-            with Image.open(assets / name) as image:
-                assert image.size == size
-        for name in ("joju", "joju-light", "joju-black", "joju-white", "joju-icon"):
-            assert b"<svg" in kit.read(name + ".svg")
-            with Image.open(BytesIO(kit.read(name + ".png"))) as image:
+    for name, size in (
+        ("favicon-32.png", (32, 32)), ("apple-touch-icon.png", (180, 180)),
+        ("share.png", (1200, 630)), ("joju.png", (1680, 832)),
+    ):
+        with Image.open(assets / name) as image:
+            assert image.size == size
+            if name == "joju.png":
                 assert image.getchannel("A").getextrema() == (0, 255)
+    for name in ("joju.svg", "joju-light.svg", "icon.svg"):
+        svg = ElementTree.parse(assets / name).getroot()
+        assert svg.tag == "{http://www.w3.org/2000/svg}svg" and svg.get("viewBox")
+    logo = (assets / "joju.svg").read_text(encoding="utf-8")
+    assert (assets / "joju-light.svg").read_text(encoding="utf-8") == logo.replace("#06463f", "#ffffff")
 
 
 def test_product_identity_is_separate_from_invoice(page, hosted_origin, live_url):

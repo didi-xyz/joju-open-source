@@ -34,6 +34,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     configure(Path(__file__).resolve().parents[1], args.production)
     if args.production:
-        print("Created a production .env. Complete the settings in SELF_HOSTING.md before starting.")
+        print("Created a production .env. Complete the settings in docs/SELF_HOSTING.md before starting.")
     else:
         print("Created .env for local demo use.")

@@ -2,7 +2,7 @@ FROM node:22-bookworm-slim AS assets
 WORKDIR /build
 COPY package.json package-lock.json tailwind.config.js ./
 RUN npm ci
-COPY tools ./tools
+COPY tools/assets.cjs tools/tailwind.css ./tools/
 COPY app ./app
 RUN npm run build
 

@@ -19,7 +19,7 @@ def instance():
 
 def test_checkout_and_offline_examples_have_no_live_api_target():
     root = Path(__file__).resolve().parents[1]
-    examples = [root / "API.md", *root.glob("app/templates/*_api.md"),
+    examples = [root / "docs/API.md", *root.glob("app/templates/*_api.md"),
                 *root.glob("docs/*CONNECTORS.md"), root / "docs/STORE_ORDERS.md",
                 root / "docs/RECEIPT_INBOX.md", *(DIRECTORY / name for name in DOWNLOADS)]
     # Allow external documentation and provider APIs, never a live Joju API destination.

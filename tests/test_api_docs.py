@@ -42,7 +42,7 @@ def test_docs_are_public_even_with_a_login_cookie(app):
     with app.app_context():
         event.listen(db.engine, "before_cursor_execute", no_sql)
     client = app.test_client()
-    guide = (ROOT / "API.md").read_text(encoding="utf-8")
+    guide = (ROOT / "docs" / "API.md").read_text(encoding="utf-8")
     assert client.get("/api-docs", follow_redirects=True, headers={"Accept-Language": "fr-CH"}).status_code == 200
     with client.session_transaction() as session:
         session["_user_id"] = "1"

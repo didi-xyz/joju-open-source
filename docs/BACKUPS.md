@@ -1,6 +1,6 @@
 # Joju backup and recovery
 
-Use this runbook for PostgreSQL 17. The verifier always creates its own temporary server. It never accepts a destination database URL. A successful drill demonstrates recovery of that particular data set. Scheduling backups, copying them off the database host and monitoring failures are separate operational tasks.
+Use this runbook for PostgreSQL 17. Run commands from the repository root. For a local Compose backup, see [storage and recovery](SELF_HOSTING.md#storage-and-recovery). The verifier always creates its own temporary server. It never accepts a destination database URL. A successful drill demonstrates recovery of that particular data set. Scheduling backups, copying them off the database host and monitoring failures are separate operational tasks.
 
 ## What to protect
 
@@ -12,7 +12,7 @@ Before going live, assign a recovery owner, agree on the maximum acceptable data
 
 ## Rehearse without live data
 
-Run from a matching Joju checkout in the project Python environment with the native PDF dependencies available. Use an ordinary OS account and a trusted PostgreSQL 17 installation containing **postgres, initdb, pg_ctl, pg_dump and pg_restore**. The verifier runs on the operator's machine, outside the app container. On Windows set WEASYPRINT_DLL_DIRECTORIES in the process environment if necessary. The verifier disables dotenv loading.
+Use a checkout matching the backup and [prepare the Python environment](DEVELOPMENT.md#run-flask-locally), including the native PDF dependencies. Use an ordinary OS account and a trusted PostgreSQL 17 installation containing **postgres, initdb, pg_ctl, pg_dump and pg_restore**. The verifier runs on the operator's machine, outside the app container. The [verifier](../tools/verify_backup.py) disables dotenv loading.
 
 ~~~sh
 python tools/verify_backup.py
@@ -26,11 +26,11 @@ python tools/verify_backup.py --pg-bin "C:\Program Files\PostgreSQL\17\bin"
 
 The script starts PostgreSQL on a random loopback port with temporary credentials. It migrates an empty database, creates a synthetic owner, customer, issued invoice, bank payment, reminder with a fee, quote, attachment, purchase receipt, payslip and recurring expense through Joju, and dumps that database. It restores the archive into a second empty database under a non-superuser. It verifies the migration head, expected public tables, receipt digests and every synthetic row before a fresh login adds another audit event. It signs in, checks the balance and reminder text, compares both downloads by SHA-256 and regenerates the reminder and the invoice with its attached page. It also checks restored payroll, historical hourly pay, an employee statement and recurring expenses.
 
-Exit status zero and the final **PASS** line indicate completion. A failure is a failed drill. Preserve the last verified recovery point. Check the binary directory, OS permissions, free space, native PDF libraries and exact release. The script suppresses raw database errors to avoid exposing private rows or credentials. On an interrupted run, identify the matching temporary directory named joju-check-* under the OS temporary location. Check the server with pg_ctl status and its exact cluster path. Stop only that disposable server before removing its directory.
+Exit status zero and the final **PASS** line indicate completion. A failure is a failed drill. Preserve the last verified recovery point. Check the binary directory, OS permissions, free space, native PDF libraries and exact release. The script suppresses raw database errors to avoid exposing private rows or credentials. On an interrupted run, identify the matching temporary directory named `joju-check-*` under the OS temporary location. Check the server with `pg_ctl status` and its exact cluster path. Stop only that disposable server before removing its directory.
 
 ## Capture and check a real recovery point
 
-The verifier accepts [PostgreSQL custom-format archives](https://www.postgresql.org/docs/17/app-pgdump.html) created with `pg_dump -Fc`. For a managed export in another format, such as a compressed directory, use your provider’s restore procedure on an isolated instance. Renaming a file will not convert it.
+The verifier accepts custom-format archives from `pg_dump -Fc`. For a different format, rehearse the corresponding restore procedure on an isolated instance.
 
 1. Use a dedicated private backup host with encrypted storage and a restricted directory outside the repository and web root. Use a database identity with read access to the complete database. Configure the PostgreSQL service name and credentials securely outside shell history. The sample assumes a previously configured libpq service called joju-backup. Confirm its database and host before capture.
 2. Use a unique file name for every run. Check the exit status and review warnings. This example uses an illustrative directory and timestamp.
@@ -61,5 +61,5 @@ Archive mode checks the private copy's SHA-256 before starting a server. It rest
 pg_restore --no-password --exit-on-error --single-transaction --no-owner --no-privileges --dbname="service=joju-recovery" "/private/joju-20261214T120000Z.dump"
 ~~~
 
-4. Reapply the required grants. Check the migration revision against the backed-up release before attempting any upgrade. Validate restored workspace access with an authorized test account, balances, invoice numbers and selected document downloads. Check receipts against recorded digests. Run the app's production checks with the intended configuration before switching traffic.
+4. Reapply the required grants. Check the migration revision against the backed-up release before attempting any upgrade. Validate restored workspace access with an authorized test account, balances, invoice numbers and selected document downloads. Check receipts against recorded digests. Repeat the [production checks](SELF_HOSTING.md#build-review-and-launch) with the intended configuration before switching traffic.
 5. Reconcile transactions since capture, including payments, externally issued invoice numbers, user removals, revoked API keys and shared links. A restored snapshot may re-enable prior access. Resolve discrepancies before accepting new writes. Switch traffic once, verify a fresh sign-in and PDF download, then resume integrations and mail. Record elapsed recovery time, actual data loss, verification results and the next backup.

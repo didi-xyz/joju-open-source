@@ -1,6 +1,6 @@
 # Using Joju
 
-Links below assume the [local Compose installation](../SELF_HOSTING.md) on port 8000. For another installation, use your own server address and its `/api-docs` portal.
+Links below assume the [local Compose installation](SELF_HOSTING.md) on port 8000. For another installation, use your own server address and its `/api-docs` portal.
 
 **Try the demo** opens a private sample company for up to 30 minutes in the current browser session. Try a monthly payslip for Anna Muster or enter hours for Luca Rossi. Explore recurring expenses, reports and invoice archiving. Use sample data only. Uploads, OCR, bank imports, sending mail, public links, team access and API keys require a real account.
 
@@ -69,7 +69,7 @@ If a manual payment was recorded in error, a workspace administrator can open th
 
 ## Reconcile bank payments
 
-1. Use a company account you are authorised to reconcile. You need write access to **Payments** and **Invoices**. The public demo cannot import statements. For automation, create a dedicated reconciliation key and follow the [API guide](../API.md).
+1. Use a company account you are authorised to reconcile. You need write access to **Payments** and **Invoices**. The public demo cannot import statements. For automation, create a dedicated reconciliation key and follow the [API guide](API.md).
 2. Check **Settings → Invoicing → Bank details**. If your invoices use a QR-IBAN, ask the bank for its linked regular IBAN and enter it under **Statement IBAN**.
 3. Export a detailed CAMT.053 statement or CAMT.054 credit notification from your bank. In **Payments → Upload statement**, choose the original XML file. You can preview the [synthetic example](../app/static/api/camt-example.xml) in a test workspace using its example IBAN. It represents CHF 100 for invoice 0001. Never post test entries in live accounts.
 4. Review the matches, partial payments, possible duplicates and unmatched credits. Joju uses structured QR or ISO creditor references. Use **Choose invoice** to assign a payment manually in the same currency. For an overpayment, explicitly select the row to apply only the balance due. Handle the excess separately.
@@ -161,9 +161,9 @@ Administrators can create and revoke keys under **Settings → API keys**. Copy 
 - `bank` reads customer names, balances and import history and posts payments and reversals company-wide.
 - `expenses` reads monthly expenses and creates single or recurring costs.
 - `reports` exports income and expense reports in PDF or Excel. Both expense and report keys exclude payroll and receipt links.
-- `payroll` generates confidential PDFs for any employee of a Swiss company. Find the numeric ID under **Address, language and dates** in the employee editor. [Send the ID and dates](../API.md#payslip-pdfs) to reuse the saved settings. API downloads omit the employee’s AHV number and do not create history entries or book expenses.
+- `payroll` generates confidential PDFs for any employee of a Swiss company. Find the numeric ID under **Address, language and dates** in the employee editor. [Send the ID and dates](API.md#payslip-pdfs) to reuse the saved settings. API downloads omit the employee’s AHV number and do not create history entries or book expenses.
 
-The public footer links to [API documentation](http://127.0.0.1:8000/api-docs) in four languages. See the [API guide](../API.md) for examples, idempotency keys and retry behavior.
+The public footer links to [API documentation](http://127.0.0.1:8000/api-docs) in four languages. See the [API guide](API.md) for examples, idempotency keys and retry behavior.
 
 ### Automations and approvals
 
@@ -189,7 +189,7 @@ For each sent or viewed unpaid invoice, enable **Automatic reminders** and set a
 
 The production Gunicorn hook runs a check after 30 seconds and every 15 minutes thereafter. PostgreSQL serializes competing checks. Each eligible workspace is processed in a separate transaction. Paused companies and temporary demos are skipped. The scheduled check also removes expired proposal payloads and OAuth grants. Set `JOJU_SCHEDULER=0` to disable the embedded check. For manual draft preparation use `python -m flask --app app automations run`. Opening the inbox also checks for due drafts.
 
-Use [the local automation lab and MCP setup](../API.md#automations-and-ai-assistants) to test with an isolated database. Read the [OAuth setup](MCP_OAUTH.md) before enabling the optional ChatGPT callback. Receipt, bank, file and shop importers run on customer-controlled machines. No mailbox, provider account or external billing is provisioned by installing Joju.
+Use [the local automation lab and MCP setup](API.md#automations-and-ai-assistants) to test with an isolated database. Read the [OAuth setup](MCP_OAUTH.md) before enabling the optional ChatGPT callback. Receipt, bank, file and shop importers run on customer-controlled machines. No mailbox, provider account or external billing is provisioned by installing Joju.
 
 ## Review statistics and download invoices together
 
